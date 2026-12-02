@@ -16,7 +16,7 @@ Designed, built, tested, and documented the core layers of the application acros
 
 ### 1. System Architecture & Database Layer
 - Designed the unified PostgreSQL relational schema in Prisma (`User`, `Book`, `ReadingList`, `BorrowRequest`, `Booking`, `Review`) with enum states (`Role`, `BorrowStatus`, `BookingStatus`), composite unique constraints, search/schedule indexes, and `onDelete: Cascade` referential integrity.
-- Authored an idempotent database seed script (`server/prisma/seed.ts`) populating demo `USER` and `ADMIN` accounts, 8 catalog titles, sample borrow requests, room reservations, and reviews.
+- Authored an idempotent database seed script (`server/prisma/seed.ts`) populating demo `USER` and `ADMIN` accounts, 125 catalog titles, sample borrow requests, room reservations, and reviews.
 
 ### 2. Backend API & Business Logic (`server/`)
 - **Authentication & RBAC:** Implemented registration, login, `bcryptjs` password hashing, JWT token generation, and `authenticate` / `requireRole` middleware.
