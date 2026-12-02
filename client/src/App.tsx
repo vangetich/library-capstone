@@ -26,11 +26,13 @@ export const App: React.FC = () => {
 
             {/* Public Catalog Routes */}
             <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/books" element={<Navigate to="/catalog" replace />} />
             <Route path="/books/:id" element={<BookDetailPage />} />
 
             {/* Authenticated Member Routes */}
             <Route element={<ProtectedRoute />}>
               <Route path="/reading-list" element={<ReadingListPage />} />
+              <Route path="/reading-lists" element={<Navigate to="/reading-list" replace />} />
               <Route path="/borrows" element={<MyBorrowsPage />} />
               <Route path="/bookings" element={<BookingsPage />} />
             </Route>

@@ -6,7 +6,19 @@ export class BookController {
     try {
       const search = typeof req.query.search === 'string' ? req.query.search : undefined;
       const category = typeof req.query.category === 'string' ? req.query.category : undefined;
-      const books = await bookService.getAllBooks({ search, category });
+      const era = typeof req.query.era === 'string' ? req.query.era : undefined;
+      const region = typeof req.query.region === 'string' ? req.query.region : undefined;
+      const literaryTradition =
+        typeof req.query.literaryTradition === 'string'
+          ? req.query.literaryTradition
+          : undefined;
+      const books = await bookService.getAllBooks({
+        search,
+        category,
+        era,
+        region,
+        literaryTradition,
+      });
       res.status(200).json({ books });
     } catch (error) {
       next(error);
@@ -17,6 +29,15 @@ export class BookController {
     try {
       const categories = await bookService.getCategories();
       res.status(200).json({ categories });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getFilters(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const filters = await bookService.getRoadmapFilters();
+      res.status(200).json(filters);
     } catch (error) {
       next(error);
     }

@@ -7,6 +7,9 @@ export interface CreateBookInput {
   author: string;
   isbn: string;
   category: string;
+  era?: string;
+  region?: string;
+  literaryTradition?: string;
   description?: string;
   imageUrl?: string;
   totalCopies: number;
@@ -29,6 +32,9 @@ export class AdminService {
         author: input.author.trim(),
         isbn: input.isbn.trim(),
         category: input.category.trim(),
+        era: input.era?.trim() || null,
+        region: input.region?.trim() || null,
+        literaryTradition: input.literaryTradition?.trim() || null,
         description: input.description?.trim(),
         imageUrl: input.imageUrl?.trim() || null,
         totalCopies: input.totalCopies,

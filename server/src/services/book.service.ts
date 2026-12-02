@@ -5,6 +5,9 @@ import { AppError } from '../middleware/error.middleware';
 export interface BookFilters {
   search?: string;
   category?: string;
+  era?: string;
+  region?: string;
+  literaryTradition?: string;
 }
 
 export class BookService {
@@ -38,6 +41,18 @@ export class BookService {
       where.category = filters.category;
     }
 
+    if (filters.era && filters.era !== 'All') {
+      where.era = filters.era;
+    }
+
+    if (filters.region && filters.region !== 'All') {
+      where.region = filters.region;
+    }
+
+    if (filters.literaryTradition && filters.literaryTradition !== 'All') {
+      where.literaryTradition = filters.literaryTradition;
+    }
+
     if (filters.search && filters.search.trim() !== '') {
       const term = filters.search.trim();
       where.OR = [
@@ -65,6 +80,43 @@ export class BookService {
       orderBy: { category: 'asc' },
     });
     return results.map((r) => r.category);
+  }
+
+  async getRoadmapFilters() {
+    const [categories, eras, regions, traditions] = await Promise.all([
+      this.prisma.book.findMany({
+        select: { category: true },
+        distinct: ['category'],
+        orderBy: { category: 'asc' },
+      }),
+      this.prisma.book.findMany({
+        where: { era: { not: null } },
+        select: { era: true },
+        distinct: ['era'],
+        orderBy: { era: 'asc' },
+      }),
+      this.prisma.book.findMany({
+        where: { region: { not: null } },
+        select: { region: true },
+        distinct: ['region'],
+        orderBy: { region: 'asc' },
+      }),
+      this.prisma.book.findMany({
+        where: { literaryTradition: { not: null } },
+        select: { literaryTradition: true },
+        distinct: ['literaryTradition'],
+        orderBy: { literaryTradition: 'asc' },
+      }),
+    ]);
+
+    return {
+      categories: categories.map((c) => c.category),
+      eras: eras.map((e) => e.era).filter(Boolean) as string[],
+      regions: regions.map((r) => r.region).filter(Boolean) as string[],
+      literaryTraditions: traditions
+        .map((t) => t.literaryTradition)
+        .filter(Boolean) as string[],
+    };
   }
 
   async getBookById(bookId: string) {

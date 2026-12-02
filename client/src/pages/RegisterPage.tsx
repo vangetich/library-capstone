@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { FormField, Input, extractFieldErrors } from '../components/ui/FormControls';
 
 export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
@@ -12,11 +13,28 @@ export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
+
+    const nextErrors: { name?: string; email?: string; password?: string } = {};
+    if (name.trim().length < 2) nextErrors.name = 'Name must be at least 2 characters.';
+    if (!email.trim()) nextErrors.email = 'Please enter a valid email address.';
+    if (password.length < 6) nextErrors.password = 'Password must be at least 6 characters.';
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -24,6 +42,8 @@ export const RegisterPage: React.FC = () => {
       toast.success('Account created!');
       navigate('/catalog');
     } catch (err: any) {
+      const serverFields = extractFieldErrors(err);
+      if (Object.keys(serverFields).length > 0) setFieldErrors(serverFields);
       setError(err.response?.data?.message || 'Failed to create account. Please try again.');
     } finally {
       setSubmitting(false);
@@ -32,84 +52,94 @@ export const RegisterPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-md pt-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <div className="athena-card p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-bronze/30 bg-ink text-parchment dark:border-bronze/40 dark:bg-bronze/20 dark:text-bronze-light">
             <BookOpen className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Create your account</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="font-serif text-3xl font-bold text-ink dark:text-[#F5F1EA]">
+            Create your account
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
             Join AthenaLib to borrow books and reserve study spaces
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="name" className="block text-sm font-medium text-slate-700">
-              Full Name
-            </label>
-            <input
+          <FormField label="Full Name" htmlFor="name" error={fieldErrors.name}>
+            <Input
               id="name"
               type="text"
               required
               minLength={2}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              hasError={Boolean(fieldErrors.name)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, name: undefined }));
+              }}
               placeholder="Alex Morgan"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-              Email Address
-            </label>
-            <input
+          <FormField label="Email Address" htmlFor="email" error={fieldErrors.email}>
+            <Input
               id="email"
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              hasError={Boolean(fieldErrors.email)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }}
               placeholder="alex@library.com"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-              Password
-            </label>
-            <input
+          <FormField
+            label="Password"
+            htmlFor="password"
+            helperText="Minimum 6 characters."
+            error={fieldErrors.password}
+          >
+            <Input
               id="password"
               type="password"
               required
               minLength={6}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              hasError={Boolean(fieldErrors.password)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
               placeholder="••••••••"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
-          </div>
+          </FormField>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="athena-btn-primary h-11 w-full rounded-xl"
           >
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-ink-muted dark:text-stone-400">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+          <Link
+            to="/login"
+            className="font-semibold text-bronze-dark hover:text-bronze dark:text-bronze-light"
+          >
             Sign in
           </Link>
         </p>

@@ -15,6 +15,9 @@ export interface Book {
   author: string;
   isbn: string;
   category: string;
+  era?: string | null;
+  region?: string | null;
+  literaryTradition?: string | null;
   description?: string;
   imageUrl?: string;
   totalCopies: number;

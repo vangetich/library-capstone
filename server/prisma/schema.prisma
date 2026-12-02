@@ -41,26 +41,32 @@ model User {
 }
 
 model Book {
-  id              String          @id @default(cuid())
-  title           String
-  author          String
-  isbn            String          @unique
-  category        String
-  description     String?
-  imageUrl        String?
-  totalCopies     Int
-  availableCopies Int
+  id                String          @id @default(cuid())
+  title             String
+  author            String
+  isbn              String          @unique
+  category          String
+  era               String?
+  region            String?
+  literaryTradition String?
+  description       String?
+  imageUrl          String?
+  totalCopies       Int
+  availableCopies   Int
 
-  readingLists    ReadingList[]
-  borrowRequests  BorrowRequest[]
-  reviews         Review[]
+  readingLists      ReadingList[]
+  borrowRequests    BorrowRequest[]
+  reviews           Review[]
 
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@index([title])
   @@index([author])
   @@index([category])
+  @@index([era])
+  @@index([region])
+  @@index([literaryTradition])
 }
 
 model ReadingList {

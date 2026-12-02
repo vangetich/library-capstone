@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { FormField, Input, extractFieldErrors } from '../components/ui/FormControls';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -11,11 +12,22 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
+
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!email.trim()) nextErrors.email = 'Please enter your email address.';
+    if (!password) nextErrors.password = 'Please enter your password.';
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -23,6 +35,8 @@ export const LoginPage: React.FC = () => {
       toast.success('Welcome back!');
       navigate('/catalog');
     } catch (err: any) {
+      const serverFields = extractFieldErrors(err);
+      if (Object.keys(serverFields).length > 0) setFieldErrors(serverFields);
       setError(err.response?.data?.message || 'Failed to sign in. Check your credentials.');
     } finally {
       setSubmitting(false);
@@ -30,6 +44,8 @@ export const LoginPage: React.FC = () => {
   };
 
   const fillDemo = (role: 'USER' | 'ADMIN') => {
+    setError('');
+    setFieldErrors({});
     if (role === 'ADMIN') {
       setEmail('admin@library.com');
       setPassword('Admin123!');
@@ -41,90 +57,95 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-md pt-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <div className="athena-card p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-bronze/30 bg-ink text-parchment dark:border-bronze/40 dark:bg-bronze/20 dark:text-bronze-light">
             <BookOpen className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Sign in to AthenaLib</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="font-serif text-3xl font-bold text-ink dark:text-[#F5F1EA]">
+            Sign in to AthenaLib
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
             Access your reading list, book borrows, and study spaces
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-              Email Address
-            </label>
-            <input
+          <FormField label="Email Address" htmlFor="email" error={fieldErrors.email}>
+            <Input
               id="email"
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              hasError={Boolean(fieldErrors.email)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }}
               placeholder="user@library.com"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-              Password
-            </label>
-            <input
+          <FormField label="Password" htmlFor="password" error={fieldErrors.password}>
+            <Input
               id="password"
               type="password"
               required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              hasError={Boolean(fieldErrors.password)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
               placeholder="••••••••"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
-          </div>
+          </FormField>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="athena-btn-primary h-11 w-full rounded-xl"
           >
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 
         {/* Quick Demo Credential Fillers */}
-        <div className="mt-6 border-t border-slate-100 pt-4">
-          <p className="mb-2 text-center text-xs font-medium uppercase tracking-wider text-slate-400">
+        <div className="mt-6 border-t border-stonehair pt-4 dark:border-obsidian-border">
+          <p className="mb-2 text-center text-[11px] font-medium uppercase tracking-[0.18em] text-ink-muted dark:text-stone-400">
             Quick Demo Accounts
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => fillDemo('USER')}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className="rounded-xl border border-stonehair bg-parchment px-3 py-2 text-xs font-medium text-ink transition-colors hover:border-bronze/50 dark:border-obsidian-border dark:bg-obsidian dark:text-stone-200 dark:hover:border-bronze/50"
             >
               Fill Member Demo
             </button>
             <button
               type="button"
               onClick={() => fillDemo('ADMIN')}
-              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100"
+              className="rounded-xl border border-bronze/40 bg-bronze/10 px-3 py-2 text-xs font-medium text-bronze-dark transition-colors hover:bg-bronze/20 dark:border-bronze/40 dark:bg-bronze/15 dark:text-bronze-light dark:hover:bg-bronze/25"
             >
               Fill Admin Demo
             </button>
           </div>
         </div>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-ink-muted dark:text-stone-400">
           Don&apos;t have an account?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-500">
+          <Link
+            to="/register"
+            className="font-semibold text-bronze-dark hover:text-bronze dark:text-bronze-light"
+          >
             Create one
           </Link>
         </p>
