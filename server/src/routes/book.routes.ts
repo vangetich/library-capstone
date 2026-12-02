@@ -1,0 +1,11 @@
+// server/src/routes/book.routes.ts
+import { Router } from 'express';
+import { bookController } from '../controllers/book.controller';
+
+const router = Router();
+
+router.get('/', (req, res, next) => bookController.getAll(req, res, next));
+router.get('/categories', (req, res, next) => bookController.getCategories(req, res, next));
+router.get('/:id', (req, res, next) => bookController.getOne(req, res, next));
+
+export default router;

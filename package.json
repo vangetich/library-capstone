@@ -1,0 +1,15 @@
+{
+  "name": "library-management-capstone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-Stack Library Management System (Solo Capstone)",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev": "node scripts/dev.mjs",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "test:unit": "npm --prefix server test",
+    "test:e2e": "npm --prefix client run test:e2e",
+    "test": "node scripts/run-all-tests.mjs"
+  }
+}

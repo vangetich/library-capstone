@@ -1,0 +1,110 @@
+// use prisma-8
+
+enum Role {
+  MEMBER
+  LIBRARIAN
+}
+
+enum BorrowStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  BORROWED
+  RETURNED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id             Int               @id @default(autoincrement())
+  email          String            @unique
+  username       String?
+  name           String?
+  role           Role              @default(MEMBER)
+  books          Book[]
+  reviews        Review[]
+  readingList    ReadingListItem[]
+  borrowRequests BorrowRequest[]
+  bookings       Booking[]
+  createdAt      DateTime          @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+}
+
+model Genre {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  books Book[]
+}
+
+model Book {
+  id               Int               @id @default(autoincrement())
+  title            String
+  author           String
+  genreId          Int
+  genre            Genre             @relation(fields: [genreId], references: [id])
+  userId           Int?
+  user             User?             @relation(fields: [userId], references: [id])
+  reviews          Review[]
+  readingListItems ReadingListItem[]
+  borrowRequests   BorrowRequest[]
+  createdAt        DateTime          @default(now())
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  rating    Int
+  comment   String?
+  bookId    Int
+  book      Book     @relation(fields: [bookId], references: [id])
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([bookId, userId])
+}
+
+model ReadingListItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  bookId    Int
+  book      Book     @relation(fields: [bookId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, bookId])
+}
+
+model BorrowRequest {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  user        User         @relation(fields: [userId], references: [id])
+  bookId      Int
+  book        Book         @relation(fields: [bookId], references: [id])
+  status      BorrowStatus @default(PENDING)
+  requestedAt DateTime     @default(now())
+  dueDate     DateTime?
+  returnedAt  DateTime?
+  fineAmount  Float        @default(0)
+}
+
+model Space {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  capacity Int
+  bookings Booking[]
+}
+
+model Booking {
+  id        Int           @id @default(autoincrement())
+  userId    Int
+  user      User          @relation(fields: [userId], references: [id])
+  spaceId   Int
+  space     Space         @relation(fields: [spaceId], references: [id])
+  startTime DateTime
+  endTime   DateTime
+  status    BookingStatus @default(CONFIRMED)
+  createdAt DateTime      @default(now())
+}

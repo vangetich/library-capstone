@@ -1,0 +1,95 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '../api/axios';
+import { User } from '../types';
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+  isAdmin: boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(localStorage.getItem('library_token'));
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      const storedToken = localStorage.getItem('library_token');
+      if (!storedToken) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await api.get('/auth/me');
+        setUser(res.data.user);
+        setToken(storedToken);
+      } catch {
+        localStorage.removeItem('library_token');
+        localStorage.removeItem('library_user');
+        setUser(null);
+        setToken(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    restoreSession();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const res = await api.post('/auth/login', { email, password });
+    const { token: newToken, user: loggedInUser } = res.data;
+    localStorage.setItem('library_token', newToken);
+    localStorage.setItem('library_user', JSON.stringify(loggedInUser));
+    setToken(newToken);
+    setUser(loggedInUser);
+  };
+
+  const register = async (name: string, email: string, password: string) => {
+    const res = await api.post('/auth/register', { name, email, password });
+    const { token: newToken, user: createdUser } = res.data;
+    localStorage.setItem('library_token', newToken);
+    localStorage.setItem('library_user', JSON.stringify(createdUser));
+    setToken(newToken);
+    setUser(createdUser);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('library_token');
+    localStorage.removeItem('library_user');
+    setToken(null);
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        register,
+        logout,
+        isAdmin: user?.role === 'ADMIN',
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
