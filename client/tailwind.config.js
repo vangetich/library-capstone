@@ -5,25 +5,36 @@ export default {
   theme: {
     extend: {
       colors: {
-        parchment: '#FAF8F5',
+        // Swiss Archival Precision Tokens
+        canvas: '#F4F1EA',
+        surface: '#EAE5DC',
+        rule: '#D6D0C4',
+        accent: {
+          DEFAULT: '#8C6239',
+          hover: '#734F2C',
+          dark: '#B8936A',
+        },
+        // Backward-compatible aliases
+        parchment: '#F4F1EA',
         obsidian: '#0F1115',
         'obsidian-surface': '#161920',
         'obsidian-border': '#262A34',
         bronze: {
-          DEFAULT: '#8C7355',
-          light: '#B89B78',
-          dark: '#705A40',
-          muted: '#E8DFD3',
+          DEFAULT: '#8C6239',
+          light: '#B8936A',
+          dark: '#734F2C',
+          muted: '#EAE5DC',
         },
         ink: {
-          DEFAULT: '#1C1917',
+          DEFAULT: '#191816',
           muted: '#57534E',
         },
-        stonehair: '#E7E2D8',
+        stonehair: '#D6D0C4',
       },
       fontFamily: {
-        serif: ['"Cormorant Garamond"', 'Georgia', 'Cambria', 'serif'],
-        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+        sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
     },
   },

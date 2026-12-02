@@ -7,6 +7,7 @@ import { ProtectedRoute, AdminRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { LandingPage } from './pages/LandingPage';
 import { BookDetailPage } from './pages/BookDetailPage';
 import { ReadingListPage } from './pages/ReadingListPage';
 import { MyBorrowsPage } from './pages/MyBorrowsPage';
@@ -19,8 +20,10 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <Toaster position="top-right" />
         <Routes>
+          {/* Editorial Swiss Archival Landing Page (uses its own Top Index Bar + AthenaBackdrop) */}
+          <Route path="/" element={<LandingPage />} />
+
           <Route element={<Layout />}>
-            <Route path="/" element={<Navigate to="/catalog" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 

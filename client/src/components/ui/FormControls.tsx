@@ -2,10 +2,10 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 
 const CONTROL_BASE =
-  'w-full rounded-xl border bg-white/90 px-3.5 text-sm text-ink shadow-sm backdrop-blur-sm transition-colors placeholder:text-stone-400 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-obsidian dark:text-[#F5F1EA] dark:placeholder:text-stone-500 dark:[color-scheme:dark]';
+  'w-full rounded-[2px] border bg-canvas/95 px-3.5 text-sm text-ink transition-colors duration-150 placeholder:text-ink-muted/60 focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-obsidian dark:text-[#F2EFE9] dark:placeholder:text-stone-500 dark:[color-scheme:dark]';
 
 const CONTROL_VALID =
-  'border-stonehair focus:border-bronze focus:ring-bronze/20 dark:border-obsidian-border dark:focus:border-bronze-light dark:focus:ring-bronze-light/20';
+  'border-rule focus:border-accent focus:ring-accent dark:border-obsidian-border dark:focus:border-accent-dark dark:focus:ring-accent-dark';
 
 const CONTROL_ERROR =
   'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-700 dark:focus:border-rose-500';

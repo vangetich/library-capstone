@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Bookmark, BookmarkCheck, Star, BookOpen, Globe2, Compass } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
@@ -11,17 +11,24 @@ const PAGE_SIZE = 24;
 
 export const CatalogPage: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [books, setBooks] = useState<Book[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [eras, setEras] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
   const [traditions, setTraditions] = useState<string[]>([]);
 
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [selectedEra, setSelectedEra] = useState('All');
-  const [selectedRegion, setSelectedRegion] = useState('All');
-  const [selectedTradition, setSelectedTradition] = useState('All');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [selectedCategory, setSelectedCategory] = useState(
+    () => searchParams.get('category') || 'All'
+  );
+  const [selectedEra, setSelectedEra] = useState(() => searchParams.get('era') || 'All');
+  const [selectedRegion, setSelectedRegion] = useState(
+    () => searchParams.get('region') || 'All'
+  );
+  const [selectedTradition, setSelectedTradition] = useState(
+    () => searchParams.get('literaryTradition') || 'All'
+  );
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const [savedBookIds, setSavedBookIds] = useState<Set<string>>(new Set());

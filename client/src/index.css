@@ -9,7 +9,7 @@
   }
 
   body {
-    @apply bg-parchment text-ink antialiased transition-colors duration-300 dark:bg-obsidian dark:text-[#F5F1EA];
+    @apply bg-canvas text-ink antialiased transition-colors duration-200 dark:bg-obsidian dark:text-[#F2EFE9];
     overflow-x: hidden;
   }
 
@@ -26,20 +26,7 @@
   }
 
   .athena-backdrop-vignette {
-    @apply absolute inset-0;
-    background: radial-gradient(
-      circle at 85% 85%,
-      rgba(140, 115, 85, 0.06),
-      transparent 55%
-    );
-  }
-
-  .dark .athena-backdrop-vignette {
-    background: radial-gradient(
-      circle at 85% 85%,
-      rgba(184, 155, 120, 0.07),
-      transparent 55%
-    );
+    @apply hidden;
   }
 
   .athena-backdrop-anchor {
@@ -55,19 +42,33 @@
   }
 
   .athena-card {
-    @apply rounded-2xl border border-stonehair bg-white/90 shadow-sm backdrop-blur-sm transition-colors dark:border-obsidian-border dark:bg-obsidian-surface/90;
+    @apply rounded-[2px] border border-rule bg-canvas/95 transition-colors duration-150 dark:border-obsidian-border dark:bg-obsidian-surface/95;
   }
 
   .athena-input {
-    @apply w-full rounded-lg border border-stonehair bg-parchment/50 px-3.5 py-2 text-sm text-ink transition-colors placeholder:text-stone-400 focus:border-bronze focus:outline-none focus:ring-2 focus:ring-bronze/20 dark:border-obsidian-border dark:bg-obsidian dark:text-[#F5F1EA] dark:placeholder:text-stone-500 dark:focus:border-bronze-light;
+    @apply w-full rounded-[2px] border border-rule bg-canvas px-3.5 py-2 text-sm text-ink transition-colors duration-150 placeholder:text-ink-muted/60 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent dark:border-obsidian-border dark:bg-obsidian dark:text-[#F2EFE9] dark:placeholder:text-stone-500 dark:focus:border-accent-dark dark:focus:ring-accent-dark;
   }
 
   .athena-btn-primary {
-    @apply rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-parchment shadow-sm transition-colors hover:bg-bronze-dark disabled:opacity-50 dark:bg-bronze dark:text-obsidian dark:hover:bg-bronze-light;
+    @apply inline-flex items-center justify-center rounded-[2px] bg-accent px-5 py-2.5 text-sm font-medium tracking-[0.01em] text-canvas transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 dark:bg-accent-dark dark:text-obsidian dark:hover:bg-[#C9A77F];
+  }
+
+  .swiss-btn-ghost {
+    @apply inline-flex items-center justify-center rounded-[2px] border border-rule bg-transparent px-5 py-2.5 text-sm font-medium tracking-[0.01em] text-ink transition-colors duration-150 hover:border-ink hover:bg-surface/60 dark:border-obsidian-border dark:text-[#F2EFE9] dark:hover:border-[#9A958C] dark:hover:bg-white/5;
+  }
+
+  .swiss-index {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-[#9A958C];
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @layer utilities {
+  .tabular-mono {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums;
+  }
+
   .athena-relief {
     filter: drop-shadow(-1px -1px 0 rgba(255, 255, 255, 0.85))
       drop-shadow(1px 1px 0 rgba(92, 75, 55, 0.065));
