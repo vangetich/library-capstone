@@ -1,21 +1,14 @@
----
-
-## Part 3: Individual Contribution Log (`docs/CONTRIBUTION_LOG.md`)
-
-Save this inside **`docs/CONTRIBUTION_LOG.md`** to satisfy the final deliverable and rubric item clearly and transparently.
-
-```markdown
 # Individual Contribution Log
 
 **Developer:** Victor Kiprotich Kirui Arap Ngetich  
 **Project:** AthenaLib — Library Management System (Capstone Project)  
-**Build Format:** Solo Full-Stack Implementation  
+**Build Format:** Full-Stack Implementation  
 
 ---
 
 ## Summary of Ownership
 
-As the sole developer on this capstone project, I designed, built, tested, and deployed every layer of the stack. To maintain clean code hygiene and traceability, development was organized into discrete feature branches and pull requests (`feat/foundation-db`, `feat/auth`, `feat/catalog-reading-list`, `feat/borrow-workflow`, `feat/space-booking`, `feat/reviews-admin`, `feat/tests-deploy`).
+Designed, built, tested, and documented the core layers of the application across feature branches (`feat/foundation-db`, `feat/auth`, `feat/catalog-reading-list`, `feat/borrow-workflow`, `feat/space-booking`, `feat/reviews-admin`, `feat/tests-deploy`).
 
 ---
 
@@ -36,9 +29,9 @@ As the sole developer on this capstone project, I designed, built, tested, and d
 - Built a responsive React + TypeScript + Tailwind CSS interface with a unified navigation layout, role-aware route guards (`ProtectedRoute`, `AdminRoute`), and Axios interceptors for automatic JWT attachment and `401` handling.
 - Implemented all user-facing and administrative views: Login/Register (with demo quick-fill helpers), Catalog Search, Book Detail & Star Ratings, Reading List, My Borrows, Study Space Booking (with live occupied slot previews and conflict alerts), and the multi-tab Admin Dashboard.
 
-### 4. Automated Testing (`Vitest` & `Playwright`)
-- **Unit Tests (`server/tests/unit/`):** Wrote Vitest unit suites using `vitest-mock-extended` to isolate and verify password hashing, JWT payload generation, RBAC role guards, borrow inventory transactions, space booking overlap math, and review rating calculations.
-- **End-to-End Tests (`client/e2e/`):** Wrote a 5-flow Playwright E2E suite verifying Registration/Login/Search, Reading List add/remove, Member Borrow $\rightarrow$ Admin Approval $\rightarrow$ Return, Space Booking conflict rejection, and Review submission.
+### 4. Automated Testing & CI (`Vitest`, `Playwright`, `GitHub Actions`)
+- **Unit Tests (`server/test/unit/`):** Wrote Vitest unit suites using `vitest-mock-extended` to isolate and verify password hashing, JWT payload generation, RBAC role guards, borrow inventory transactions, space booking overlap math, and review rating calculations.
+- **End-to-End Tests (`client/e2e/`):** Wrote a 5-flow Playwright E2E suite verifying Registration/Login/Search, Reading List add/remove, Member Borrow → Admin Approval → Return, Space Booking conflict rejection, and Review submission.
+- **CI Pipeline (`.github/workflows/ci.yml`):** Configured GitHub Actions to run TypeScript builds, Vitest unit tests, PostgreSQL migrations/seeding, and Playwright E2E tests automatically on pushes and pull requests.
 
-### 5. Production Deployment & Documentation
-- Provisioned PostgreSQL on **Neon**, deployed the Express API on **Render**, deployed the React client on **Vercel** with SPA rewrite rules, verified production E2E tests against the live deployment, and authored project documentation and demo materials.
+*(If working in a team, add additional team member sections below detailing each contributor's specific PRs, commits, and owned modules.)*

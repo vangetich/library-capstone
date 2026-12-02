@@ -1,0 +1,105 @@
+name: CI — Build, Unit Tests & E2E
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-and-unit:
+    name: Build & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install server dependencies
+        run: npm --prefix server ci
+
+      - name: Generate Prisma client
+        working-directory: server
+        run: npx prisma generate
+
+      - name: Build server (TypeScript)
+        run: npm --prefix server run build
+
+      - name: Run server unit tests (Vitest)
+        run: npm --prefix server test
+
+      - name: Install client dependencies
+        run: npm --prefix client ci
+
+      - name: Build client (TypeScript + Vite)
+        run: npm --prefix client run build
+
+  e2e:
+    name: End-to-End Tests (Playwright + PostgreSQL)
+    runs-on: ubuntu-latest
+    needs: build-and-unit
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: library_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d library_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      PORT: 5000
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/library_db?schema=public
+      JWT_SECRET: ci-test-jwt-secret-key
+      JWT_EXPIRES_IN: 7d
+      CLIENT_URL: http://localhost:5173
+      VITE_API_URL: http://localhost:5000/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install server & client dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Install Playwright Chromium
+        working-directory: client
+        run: npx playwright install chromium --with-deps
+
+      - name: Generate Prisma client, migrate & seed database
+        working-directory: server
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Run full test suite (Unit + Playwright E2E)
+        run: npm test
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            client/playwright-report
+            client/test-results
+          retention-days: 7

@@ -11,10 +11,12 @@ import adminRoutes from './routes/admin.routes';
 
 const app = express();
 
-const allowedOrigins = [
-  'http://localhost:5173',
-  process.env.CLIENT_URL,
-].filter(Boolean) as string[];
+const configuredOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins = ['http://localhost:5173', ...configuredOrigins];
 
 app.use(
   cors({

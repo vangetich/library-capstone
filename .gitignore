@@ -10,6 +10,7 @@ dist/
 .env.*
 work.env
 !server/.example.env
+!client/.env.example
 
 # Test & coverage artifacts
 playwright-report/

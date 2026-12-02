@@ -2,15 +2,13 @@
 
 A full-stack Library Management System built with React, TypeScript, Express, Prisma, and PostgreSQL. Members can browse and search the catalog, bookmark books to a personal reading list, request and track book loans, reserve study spaces with automatic conflict prevention, and publish book reviews and star ratings. Administrators manage inventory, approve or reject borrow requests, oversee room bookings, and manage user roles.
 
-> **Solo Capstone Build Note:** This project was architected, implemented, tested, and deployed end-to-end by a single developer following a structured feature-branch and pull-request workflow.
-
 ---
 
 ## Live Deployment & Demo Credentials
 
-- **Frontend (Vercel):** `https://your-app.vercel.app`
-- **Backend API Health Check (Render):** `https://your-api.onrender.com/api/health`
-- **Database:** PostgreSQL hosted on Neon
+- **Frontend (Vercel):** `https://your-app.vercel.app` *(replace with deployed URL)*
+- **Backend API Health Check (Render):** `https://your-api.onrender.com/api/health` *(replace with deployed URL)*
+- **Database:** PostgreSQL (Neon / PostgreSQL 16)
 
 ### Pre-Seeded Demo Accounts
 | Role | Email | Password | Capabilities |
@@ -43,8 +41,8 @@ A full-stack Library Management System built with React, TypeScript, Express, Pr
 
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, React Router v7, Axios, Lucide Icons, React Hot Toast
 - **Backend:** Node.js, Express, TypeScript, Zod validation, JSON Web Tokens (`jsonwebtoken`), `bcryptjs`
-- **Database & ORM:** PostgreSQL (Neon), Prisma ORM
-- **Testing:** Vitest + `vitest-mock-extended` (unit tests with mocked Prisma), Playwright (end-to-end tests)
+- **Database & ORM:** PostgreSQL, Prisma ORM
+- **Testing & CI:** Vitest + `vitest-mock-extended` (unit tests), Playwright (E2E tests), GitHub Actions CI
 - **Deployment:** Vercel (Frontend), Render (Backend API), Neon (PostgreSQL)
 
 ---
@@ -52,21 +50,109 @@ A full-stack Library Management System built with React, TypeScript, Express, Pr
 ## Project Structure
 
 ```text
+├── .github/workflows/       # GitHub Actions CI (build, unit tests, Postgres + Playwright E2E)
 ├── client/                  # React + Vite frontend application
 │   ├── e2e/                 # Playwright end-to-end test suite (Flows 1–5)
 │   └── src/
 │       ├── api/             # Axios client with JWT & 401 interceptors
 │       ├── components/      # Layout, ProtectedRoute, AdminRoute
 │       ├── context/         # AuthContext state & session persistence
-│       └── pages/           # Catalog, BookDetail, ReadingList, Borrows, Bookings, Admin
+│       └── pages/           # Catalog, BookDetail, ReadingList, Borrows, Bookings, Admin, Auth
 ├── server/                  # Express + Prisma REST API
-│   ├── prisma/              # schema.prisma, migrations, and seed.ts
+│   ├── prisma/              # schema.prisma, migrations/, and seed.ts
 │   ├── src/
 │   │   ├── controllers/     # Request validation (Zod) & HTTP handlers
 │   │   ├── lib/             # Prisma singleton client
 │   │   ├── middleware/      # JWT authentication, RBAC guards, error handler
 │   │   ├── routes/          # Modular REST route definitions
-│   │   └── services/        # Business logic (dependency-injected PrismaClient)
-│   └── tests/unit/          # Vitest unit tests with mocked Prisma
+│   │   ├── services/        # Business logic (dependency-injected PrismaClient)
+│   │   └── types/           # Express Request augmentation
+│   └── test/unit/           # Vitest unit tests with mocked Prisma
 ├── scripts/                 # Root dev & full-suite test orchestration scripts
 └── docs/                    # Contribution log & application screenshots
+```
+
+---
+
+## Local Setup Instructions
+
+### Prerequisites
+- Node.js 20+ (tested on Node 22 / 26)
+- PostgreSQL 15+ (local instance or Neon PostgreSQL)
+
+### 1. Install Dependencies
+```bash
+npm run install:all
+```
+
+### 2. Configure Environment Variables
+Copy the example env files and fill in your database URL and secrets:
+
+- **`server/.env`** (see [server/.example.env](server/.example.env)):
+  ```env
+  PORT=5000
+  DATABASE_URL="postgresql://postgres:your_password@localhost:5432/library_db?schema=public"
+  JWT_SECRET="replace-with-a-strong-random-secret-key"
+  JWT_EXPIRES_IN="7d"
+  CLIENT_URL="http://localhost:5173"
+  ```
+- **`client/.env`** (see [client/.env.example](client/.env.example)):
+  ```env
+  VITE_API_URL=http://localhost:5000/api
+  ```
+
+### 3. Generate Prisma Client, Migrate & Seed Database
+```bash
+npx --prefix server prisma generate --schema server/prisma/schema.prisma
+npm run db:migrate
+npm run db:seed
+```
+
+### 4. Run Development Servers
+```bash
+npm run dev
+```
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:5000/api/health`
+
+### 5. Run Tests
+```bash
+# Backend unit tests (Vitest, mocked Prisma)
+npm run test:unit
+
+# Install Playwright Chromium (first time only)
+npx --prefix client playwright install chromium
+
+# Full suite: Vitest unit tests + Playwright E2E (requires live PostgreSQL)
+npm test
+```
+
+---
+
+## Production Deployment Guide
+
+### Database (Neon / PostgreSQL)
+1. Provision a PostgreSQL database (e.g., on Neon).
+2. Apply committed migrations and seed demo data:
+   ```bash
+   DATABASE_URL="your_production_postgres_url" npx --prefix server prisma migrate deploy --schema server/prisma/schema.prisma
+   DATABASE_URL="your_production_postgres_url" npm run db:seed
+   ```
+
+### Backend (Render Web Service)
+- **Root Directory:** `server`
+- **Build Command:** `npm install && npx prisma generate && npm run build`
+- **Start Command:** `npm run db:deploy && npm start`
+- **Environment Variables:** `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN=7d`, `CLIENT_URL=https://your-app.vercel.app`
+
+### Frontend (Vercel)
+- **Root Directory:** `client`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Environment Variables:** `VITE_API_URL=https://your-api.onrender.com/api`
+
+---
+
+## Screenshots
+
+*(Add screenshots of the Catalog, Book Detail & Reviews, Study Space Booking, and Admin Dashboard inside `docs/` and link them here.)*
