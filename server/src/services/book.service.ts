@@ -1,6 +1,21 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { PrismaClient, Prisma, BorrowStatus, WaitlistStatus } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
+
+export interface AvailabilityPrediction {
+  bookId: string;
+  availableNow: boolean;
+  availableCopies: number;
+  totalCopies: number;
+  activeLoansCount: number;
+  waitlistCount: number;
+  userPosition: number | null;
+  avgLoanDays: number;
+  estimatedWaitDays: number;
+  estimatedAvailableDate: string;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  basis: string;
+}
 
 export type BookSortOption =
   | 'default'
@@ -262,6 +277,145 @@ export class BookService {
       ...book,
       averageRating,
       reviewCount,
+    };
+  }
+
+  async predictAvailability(
+    bookId: string,
+    userId?: string,
+    now: Date = new Date()
+  ): Promise<AvailabilityPrediction> {
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+      select: { id: true, availableCopies: true, totalCopies: true },
+    });
+
+    if (!book) {
+      throw new AppError('Book not found', 404);
+    }
+
+    const [activeLoans, waitlistCount, userWaitlistEntry, returnedHistory] = await Promise.all([
+      this.prisma.borrowRequest.findMany({
+        where: { bookId, status: BorrowStatus.APPROVED },
+        select: { dueDate: true, requestDate: true },
+        orderBy: { dueDate: 'asc' },
+      }),
+      this.prisma.waitlist.count({
+        where: { bookId, status: { in: [WaitlistStatus.WAITING, WaitlistStatus.NOTIFIED] } },
+      }),
+      userId
+        ? this.prisma.waitlist.findFirst({
+            where: {
+              bookId,
+              userId,
+              status: { in: [WaitlistStatus.WAITING, WaitlistStatus.NOTIFIED] },
+            },
+            select: { position: true, status: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.borrowRequest.findMany({
+        where: {
+          bookId,
+          status: BorrowStatus.RETURNED,
+          returnDate: { not: null },
+        },
+        select: { requestDate: true, returnDate: true },
+        orderBy: { returnDate: 'desc' },
+        take: 10,
+      }),
+    ]);
+
+    const MS_PER_DAY = 1000 * 60 * 60 * 24;
+    let avgLoanDays = 14;
+    if (returnedHistory.length > 0) {
+      const durations = returnedHistory
+        .filter((h) => h.returnDate)
+        .map((h) =>
+          Math.max(1, Math.min(28, Math.round((h.returnDate!.getTime() - h.requestDate.getTime()) / MS_PER_DAY)))
+        );
+      if (durations.length > 0) {
+        avgLoanDays = Math.round(durations.reduce((s, d) => s + d, 0) / durations.length);
+      }
+    }
+
+    if (book.availableCopies > 0) {
+      return {
+        bookId: book.id,
+        availableNow: true,
+        availableCopies: book.availableCopies,
+        totalCopies: book.totalCopies,
+        activeLoansCount: activeLoans.length,
+        waitlistCount,
+        userPosition: userWaitlistEntry?.position ?? null,
+        avgLoanDays,
+        estimatedWaitDays: 0,
+        estimatedAvailableDate: now.toISOString(),
+        confidence: 'HIGH',
+        basis: `${book.availableCopies} of ${book.totalCopies} copies ready on shelf right now.`,
+      };
+    }
+
+    // Estimate next return windows from active loans
+    const sortedReturnDates = activeLoans
+      .map((l) => {
+        if (!l.dueDate) {
+          const fallback = new Date(l.requestDate);
+          fallback.setDate(fallback.getDate() + avgLoanDays);
+          return fallback;
+        }
+        if (l.dueDate <= now) {
+          // Already overdue: expect return within ~2 days
+          const overdueExpected = new Date(now);
+          overdueExpected.setDate(overdueExpected.getDate() + 2);
+          return overdueExpected;
+        }
+        return l.dueDate;
+      })
+      .sort((a, b) => a.getTime() - b.getTime());
+
+    const queueSpot = userWaitlistEntry ? userWaitlistEntry.position : waitlistCount + 1;
+    let estimatedDate: Date;
+    let confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+    let basis: string;
+
+    if (sortedReturnDates.length > 0) {
+      const cycleIndex = Math.floor((queueSpot - 1) / sortedReturnDates.length);
+      const loanIndex = (queueSpot - 1) % sortedReturnDates.length;
+      estimatedDate = new Date(sortedReturnDates[loanIndex]);
+      if (cycleIndex > 0) {
+        estimatedDate.setDate(estimatedDate.getDate() + cycleIndex * avgLoanDays);
+      }
+      confidence = queueSpot <= sortedReturnDates.length && returnedHistory.length >= 2 ? 'HIGH' : 'MEDIUM';
+      const dueStr = sortedReturnDates[0].toISOString().split('T')[0];
+      basis =
+        queueSpot > 1
+          ? `Next copy due ${dueStr}; adjusted for position #${queueSpot} in waitlist (${avgLoanDays}d avg loan).`
+          : `Based on earliest active loan due ${dueStr} (${avgLoanDays}d avg turnover).`;
+    } else {
+      estimatedDate = new Date(now);
+      estimatedDate.setDate(estimatedDate.getDate() + avgLoanDays * queueSpot);
+      confidence = 'LOW';
+      basis = `No active due dates recorded; estimated from ${avgLoanDays}-day standard loan window.`;
+    }
+
+    const estimatedWaitDays = Math.max(
+      1,
+      Math.ceil((estimatedDate.getTime() - now.getTime()) / MS_PER_DAY)
+    );
+
+    return {
+      bookId: book.id,
+      availableNow: false,
+      availableCopies: book.availableCopies,
+      totalCopies: book.totalCopies,
+      activeLoansCount: activeLoans.length,
+      waitlistCount,
+      userPosition: userWaitlistEntry?.position ?? null,
+      avgLoanDays,
+      estimatedWaitDays,
+      estimatedAvailableDate: estimatedDate.toISOString(),
+      confidence,
+      basis,
     };
   }
 }

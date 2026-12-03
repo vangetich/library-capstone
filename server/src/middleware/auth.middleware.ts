@@ -28,6 +28,23 @@ export const authenticate = (
   }
 };
 
+export const optionalAuthenticate = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      req.user = jwt.verify(token, JWT_SECRET) as AuthPayload;
+    } catch {
+      // Ignore expired/invalid token for optional context endpoints
+    }
+  }
+  next();
+};
+
 export const requireRole = (...allowedRoles: Role[]) => {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {

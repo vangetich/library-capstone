@@ -123,6 +123,18 @@ export class BookController {
       next(error);
     }
   }
+
+  async getAvailability(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const prediction = await bookService.predictAvailability(
+        req.params.id,
+        req.user?.userId
+      );
+      res.status(200).json({ prediction });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const bookController = new BookController();

@@ -47,6 +47,17 @@ export const BookDetailPage: React.FC = () => {
       book: Book;
     }>
   >([]);
+  const [availabilityPrediction, setAvailabilityPrediction] = useState<{
+    availableNow: boolean;
+    activeLoansCount: number;
+    waitlistCount: number;
+    userPosition: number | null;
+    avgLoanDays: number;
+    estimatedWaitDays: number;
+    estimatedAvailableDate: string;
+    confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+    basis: string;
+  } | null>(null);
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -76,6 +87,11 @@ export const BookDetailPage: React.FC = () => {
       api
         .get(`/recommendations/book/${id}?limit=4`)
         .then((res) => setRelatedBooks(res.data.recommendations || []))
+        .catch(() => {});
+
+      api
+        .get(`/books/${id}/availability`)
+        .then((res) => setAvailabilityPrediction(res.data.prediction || null))
         .catch(() => {});
     }
     if (user && id) {
@@ -539,6 +555,28 @@ export const BookDetailPage: React.FC = () => {
               )}
             </button>
           </div>
+
+          {/* Smart Availability & Return Forecast */}
+          {availabilityPrediction && !availabilityPrediction.availableNow && (
+            <div className="mt-4 border border-[var(--hairline-rule)] border-l-2 border-l-[var(--accent-olive)] bg-[var(--canvas-secondary)] p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                  AVAILABILITY PREDICTION · EST. READY IN{' '}
+                  <span className="tabular-mono text-[var(--accent-olive)]">
+                    {availabilityPrediction.estimatedWaitDays} DAYS
+                  </span>
+                </span>
+                <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                  EST.{' '}
+                  {new Date(availabilityPrediction.estimatedAvailableDate).toLocaleDateString()} ·{' '}
+                  {availabilityPrediction.confidence} CONFIDENCE
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                {availabilityPrediction.basis}
+              </p>
+            </div>
+          )}
 
           {/* Personal Reading Progress Strip (Authenticated) */}
           {user && (

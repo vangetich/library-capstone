@@ -15,6 +15,7 @@ import {
   Bell,
   Award,
   Users,
+  Sparkles,
   User as UserIcon,
 } from 'lucide-react';
 import api from '../api/axios';
@@ -156,6 +157,11 @@ export const AppNavbar: React.FC = () => {
       label: 'Catalog',
       icon: <BookOpen className="h-4 w-4" />,
       matchPrefix: '/books',
+    },
+    {
+      to: '/assistant',
+      label: 'Librarian AI',
+      icon: <Sparkles className="h-4 w-4" />,
     },
     ...(user
       ? [
