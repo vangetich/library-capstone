@@ -84,7 +84,7 @@ async function fetchOpenLibraryMeta(title: string, author: string): Promise<Goog
     title
   )}&author=${encodeURIComponent(author)}&limit=1&fields=cover_i,isbn`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) return { imageUrl: null, isbn: null, description: null };
     const data: any = await res.json();
     const doc = data?.docs?.[0];
@@ -101,6 +101,24 @@ async function fetchOpenLibraryMeta(title: string, author: string): Promise<Goog
   }
 }
 
+async function fetchItunesMeta(title: string, author: string): Promise<GoogleMeta> {
+  const term = `${title} ${author}`.slice(0, 120);
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+    term
+  )}&media=ebook&limit=1`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return { imageUrl: null, isbn: null, description: null };
+    const data: any = await res.json();
+    const item = data?.results?.[0];
+    if (!item?.artworkUrl100) return { imageUrl: null, isbn: null, description: null };
+    const imageUrl = String(item.artworkUrl100).replace('100x100bb', '600x600bb');
+    return { imageUrl, isbn: null, description: null };
+  } catch {
+    return { imageUrl: null, isbn: null, description: null };
+  }
+}
+
 async function fetchBookMeta(title: string, author: string): Promise<GoogleMeta> {
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
   if (apiKey) {
@@ -109,7 +127,7 @@ async function fetchBookMeta(title: string, author: string): Promise<GoogleMeta>
       q
     )}&maxResults=1&key=${encodeURIComponent(apiKey)}`;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
       if (res.ok) {
         const data: any = await res.json();
         const info = data?.items?.[0]?.volumeInfo;
@@ -133,10 +151,12 @@ async function fetchBookMeta(title: string, author: string): Promise<GoogleMeta>
         }
       }
     } catch {
-      // Fall through to Open Library
+      // Fall through
     }
   }
-  return fetchOpenLibraryMeta(title, author);
+  const ol = await fetchOpenLibraryMeta(title, author);
+  if (ol.imageUrl) return ol;
+  return fetchItunesMeta(title, author);
 }
 
 async function main() {
@@ -192,7 +212,7 @@ async function main() {
   console.log(`Phase 2: ${needsThumb.length} books need cover thumbnails...`);
 
   let updatedThumbs = 0;
-  const CONCURRENCY = 20;
+  const CONCURRENCY = 4;
   for (let i = 0; i < needsThumb.length; i += CONCURRENCY) {
     const chunk = needsThumb.slice(i, i + CONCURRENCY);
     const results = await Promise.all(
@@ -216,10 +236,10 @@ async function main() {
     }
 
     const processed = Math.min(i + CONCURRENCY, needsThumb.length);
-    if (processed % 100 === 0 || processed === needsThumb.length) {
+    if (processed % 40 === 0 || processed === needsThumb.length) {
       console.log(`[${processed}/${needsThumb.length}] enriched thumbnails=${updatedThumbs}`);
     }
-    await sleep(50);
+    await sleep(250);
   }
 
   console.log(`Done! Total thumbnails added in this run: ${updatedThumbs}`);
