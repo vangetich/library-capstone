@@ -29,11 +29,11 @@ import { AdminTopBar } from '../components/admin/AdminTopBar';
 import { AdminRail, AdminTabKey } from '../components/admin/AdminRail';
 import { ArchivalMetricStrip } from '../components/admin/ArchivalMetricStrip';
 import {
-  CirculationLedger,
   CirculationFilter,
   CirculationRecord,
   CirculationStatus,
 } from '../components/admin/CirculationLedger';
+import { CirculationWorkbench } from '../components/admin/CirculationWorkbench';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
 
 type Tab = AdminTabKey;
@@ -618,57 +618,59 @@ export const AdminDashboardPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Exposed-Grid Metric Strip */}
-              <ArchivalMetricStrip
-                ariaLabel="Operational Telemetry"
-                metrics={[
-                  {
-                    id: 'total-volumes',
-                    label: 'TOTAL VOLUMES',
-                    value: loading ? '—' : books.length,
-                    context: `${totalAvailableCopies.toLocaleString()} copies available on shelf`,
-                    tone: 'default',
-                    active: activeTab === 'books',
-                    onClick: () => setActiveTab('books'),
-                  },
-                  {
-                    id: 'active-loans',
-                    label: 'ACTIVE LOANS',
-                    value: loading ? '—' : activeLoansCount,
-                    context: `${pendingCount} pending review`,
-                    tone: pendingCount > 0 ? 'ochre' : 'olive',
-                    active: activeTab === 'borrows' && circulationFilter !== 'overdue',
-                    onClick: () => {
-                      setActiveTab('borrows');
-                      setCirculationFilter('all');
+              {/* Exposed-Grid Metric Strip (hidden on borrows tab where CirculationWorkbench owns the strip) */}
+              {activeTab !== 'borrows' && (
+                <ArchivalMetricStrip
+                  ariaLabel="Operational Telemetry"
+                  metrics={[
+                    {
+                      id: 'total-volumes',
+                      label: 'TOTAL VOLUMES',
+                      value: loading ? '—' : books.length,
+                      context: `${totalAvailableCopies.toLocaleString()} copies available on shelf`,
+                      tone: 'default',
+                      active: activeTab === 'books',
+                      onClick: () => setActiveTab('books'),
                     },
-                  },
-                  {
-                    id: 'overdue-items',
-                    label: 'OVERDUE ITEMS',
-                    value: loading ? '—' : overdueCount,
-                    context:
-                      overdueCount === 0
-                        ? 'All circulating loans current'
-                        : 'Requires return follow-up',
-                    tone: overdueCount > 0 ? 'oxblood' : 'olive',
-                    active: activeTab === 'borrows' && circulationFilter === 'overdue',
-                    onClick: () => {
-                      setActiveTab('borrows');
-                      setCirculationFilter('overdue');
+                    {
+                      id: 'active-loans',
+                      label: 'ACTIVE LOANS',
+                      value: loading ? '—' : activeLoansCount,
+                      context: `${pendingCount} pending review`,
+                      tone: pendingCount > 0 ? 'ochre' : 'olive',
+                      active: false,
+                      onClick: () => {
+                        setActiveTab('borrows');
+                        setCirculationFilter('all');
+                      },
                     },
-                  },
-                  {
-                    id: 'registered-readers',
-                    label: 'REGISTERED READERS',
-                    value: loading ? '—' : users.length,
-                    context: `${confirmedBookingsCount} active study reservations`,
-                    tone: 'default',
-                    active: activeTab === 'users',
-                    onClick: () => setActiveTab('users'),
-                  },
-                ]}
-              />
+                    {
+                      id: 'overdue-items',
+                      label: 'OVERDUE ITEMS',
+                      value: loading ? '—' : overdueCount,
+                      context:
+                        overdueCount === 0
+                          ? 'All circulating loans current'
+                          : 'Requires return follow-up',
+                      tone: overdueCount > 0 ? 'oxblood' : 'olive',
+                      active: false,
+                      onClick: () => {
+                        setActiveTab('borrows');
+                        setCirculationFilter('overdue');
+                      },
+                    },
+                    {
+                      id: 'registered-readers',
+                      label: 'REGISTERED READERS',
+                      value: loading ? '—' : users.length,
+                      context: `${confirmedBookingsCount} active study reservations`,
+                      tone: 'default',
+                      active: activeTab === 'users',
+                      onClick: () => setActiveTab('users'),
+                    },
+                  ]}
+                />
+              )}
 
       {loading ? (
         <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)]">
@@ -753,11 +755,11 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Active, Overdue & Returned Circulation Ledger */}
-              <CirculationLedger
+              {/* Active, Overdue & Returned Circulation Workbench */}
+              <CirculationWorkbench
                 records={circulationRecords}
-                statusFilter={circulationFilter}
-                onStatusFilterChange={setCirculationFilter}
+                totalVolumes={books.length}
+                initialFilter={circulationFilter}
                 processingId={processingLoanId}
                 isLoading={loading}
                 onMarkReturned={async (record) => {
