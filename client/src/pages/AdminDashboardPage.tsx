@@ -628,116 +628,207 @@ export const AdminDashboardPage: React.FC = () => {
         <>
           {/* TAB 1: BORROW MANAGEMENT */}
           {activeTab === 'borrows' && (
-            <div className="athena-card overflow-hidden">
+            <div>
               {borrows.length === 0 ? (
-                <div className="p-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
+                <div className="border-y border-[var(--hairline-rule)] py-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
                   No borrow requests recorded in this ledger.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    <tr>
-                      <th className="px-5 py-3.5 font-medium">Member</th>
-                      <th className="px-5 py-3.5 font-medium">Book</th>
-                      <th className="px-5 py-3.5 font-medium">Stock</th>
-                      <th className="px-5 py-3.5 font-medium">Status</th>
-                      <th className="px-5 py-3.5 text-right font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--hairline-rule)]">
-                    {borrows.map((req) => (
-                      <tr key={req.id} className="transition-colors duration-150 hover:bg-surface/40">
-                        <td className="px-5 py-4">
-                          <p className="font-medium text-[var(--ink-primary)]">{req.user.name}</p>
-                          <p className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                            {req.user.email}
-                          </p>
-                        </td>
-                        <td className="px-5 py-4 font-serif text-lg leading-snug text-[var(--ink-primary)]">
-                          {req.book.title}
-                        </td>
-                        <td className="tabular-mono px-5 py-4 text-xs text-[var(--ink-secondary)]">
-                          {req.book.availableCopies} / {req.book.totalCopies}
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
-                            <span
-                              className={`h-1.5 w-1.5 ${
-                                req.status === ('PENDING' as BorrowStatus)
-                                  ? 'bg-accent'
-                                  : req.status === 'APPROVED'
-                                  ? 'bg-[var(--accent-olive)]'
-                                  : req.status === 'REJECTED'
-                                  ? 'bg-[var(--oxblood)]'
-                                  : 'border border-[var(--ink-secondary)]'
-                              }`}
-                            />
-                            {req.status}
-                          </span>
+                <>
+                  {/* Mobile Collapsed Typographic Blocks */}
+                  <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)] md:hidden">
+                    {borrows.map((req) => {
+                      const isOverdue =
+                        req.status === 'APPROVED' &&
+                        req.dueDate &&
+                        new Date(req.dueDate) < new Date();
+                      const squareClass = isOverdue || req.status === 'REJECTED'
+                        ? 'bg-[var(--oxblood)]'
+                        : req.status === ('PENDING' as BorrowStatus)
+                        ? 'bg-[var(--accent-ochre)]'
+                        : req.status === 'APPROVED' || req.status === 'RETURNED'
+                        ? 'bg-[var(--accent-olive)]'
+                        : 'border border-[var(--ink-secondary)]';
+                      return (
+                        <div key={req.id} className="space-y-2.5 py-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                              <span className={`h-1.5 w-1.5 shrink-0 ${squareClass}`} />
+                              {isOverdue ? 'OVERDUE' : req.status}
+                            </span>
+                            <span className="tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                              {req.book.availableCopies}/{req.book.totalCopies} AVAIL.
+                            </span>
+                          </div>
+                          <div>
+                            <p className="font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
+                              {req.book.title}
+                            </p>
+                            <p className="text-xs text-[var(--ink-secondary)]">
+                              {req.user.name} · {req.user.email}
+                            </p>
+                          </div>
                           {req.status === 'APPROVED' && req.dueDate && (
-                            <div className="tabular-mono mt-1 font-mono text-[10px] text-[var(--ink-secondary)]">
-                              <span
-                                className={
-                                  new Date(req.dueDate) < new Date()
-                                    ? 'font-medium text-[var(--oxblood)]'
-                                    : ''
-                                }
-                              >
-                                {new Date(req.dueDate) < new Date() ? 'OVERDUE · ' : 'Due '}
-                                {new Date(req.dueDate).toLocaleDateString()}
-                              </span>
-                              {typeof req.renewalCount === 'number' && req.renewalCount > 0 && (
-                                <span> · Renewed {req.renewalCount}/2</span>
-                              )}
-                            </div>
+                            <p
+                              className={`tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] ${
+                                isOverdue ? 'text-[var(--oxblood)]' : 'text-[var(--ink-secondary)]'
+                              }`}
+                            >
+                              {isOverdue ? 'OVERDUE · ' : 'DUE '}
+                              {new Date(req.dueDate).toLocaleDateString()}
+                            </p>
                           )}
-                        </td>
-                        <td className="px-5 py-4 text-right">
-                          {req.status === 'PENDING' ? (
-                            <div className="inline-flex gap-2">
+                          {req.status === 'PENDING' && (
+                            <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)]">
                               <button
                                 onClick={() => handleBorrowDecision(req.id, 'approve')}
-                                className="athena-btn-primary h-8 gap-1.5 px-3"
+                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] hover:bg-[var(--canvas-secondary)]"
                               >
-                                <Check strokeWidth={1.25} className="h-3.5 w-3.5" />
                                 Approve
                               </button>
                               <button
                                 onClick={() => handleBorrowDecision(req.id, 'reject')}
-                                className="swiss-btn-destructive h-8 gap-1.5 px-3"
+                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] hover:bg-[var(--canvas-secondary)]"
                               >
-                                <X strokeWidth={1.25} className="h-3.5 w-3.5" />
                                 Reject
                               </button>
                             </div>
-                          ) : req.status === 'APPROVED' ? (
-                            <div className="inline-flex gap-2">
+                          )}
+                          {req.status === 'APPROVED' && (
+                            <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)]">
                               <button
                                 onClick={() => handleAdminRenewBorrow(req.id)}
                                 disabled={(req.renewalCount ?? 0) >= 2}
-                                className="swiss-btn-ghost h-8 px-2.5 text-[11px] disabled:opacity-40"
+                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:bg-[var(--canvas-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
                               >
                                 Renew (+7d)
                               </button>
                               <button
                                 onClick={() => handleAdminReturnBorrow(req.id)}
-                                className="athena-btn-primary h-8 px-3 text-[11px]"
+                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] hover:bg-[var(--canvas-secondary)]"
                               >
                                 Mark Returned
                               </button>
                             </div>
-                          ) : (
-                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]/70">
-                              Processed
-                            </span>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Exposed Swiss Ledger */}
+                  <div className="hidden border-y border-[var(--hairline-rule)] md:block">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                        <tr>
+                          <th className="py-3.5 pr-4 font-medium">Member</th>
+                          <th className="px-4 py-3.5 font-medium">Volume</th>
+                          <th className="px-4 py-3.5 font-medium">Stock</th>
+                          <th className="px-4 py-3.5 font-medium">Status &amp; Due</th>
+                          <th className="py-3.5 pl-4 text-right font-medium">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--hairline-rule)]">
+                        {borrows.map((req) => {
+                          const isOverdue =
+                            req.status === 'APPROVED' &&
+                            req.dueDate &&
+                            new Date(req.dueDate) < new Date();
+                          const squareClass =
+                            isOverdue || req.status === 'REJECTED'
+                              ? 'bg-[var(--oxblood)]'
+                              : req.status === ('PENDING' as BorrowStatus)
+                              ? 'bg-[var(--accent-ochre)]'
+                              : req.status === 'APPROVED' || req.status === 'RETURNED'
+                              ? 'bg-[var(--accent-olive)]'
+                              : 'border border-[var(--ink-secondary)]';
+                          return (
+                            <tr
+                              key={req.id}
+                              className="group min-h-[56px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
+                            >
+                              <td className="py-3.5 pr-4">
+                                <p className="font-sans font-medium text-[var(--ink-primary)]">
+                                  {req.user.name}
+                                </p>
+                                <p className="font-sans text-xs text-[var(--ink-secondary)]">
+                                  {req.user.email}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3.5 font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
+                                {req.book.title}
+                              </td>
+                              <td className="tabular-mono px-4 py-3.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+                                {req.book.availableCopies}/{req.book.totalCopies} AVAIL.
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                                  <span className={`h-1.5 w-1.5 shrink-0 ${squareClass}`} />
+                                  {req.status}
+                                </span>
+                                {req.status === 'APPROVED' && req.dueDate && (
+                                  <div className="tabular-mono mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+                                    <span
+                                      className={
+                                        isOverdue ? 'font-medium text-[var(--oxblood)]' : ''
+                                      }
+                                    >
+                                      {isOverdue ? 'OVERDUE · ' : 'DUE '}
+                                      {new Date(req.dueDate).toLocaleDateString()}
+                                    </span>
+                                    {typeof req.renewalCount === 'number' && req.renewalCount > 0 && (
+                                      <span> · RNW {req.renewalCount}/2</span>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3.5 pl-4 text-right">
+                                {req.status === 'PENDING' ? (
+                                  <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-80 transition-opacity group-hover:opacity-100">
+                                    <button
+                                      onClick={() => handleBorrowDecision(req.id, 'approve')}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--canvas-primary)]"
+                                    >
+                                      <Check strokeWidth={1.25} className="h-3 w-3" />
+                                      Approve
+                                    </button>
+                                    <button
+                                      onClick={() => handleBorrowDecision(req.id, 'reject')}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] transition-colors hover:bg-[var(--canvas-primary)]"
+                                    >
+                                      <X strokeWidth={1.25} className="h-3 w-3" />
+                                      Reject
+                                    </button>
+                                  </div>
+                                ) : req.status === 'APPROVED' ? (
+                                  <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-80 transition-opacity group-hover:opacity-100">
+                                    <button
+                                      onClick={() => handleAdminRenewBorrow(req.id)}
+                                      disabled={(req.renewalCount ?? 0) >= 2}
+                                      className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--canvas-primary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+                                    >
+                                      Renew (+7d)
+                                    </button>
+                                    <button
+                                      onClick={() => handleAdminReturnBorrow(req.id)}
+                                      className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--canvas-primary)]"
+                                    >
+                                      Mark Returned
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]/70">
+                                    Processed
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1089,9 +1180,9 @@ export const AdminDashboardPage: React.FC = () => {
                 </form>
               )}
 
-              <div className="athena-card overflow-hidden">
-                <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                  <span>
+              <div className="border-y border-[var(--hairline-rule)]">
+                <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  <span className="tabular-mono">
                     SHOWING {Math.min(visibleBooksCount, filteredAdminBooks.length)} OF{' '}
                     {filteredAdminBooks.length} MATCHING VOLUMES
                   </span>
@@ -1105,21 +1196,82 @@ export const AdminDashboardPage: React.FC = () => {
                     </button>
                   )}
                 </div>
-                <div className="overflow-x-auto">
+
+                {/* Mobile Collapsed Typographic Blocks */}
+                <div className="divide-y divide-[var(--hairline-rule)] md:hidden">
+                  {filteredAdminBooks.slice(0, visibleBooksCount).map((book) => (
+                    <div key={book.id} className="space-y-2 py-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 ${
+                              book.availableCopies > 0
+                                ? 'bg-[var(--accent-olive)]'
+                                : 'bg-[var(--accent-ochre)]'
+                            }`}
+                          />
+                          {book.availableCopies}/{book.totalCopies} AVAIL.
+                        </span>
+                        <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                          {book.isbn}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
+                          {book.title}
+                        </p>
+                        <p className="text-xs text-[var(--ink-secondary)]">
+                          {book.author} · {book.category}
+                        </p>
+                      </div>
+                      <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)]">
+                        <button
+                          type="button"
+                          onClick={() => handleEnrichSingleBook(book)}
+                          disabled={enrichingBookId === book.id}
+                          aria-label={`Enrich ${book.title}`}
+                          className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+                        >
+                          Enrich
+                        </button>
+                        <button
+                          onClick={() => openEditBook(book)}
+                          aria-label={`Edit ${book.title}`}
+                          className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => setPendingDeleteBook(book)}
+                          aria-label={`Delete ${book.title}`}
+                          className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)]"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Exposed Swiss Ledger */}
+                <div className="hidden md:block">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                       <tr>
-                        <th className="px-5 py-3.5 font-medium">Volume</th>
-                        <th className="px-5 py-3.5 font-medium">Author</th>
-                        <th className="px-5 py-3.5 font-medium">Metadata</th>
-                        <th className="px-5 py-3.5 font-medium">Available / Total</th>
-                        <th className="px-5 py-3.5 text-right font-medium">Actions</th>
+                        <th className="py-3.5 pr-4 font-medium">Volume</th>
+                        <th className="px-4 py-3.5 font-medium">Author</th>
+                        <th className="px-4 py-3.5 font-medium">ISBN &amp; Edition</th>
+                        <th className="px-4 py-3.5 font-medium">Copies</th>
+                        <th className="py-3.5 pl-4 text-right font-medium">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--hairline-rule)]">
                       {filteredAdminBooks.slice(0, visibleBooksCount).map((book) => (
-                        <tr key={book.id} className="transition-colors duration-150 hover:bg-surface/40">
-                          <td className="px-5 py-3.5">
+                        <tr
+                          key={book.id}
+                          className="group min-h-[56px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
+                        >
+                          <td className="py-3.5 pr-4">
                             <div className="flex items-center gap-3">
                               <div className="h-11 w-8 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
                                 {book.imageUrl ? (
@@ -1136,34 +1288,45 @@ export const AdminDashboardPage: React.FC = () => {
                                 )}
                               </div>
                               <div>
-                                <p className="font-serif text-lg leading-snug text-[var(--ink-primary)]">
+                                <p className="font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
                                   {book.title}
                                 </p>
-                                <p className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
-                                  {book.category} · {book.isbn}
+                                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                                  {book.category}
+                                  {book.callNumber ? ` · ${book.callNumber}` : ''}
                                 </p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-5 py-3.5 text-[var(--ink-secondary)]">{book.author}</td>
-                          <td className="px-5 py-3.5 font-mono text-[10px] text-[var(--ink-secondary)]">
-                            <div className="space-y-0.5">
-                              <div>{book.publisher || '—'}</div>
-                              <div className="tabular-mono">
-                                {book.publicationYear ? `Ed. ${book.publicationYear}` : 'Year missing'}
-                              </div>
+                          <td className="px-4 py-3.5 text-xs text-[var(--ink-secondary)]">
+                            {book.author}
+                          </td>
+                          <td className="px-4 py-3.5 font-mono text-[10px] text-[var(--ink-secondary)]">
+                            <div className="tabular-mono">{book.isbn}</div>
+                            <div className="tabular-mono mt-0.5 text-[var(--ink-secondary)]/80">
+                              {book.publisher || '—'}
+                              {book.publicationYear ? ` · ${book.publicationYear}` : ''}
                             </div>
                           </td>
-                          <td className="tabular-mono px-5 py-3.5 text-xs text-[var(--ink-primary)]">
-                            {book.availableCopies} / {book.totalCopies}
+                          <td className="px-4 py-3.5">
+                            <span className="tabular-mono inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                              <span
+                                className={`h-1.5 w-1.5 shrink-0 ${
+                                  book.availableCopies > 0
+                                    ? 'bg-[var(--accent-olive)]'
+                                    : 'bg-[var(--accent-ochre)]'
+                                }`}
+                              />
+                              {book.availableCopies}/{book.totalCopies} AVAIL.
+                            </span>
                           </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex items-center gap-2">
+                          <td className="py-3.5 pl-4 text-right">
+                            <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-75 transition-opacity group-hover:opacity-100">
                               <button
                                 type="button"
                                 onClick={() => handleEnrichSingleBook(book)}
                                 disabled={enrichingBookId === book.id}
-                                className="swiss-btn-ghost h-8 w-8 p-0 disabled:opacity-40"
+                                className="flex h-8 w-8 items-center justify-center text-[var(--ink-secondary)] transition-colors hover:bg-[var(--canvas-primary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
                                 title="Enrich cover & metadata via Open Library"
                                 aria-label={`Enrich ${book.title}`}
                               >
@@ -1171,7 +1334,7 @@ export const AdminDashboardPage: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => openEditBook(book)}
-                                className="swiss-btn-ghost h-8 w-8 p-0"
+                                className="flex h-8 w-8 items-center justify-center text-[var(--ink-secondary)] transition-colors hover:bg-[var(--canvas-primary)] hover:text-[var(--ink-primary)]"
                                 title="Edit Book"
                                 aria-label={`Edit ${book.title}`}
                               >
@@ -1179,7 +1342,7 @@ export const AdminDashboardPage: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => setPendingDeleteBook(book)}
-                                className="swiss-btn-destructive h-8 w-8 p-0"
+                                className="flex h-8 w-8 items-center justify-center text-[var(--oxblood)] transition-colors hover:bg-[var(--oxblood)] hover:text-[var(--canvas-primary)]"
                                 title="Delete Book"
                                 aria-label={`Delete ${book.title}`}
                               >
@@ -1210,27 +1373,70 @@ export const AdminDashboardPage: React.FC = () => {
 
           {/* TAB 3: BOOKING MANAGEMENT */}
           {activeTab === 'bookings' && (
-            <div className="athena-card overflow-hidden">
-              <div className="overflow-x-auto">
+            <div className="border-y border-[var(--hairline-rule)]">
+              {/* Mobile Collapsed Typographic Blocks */}
+              <div className="divide-y divide-[var(--hairline-rule)] md:hidden">
+                {bookings.map((b) => (
+                  <div key={b.id} className="space-y-2 py-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 ${
+                            b.status === ('CONFIRMED' as BookingStatus)
+                              ? 'bg-[var(--accent-olive)]'
+                              : 'border border-[var(--ink-secondary)]'
+                          }`}
+                        />
+                        {b.status}
+                      </span>
+                      <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                        {new Date(b.bookingDate).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="font-serif text-lg tracking-[-0.015em] text-[var(--ink-primary)]">
+                      {b.roomName}
+                    </p>
+                    <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+                      <span>{b.user?.name}</span>
+                      {b.status === 'CONFIRMED' && (
+                        <button
+                          onClick={() => setPendingCancelBooking(b)}
+                          className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] underline"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Exposed Swiss Ledger */}
+              <div className="hidden md:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     <tr>
-                      <th className="px-5 py-3.5 font-medium">Room</th>
-                      <th className="px-5 py-3.5 font-medium">Reserved By</th>
-                      <th className="px-5 py-3.5 font-medium">Date &amp; Time</th>
-                      <th className="px-5 py-3.5 font-medium">Status</th>
-                      <th className="px-5 py-3.5 text-right font-medium">Actions</th>
+                      <th className="py-3.5 pr-4 font-medium">Room</th>
+                      <th className="px-4 py-3.5 font-medium">Reserved By</th>
+                      <th className="px-4 py-3.5 font-medium">Date &amp; Window</th>
+                      <th className="px-4 py-3.5 font-medium">Status</th>
+                      <th className="py-3.5 pl-4 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--hairline-rule)]">
                     {bookings.map((b) => (
-                      <tr key={b.id} className="transition-colors duration-150 hover:bg-surface/40">
-                        <td className="px-5 py-3.5 font-medium text-[var(--ink-primary)]">
+                      <tr
+                        key={b.id}
+                        className="group min-h-[54px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
+                      >
+                        <td className="py-3.5 pr-4 font-serif text-lg tracking-[-0.015em] text-[var(--ink-primary)]">
                           {b.roomName}
                         </td>
-                        <td className="px-5 py-3.5 text-[var(--ink-secondary)]">{b.user?.name}</td>
-                        <td className="tabular-mono px-5 py-3.5 text-xs text-[var(--ink-secondary)]">
-                          {new Date(b.bookingDate).toLocaleDateString()} (
+                        <td className="px-4 py-3.5 font-sans text-xs text-[var(--ink-secondary)]">
+                          {b.user?.name}
+                        </td>
+                        <td className="tabular-mono px-4 py-3.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+                          {new Date(b.bookingDate).toLocaleDateString()} ·{' '}
                           {new Date(b.startTime).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -1240,12 +1446,11 @@ export const AdminDashboardPage: React.FC = () => {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
-                          )
                         </td>
-                        <td className="px-5 py-3.5">
-                          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
                             <span
-                              className={`h-1.5 w-1.5 ${
+                              className={`h-1.5 w-1.5 shrink-0 ${
                                 b.status === ('CONFIRMED' as BookingStatus)
                                   ? 'bg-[var(--accent-olive)]'
                                   : 'border border-[var(--ink-secondary)]'
@@ -1254,11 +1459,11 @@ export const AdminDashboardPage: React.FC = () => {
                             {b.status}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="py-3.5 pl-4 text-right">
                           {b.status === 'CONFIRMED' && (
                             <button
                               onClick={() => setPendingCancelBooking(b)}
-                              className="swiss-btn-destructive h-8 px-3"
+                              className="border border-[var(--hairline-rule)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] opacity-80 transition-all hover:border-[var(--oxblood)] hover:bg-[var(--oxblood)] hover:text-[var(--canvas-primary)] group-hover:opacity-100"
                             >
                               Cancel
                             </button>
@@ -1274,33 +1479,80 @@ export const AdminDashboardPage: React.FC = () => {
 
           {/* TAB 4: USER MANAGEMENT (Standardized <Select /> for Role Control) */}
           {activeTab === 'users' && (
-            <div className="athena-card overflow-hidden">
-              <div className="overflow-x-auto">
+            <div className="border-y border-[var(--hairline-rule)]">
+              {/* Mobile Collapsed Typographic Blocks */}
+              <div className="divide-y divide-[var(--hairline-rule)] md:hidden">
+                {users.map((u) => (
+                  <div key={u.id} className="space-y-2 py-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-sans font-medium text-[var(--ink-primary)]">
+                        {u.name}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 ${
+                            u.role === 'ADMIN'
+                              ? 'bg-[var(--accent-olive)]'
+                              : 'border border-[var(--ink-secondary)]'
+                          }`}
+                        />
+                        {u.role}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[var(--ink-secondary)]">{u.email}</p>
+                    {u.id !== currentUser?.id && (
+                      <div className="pt-1">
+                        <Select
+                          id={`mobile-role-${u.id}`}
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u.id, e.target.value as Role)}
+                        >
+                          <option value="USER">USER</option>
+                          <option value="ADMIN">ADMIN</option>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Exposed Swiss Ledger */}
+              <div className="hidden md:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     <tr>
-                      <th className="px-5 py-3.5 font-medium">Name</th>
-                      <th className="px-5 py-3.5 font-medium">Email</th>
-                      <th className="px-5 py-3.5 font-medium">Role</th>
-                      <th className="px-5 py-3.5 text-right font-medium">Role Control</th>
+                      <th className="py-3.5 pr-4 font-medium">Patron</th>
+                      <th className="px-4 py-3.5 font-medium">Email</th>
+                      <th className="px-4 py-3.5 font-medium">Role</th>
+                      <th className="py-3.5 pl-4 text-right font-medium">Role Control</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--hairline-rule)]">
                     {users.map((u) => (
-                      <tr key={u.id} className="transition-colors duration-150 hover:bg-surface/40">
-                        <td className="px-5 py-3.5 font-medium text-[var(--ink-primary)]">
+                      <tr
+                        key={u.id}
+                        className="group min-h-[54px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
+                      >
+                        <td className="py-3.5 pr-4 font-sans font-medium text-[var(--ink-primary)]">
                           {u.name}
                         </td>
-                        <td className="px-5 py-3.5 font-mono text-xs text-[var(--ink-secondary)]">
+                        <td className="px-4 py-3.5 font-mono text-xs text-[var(--ink-secondary)]">
                           {u.email}
                         </td>
-                        <td className="px-5 py-3.5">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                            <span
+                              className={`h-1.5 w-1.5 shrink-0 ${
+                                u.role === 'ADMIN'
+                                  ? 'bg-[var(--accent-olive)]'
+                                  : 'border border-[var(--ink-secondary)]'
+                              }`}
+                            />
                             <Shield strokeWidth={1.25} className="h-3 w-3 text-[var(--ink-secondary)]" />
                             {u.role}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="py-3.5 pl-4 text-right">
                           {u.id !== currentUser?.id ? (
                             <FormField
                               label={`Role for ${u.name}`}
@@ -1318,7 +1570,7 @@ export const AdminDashboardPage: React.FC = () => {
                               </Select>
                             </FormField>
                           ) : (
-                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]/70">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]/70">
                               Current Session
                             </span>
                           )}

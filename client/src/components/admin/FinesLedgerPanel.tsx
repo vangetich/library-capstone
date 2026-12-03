@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
 
 export interface AdminFineRecord {
   id: string;
@@ -46,7 +45,7 @@ export const FinesLedgerPanel: React.FC<FinesLedgerPanelProps> = ({ data, onSett
 
   if (!data) {
     return (
-      <div className="athena-card p-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
+      <div className="border-y border-[var(--hairline-rule)] py-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
         Fine ledger unavailable.
       </div>
     );
@@ -65,6 +64,12 @@ export const FinesLedgerPanel: React.FC<FinesLedgerPanelProps> = ({ data, onSett
     } finally {
       setSettlingId(null);
     }
+  };
+
+  const renderStatusSquare = (status: AdminFineRecord['status']) => {
+    if (status === 'UNPAID') return 'bg-[var(--oxblood)]';
+    if (status === 'PAID') return 'bg-[var(--accent-olive)]';
+    return 'border border-[var(--ink-secondary)]';
   };
 
   return (
@@ -127,92 +132,139 @@ export const FinesLedgerPanel: React.FC<FinesLedgerPanelProps> = ({ data, onSett
             </button>
           ))}
         </div>
-        <span className="tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+        <span className="tabular-mono font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
           {filtered.length} RECORDS
         </span>
       </div>
 
-      {/* Ledger Table */}
-      <div className="athena-card overflow-hidden">
-        {filtered.length === 0 ? (
-          <div className="p-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
-            No overdue fines recorded in this view. All active loans are within schedule.
+      {/* Exposed Swiss Ledger */}
+      {filtered.length === 0 ? (
+        <div className="border-y border-[var(--hairline-rule)] py-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
+          No overdue fines recorded in this view. All active loans are within schedule.
+        </div>
+      ) : (
+        <>
+          {/* Mobile Collapsed Typographic Blocks */}
+          <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)] md:hidden">
+            {filtered.map((fine) => (
+              <div key={fine.id} className="space-y-2.5 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                    <span className={`h-1.5 w-1.5 shrink-0 ${renderStatusSquare(fine.status)}`} />
+                    {fine.status}
+                  </span>
+                  <span className="tabular-mono font-mono text-xs font-medium text-[var(--oxblood)]">
+                    KES {fine.amountKes.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <p className="font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
+                    {fine.borrowRequest.book.title}
+                  </p>
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    {fine.user.name} · {fine.user.email}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                    {fine.daysLate}D × KES {fine.dailyRateKes}
+                  </span>
+                  {fine.status === 'UNPAID' && (
+                    <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)]">
+                      <button
+                        type="button"
+                        disabled={settlingId === fine.id}
+                        onClick={() => handleAction(fine.id, 'PAID')}
+                        className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] hover:bg-[var(--canvas-secondary)]"
+                      >
+                        Mark Paid
+                      </button>
+                      <button
+                        type="button"
+                        disabled={settlingId === fine.id}
+                        onClick={() => handleAction(fine.id, 'WAIVED')}
+                        className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:bg-[var(--canvas-secondary)] hover:text-[var(--ink-primary)]"
+                      >
+                        Waive
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
+
+          {/* Desktop Ledger Table */}
+          <div className="hidden border-y border-[var(--hairline-rule)] md:block">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+              <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                 <tr>
-                  <th className="px-5 py-3.5 font-medium">Member</th>
-                  <th className="px-5 py-3.5 font-medium">Volume</th>
-                  <th className="px-5 py-3.5 font-medium">Days Late</th>
-                  <th className="px-5 py-3.5 font-medium">Fine (KES)</th>
-                  <th className="px-5 py-3.5 font-medium">Status</th>
-                  <th className="px-5 py-3.5 text-right font-medium">Settlement</th>
+                  <th className="py-3.5 pr-4 font-medium">Member</th>
+                  <th className="px-4 py-3.5 font-medium">Volume</th>
+                  <th className="px-4 py-3.5 font-medium">Days Late</th>
+                  <th className="px-4 py-3.5 font-medium">Fine (KES)</th>
+                  <th className="px-4 py-3.5 font-medium">Status</th>
+                  <th className="py-3.5 pl-4 text-right font-medium">Settlement</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--hairline-rule)]">
                 {filtered.map((fine) => (
-                  <tr key={fine.id} className="transition-colors hover:bg-surface/40">
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-[var(--ink-primary)]">{fine.user.name}</p>
-                      <p className="font-mono text-[11px] text-[var(--ink-secondary)]">
+                  <tr
+                    key={fine.id}
+                    className="group min-h-[56px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
+                  >
+                    <td className="py-3.5 pr-4">
+                      <p className="font-sans font-medium text-[var(--ink-primary)]">
+                        {fine.user.name}
+                      </p>
+                      <p className="font-sans text-xs text-[var(--ink-secondary)]">
                         {fine.user.email}
                       </p>
                     </td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-serif text-base text-[var(--ink-primary)]">
+                    <td className="px-4 py-3.5">
+                      <p className="font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
                         {fine.borrowRequest.book.title}
                       </p>
                       {fine.borrowRequest.dueDate && (
-                        <p className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
-                          Due {new Date(fine.borrowRequest.dueDate).toLocaleDateString()}
+                        <p className="tabular-mono font-mono text-[10px] text-[var(--oxblood)]">
+                          DUE {new Date(fine.borrowRequest.dueDate).toLocaleDateString()}
                         </p>
                       )}
                     </td>
-                    <td className="tabular-mono px-5 py-3.5 font-mono text-xs text-[var(--ink-primary)]">
-                      {fine.daysLate}d × KES {fine.dailyRateKes}
+                    <td className="tabular-mono px-4 py-3.5 font-mono text-xs text-[var(--ink-secondary)]">
+                      {fine.daysLate}D × KES {fine.dailyRateKes}
                     </td>
-                    <td className="tabular-mono px-5 py-3.5 font-mono text-xs font-medium text-[var(--oxblood)]">
+                    <td className="tabular-mono px-4 py-3.5 font-mono text-xs font-medium text-[var(--oxblood)]">
                       KES {fine.amountKes.toLocaleString()}
                     </td>
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`font-mono text-[10px] font-medium uppercase tracking-[0.1em] ${
-                          fine.status === 'UNPAID'
-                            ? 'text-[var(--oxblood)]'
-                            : fine.status === 'PAID'
-                            ? 'text-[var(--accent-olive)]'
-                            : 'text-[var(--ink-secondary)]'
-                        }`}
-                      >
+                    <td className="px-4 py-3.5">
+                      <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                        <span className={`h-1.5 w-1.5 shrink-0 ${renderStatusSquare(fine.status)}`} />
                         {fine.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="py-3.5 pl-4 text-right">
                       {fine.status === 'UNPAID' ? (
-                        <div className="inline-flex gap-2">
+                        <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-80 transition-opacity group-hover:opacity-100">
                           <button
                             type="button"
                             disabled={settlingId === fine.id}
                             onClick={() => handleAction(fine.id, 'PAID')}
-                            className="athena-btn-primary h-8 gap-1 px-3 text-[11px]"
+                            className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--canvas-primary)]"
                           >
-                            <Check strokeWidth={1.25} className="h-3.5 w-3.5" />
                             Mark Paid
                           </button>
                           <button
                             type="button"
                             disabled={settlingId === fine.id}
                             onClick={() => handleAction(fine.id, 'WAIVED')}
-                            className="swiss-btn-ghost h-8 gap-1 px-2.5 text-[11px]"
+                            className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--canvas-primary)] hover:text-[var(--ink-primary)]"
                           >
-                            <X strokeWidth={1.25} className="h-3.5 w-3.5" />
                             Waive
                           </button>
                         </div>
                       ) : (
-                        <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                        <span className="tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                           {fine.settledAt
                             ? `Settled ${new Date(fine.settledAt).toLocaleDateString()}`
                             : 'Settled'}
@@ -224,8 +276,8 @@ export const FinesLedgerPanel: React.FC<FinesLedgerPanelProps> = ({ data, onSett
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 };

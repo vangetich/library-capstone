@@ -14,7 +14,8 @@
     --ink-secondary: #5E5A53;
     --hairline-rule: #D4CEC2;
     --accent-olive: #3F4D3A;
-    --oxblood: #7A2E2A;
+    --accent-ochre: #8C6239;
+    --oxblood: #8F3432;
     --scrim: rgba(24, 23, 21, 0.45);
   }
 
@@ -25,7 +26,8 @@
     --ink-secondary: #9A958C;
     --hairline-rule: #262A34;
     --accent-olive: #6BAF8D;
-    --oxblood: #C96A63;
+    --accent-ochre: #D49B54;
+    --oxblood: #C45A58;
     --scrim: rgba(8, 9, 12, 0.65);
   }
 
