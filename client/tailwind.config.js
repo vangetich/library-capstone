@@ -6,16 +6,20 @@ export default {
     extend: {
       colors: {
         // Swiss Archival Precision Tokens
-        canvas: '#F4F1EA',
+        canvas: '#F5F2EB',
         surface: '#EAE5DC',
-        rule: '#D6D0C4',
+        rule: '#D4CEC2',
+        olive: {
+          DEFAULT: '#3F4D3A',
+          light: '#6BAF8D',
+        },
         accent: {
           DEFAULT: '#8C6239',
           hover: '#734F2C',
           dark: '#B8936A',
         },
         // Backward-compatible aliases
-        parchment: '#F4F1EA',
+        parchment: '#F5F2EB',
         obsidian: '#0F1115',
         'obsidian-surface': '#161920',
         'obsidian-border': '#262A34',
@@ -26,10 +30,10 @@ export default {
           muted: '#EAE5DC',
         },
         ink: {
-          DEFAULT: '#191816',
-          muted: '#57534E',
+          DEFAULT: '#181715',
+          muted: '#5E5A53',
         },
-        stonehair: '#D6D0C4',
+        stonehair: '#D4CEC2',
       },
       fontFamily: {
         serif: ['var(--font-serif)', '"Instrument Serif"', 'Georgia', 'serif'],

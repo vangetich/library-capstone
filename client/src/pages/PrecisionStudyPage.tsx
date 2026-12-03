@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Bookmark, BookmarkCheck, RotateCcw, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book } from '../types';
@@ -579,10 +579,9 @@ export const PrecisionStudyPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={resetAllFilters}
-                      className="swiss-index inline-flex h-11 items-center gap-1 border border-stone-300/80 px-3 text-accent hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-accent-dark"
+                      className="swiss-index inline-flex h-11 items-center border border-stone-300/80 px-3 text-accent hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-accent-dark"
                     >
-                      <RotateCcw strokeWidth={1.25} className="h-3.5 w-3.5" />
-                      <span>Reset</span>
+                      Reset
                     </button>
                   )}
 
@@ -721,10 +720,10 @@ export const PrecisionStudyPage: React.FC = () => {
                               : 'hover:bg-surface/60 dark:hover:bg-white/[0.02]'
                           }`}
                         >
-                          <td className="tabular-mono whitespace-nowrap px-5 py-3.5 text-xs text-ink-muted dark:text-[#9A958C]">
+                          <td className="tabular-mono whitespace-nowrap px-5 py-4 text-xs text-ink-muted dark:text-[#9A958C]">
                             {book.callNumber || book.isbn}
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="px-5 py-4">
                             <p className="font-serif text-lg font-normal leading-[1.15] text-ink dark:text-[#F2EFE9]">
                               {book.title}
                             </p>
@@ -732,14 +731,14 @@ export const PrecisionStudyPage: React.FC = () => {
                               {book.author}
                             </p>
                           </td>
-                          <td className="hidden px-5 py-3.5 text-xs text-ink-muted md:table-cell dark:text-[#9A958C]">
+                          <td className="hidden max-w-[34ch] truncate px-5 py-4 text-xs text-ink-muted md:table-cell dark:text-[#9A958C]">
                             {book.translator
                               ? `tr. ${book.translator}${book.publisher ? ` · ${book.publisher}` : ''}`
                               : [book.era, book.literaryTradition || book.category]
                                   .filter(Boolean)
                                   .join(' · ')}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          <td className="whitespace-nowrap px-5 py-4 text-right">
                             {renderStatusDot(book)}
                           </td>
                         </tr>
@@ -791,13 +790,13 @@ export const PrecisionStudyPage: React.FC = () => {
                                   e.stopPropagation();
                                   toggleReadingList(book.id);
                                 }}
-                                className="p-1 text-ink-muted hover:text-accent dark:text-[#9A958C] dark:hover:text-accent-dark"
+                                className={`swiss-index text-[10px] transition-colors ${
+                                  isSaved
+                                    ? 'text-accent dark:text-accent-dark'
+                                    : 'text-ink-muted hover:text-ink dark:text-[#9A958C]'
+                                }`}
                               >
-                                {isSaved ? (
-                                  <BookmarkCheck className="h-3.5 w-3.5 text-accent dark:text-accent-dark" />
-                                ) : (
-                                  <Bookmark className="h-3.5 w-3.5" />
-                                )}
+                                {isSaved ? 'SAVED' : 'SAVE'}
                               </button>
                             </div>
                           </div>
@@ -844,6 +843,7 @@ export const PrecisionStudyPage: React.FC = () => {
           {/* Right Edition Inspector (420px) */}
           <EditionInspector
             bookId={selectedBookId}
+            commandOpen={commandOpen}
             activeTab={inspectorTab}
             onTabChange={setInspectorTab}
             focusMarginaliaSignal={focusMarginaliaSignal}
@@ -893,7 +893,7 @@ export const PrecisionStudyPage: React.FC = () => {
             aria-modal="true"
             aria-label="New Catalog Entry"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-md flex-col border-l border-stone-300/80 bg-canvas p-6 dark:border-obsidian-border dark:bg-obsidian"
+            className="athena-drawer-enter flex h-full w-full max-w-md flex-col border-l border-stone-300/80 bg-canvas p-6 dark:border-obsidian-border dark:bg-obsidian"
           >
             <div className="mb-5 flex items-center justify-between border-b border-stone-300/80 pb-3 dark:border-obsidian-border">
               <span className="swiss-index">+ NEW CATALOG ENTRY</span>

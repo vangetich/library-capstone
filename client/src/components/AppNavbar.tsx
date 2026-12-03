@@ -117,24 +117,24 @@ export const AppNavbar: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-stonehair/90 bg-[#FAF8F5]/85 backdrop-blur-md transition-colors duration-300 dark:border-obsidian-border dark:bg-[#0F1115]/85">
+      <header className="sticky top-0 z-30 border-b border-rule bg-canvas/90 backdrop-blur-md transition-colors duration-200 dark:border-obsidian-border dark:bg-obsidian/90">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand */}
           <Link to="/catalog" className="group flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-bronze/30 bg-ink text-parchment shadow-sm transition-colors group-hover:bg-bronze-dark dark:border-bronze/40 dark:bg-bronze/20 dark:text-bronze-light">
-              <BookOpen className="h-4 w-4" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-ink text-canvas transition-colors group-hover:border-accent group-hover:bg-accent dark:border-obsidian-border dark:bg-obsidian-surface dark:text-accent-dark">
+              <BookOpen strokeWidth={1.25} className="h-4 w-4" />
             </div>
             <div className="flex flex-col leading-none">
-              <span className="font-serif text-xl font-bold tracking-wide text-ink dark:text-[#F5F1EA]">
-                Athena<span className="text-bronze dark:text-bronze-light">Lib</span>
+              <span className="font-serif text-xl font-medium leading-[1.12] tracking-[-0.015em] text-ink dark:text-[#F2EFE9]">
+                Athena<span className="text-accent dark:text-accent-dark">Lib</span>
               </span>
-              <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-ink-muted dark:text-stone-400">
+              <span className="swiss-index text-[10px]">
                 Archive &amp; Study
               </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation with 2px Antique-Bronze Active Indicator */}
+          {/* Desktop Navigation with 1px Attic Olive / Bronze Active Indicator */}
           <nav aria-label="Primary navigation" className="hidden h-full items-center gap-1 md:flex">
             {navItems.map((item) => (
               <NavLink
@@ -142,10 +142,10 @@ export const AppNavbar: React.FC = () => {
                 to={item.to}
                 className={({ isActive }) => {
                   const active = isRouteActive(item, isActive);
-                  return `relative flex h-full items-center gap-2 px-3.5 text-sm font-medium transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:transition-opacity after:duration-200 ${
+                  return `relative flex h-full items-center gap-2 px-3.5 text-sm font-medium transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:transition-opacity after:duration-150 ${
                     active
-                      ? 'text-ink after:bg-bronze after:opacity-100 dark:text-[#F5F1EA] dark:after:bg-bronze-light'
-                      : 'text-ink-muted after:bg-bronze/40 after:opacity-0 hover:text-ink hover:after:opacity-60 dark:text-stone-400 dark:hover:text-[#F5F1EA]'
+                      ? 'text-ink after:bg-olive after:opacity-100 dark:text-[#F2EFE9] dark:after:bg-accent-dark'
+                      : 'text-ink-muted after:bg-olive/40 after:opacity-0 hover:text-ink hover:after:opacity-60 dark:text-[#9A958C] dark:hover:text-[#F2EFE9]'
                   }`;
                 }}
               >
@@ -156,14 +156,14 @@ export const AppNavbar: React.FC = () => {
           </nav>
 
           {/* Desktop Right Controls */}
-          <div className="hidden items-center gap-2.5 md:flex">
+          <div className="hidden items-center gap-2 md:flex">
             <Link
               to="/"
               aria-label="Go to landing page"
               title="Landing page"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-stonehair bg-white/70 text-ink-muted transition-colors hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:border-bronze/50 dark:hover:text-bronze-light"
+              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted transition-colors hover:border-ink hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9]"
             >
-              <Home className="h-4 w-4" />
+              <Home strokeWidth={1.25} className="h-4 w-4" />
             </Link>
 
             <button
@@ -171,9 +171,13 @@ export const AppNavbar: React.FC = () => {
               onClick={() => setDarkMode((prev) => !prev)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={darkMode ? 'Light parchment mode' : 'Obsidian dark mode'}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-stonehair bg-white/70 text-ink-muted transition-colors hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:border-bronze/50 dark:hover:text-bronze-light"
+              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted transition-colors hover:border-ink hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9]"
             >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {darkMode ? (
+                <Sun strokeWidth={1.25} className="h-4 w-4" />
+              ) : (
+                <Moon strokeWidth={1.25} className="h-4 w-4" />
+              )}
             </button>
 
             {user ? (
@@ -223,17 +227,21 @@ export const AppNavbar: React.FC = () => {
               to="/"
               aria-label="Go to landing page"
               title="Landing page"
-              className="rounded-lg border border-stonehair bg-white/70 p-2 text-ink-muted dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300"
+              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C]"
             >
-              <Home className="h-5 w-5" />
+              <Home strokeWidth={1.25} className="h-4 w-4" />
             </Link>
             <button
               type="button"
               onClick={() => setDarkMode((prev) => !prev)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="rounded-lg border border-stonehair bg-white/70 p-2 text-ink-muted dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300"
+              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C]"
             >
-              {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              {darkMode ? (
+                <Sun strokeWidth={1.25} className="h-4 w-4" />
+              ) : (
+                <Moon strokeWidth={1.25} className="h-4 w-4" />
+              )}
             </button>
             <button
               type="button"
@@ -241,9 +249,13 @@ export const AppNavbar: React.FC = () => {
               aria-label="Toggle Menu"
               aria-expanded={drawerOpen}
               aria-controls="mobile-nav-drawer"
-              className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-stone-200/60 dark:text-stone-300 dark:hover:bg-white/5"
+              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule text-ink-muted transition-colors hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-[#9A958C]"
             >
-              {drawerOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              {drawerOpen ? (
+                <X strokeWidth={1.25} className="h-4 w-4" />
+              ) : (
+                <Menu strokeWidth={1.25} className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>

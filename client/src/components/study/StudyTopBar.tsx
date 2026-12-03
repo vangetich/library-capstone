@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { PanelLeft, Plus, Search } from 'lucide-react';
+import { FOCUS_RING } from '../landing/types';
 
 interface StudyTopBarProps {
   breadcrumb: string;
@@ -36,7 +37,7 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
           onClick={onToggleRail}
           aria-label={railOpen ? 'Collapse classification rail' : 'Expand classification rail'}
           title="Toggle Classification Rail ([)"
-          className="flex h-8 w-8 shrink-0 items-center justify-center border border-stone-300/80 text-ink-muted transition-colors duration-150 hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9]"
+          className={`flex h-8 w-8 shrink-0 items-center justify-center border border-stone-300/80 text-ink-muted transition-colors duration-150 hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}
         >
           <PanelLeft strokeWidth={1.25} className="h-4 w-4" />
         </button>
@@ -44,7 +45,7 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
         <Link
           to="/"
           title="Return to Landing Page"
-          className="shrink-0 font-serif text-lg font-normal tracking-[-0.02em] text-ink transition-colors hover:text-accent dark:text-[#F2EFE9] dark:hover:text-accent-dark"
+          className={`shrink-0 font-serif text-lg font-normal tracking-[-0.02em] text-ink transition-colors hover:text-accent dark:text-[#F2EFE9] dark:hover:text-accent-dark ${FOCUS_RING}`}
         >
           AthenaLib
         </Link>
@@ -73,7 +74,7 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
             type="button"
             onClick={onOpenCommandPalette}
             title="Open Command Index (⌘K or /)"
-            className="tabular-mono absolute right-1.5 hidden border border-stone-300/80 bg-canvas px-1.5 py-0.5 text-[10px] text-ink-muted transition-colors hover:border-ink hover:text-ink sm:inline-block dark:border-obsidian-border dark:bg-obsidian dark:text-[#9A958C]"
+            className={`tabular-mono absolute right-1.5 hidden border border-stone-300/80 bg-canvas px-1.5 py-0.5 text-[10px] text-ink-muted transition-colors hover:border-ink hover:text-ink sm:inline-block dark:border-obsidian-border dark:bg-obsidian dark:text-[#9A958C] ${FOCUS_RING}`}
           >
             ⌘K
           </button>
@@ -83,7 +84,7 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
           type="button"
           onClick={onToggleTheme}
           aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="swiss-index hidden h-8 items-center border border-stone-300/80 px-2.5 transition-colors duration-150 hover:border-ink hover:bg-ink hover:text-canvas sm:inline-flex dark:border-obsidian-border dark:hover:border-[#F2EFE9] dark:hover:bg-[#F2EFE9] dark:hover:text-obsidian"
+          className={`swiss-index hidden h-8 items-center border border-stone-300/80 px-2.5 transition-colors duration-150 hover:border-ink hover:bg-ink hover:text-canvas sm:inline-flex dark:border-obsidian-border dark:hover:border-[#F2EFE9] dark:hover:bg-[#F2EFE9] dark:hover:text-obsidian ${FOCUS_RING}`}
         >
           {darkMode ? 'LIGHT' : 'DARK'}
         </button>
@@ -91,7 +92,7 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
         <button
           type="button"
           onClick={onAcquireClick}
-          className="inline-flex h-8 shrink-0 items-center gap-1 border border-ink bg-ink px-3 text-xs font-medium text-canvas transition-colors duration-150 hover:bg-canvas hover:text-ink dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-obsidian dark:hover:bg-obsidian dark:hover:text-[#F2EFE9]"
+          className={`inline-flex h-8 shrink-0 items-center gap-1 border border-ink bg-ink px-3 text-xs font-medium text-canvas transition-colors duration-150 hover:bg-canvas hover:text-ink dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-obsidian dark:hover:bg-obsidian dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}
         >
           <Plus strokeWidth={1.25} className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{isAdmin ? 'Acquire / Entry' : 'New Entry'}</span>

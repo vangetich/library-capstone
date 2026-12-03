@@ -1,17 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bookmark, BookmarkCheck, BookCheck, X } from 'lucide-react';
+import { ArrowUpRight, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { Book, Review } from '../../types';
 import { MarginaliaNote, ReadingStatus } from '../../types/classical';
 import { useAuth } from '../../context/AuthContext';
 import { FormField, Input, Textarea } from '../ui/FormControls';
+import { FOCUS_RING } from '../landing/types';
 
 export type InspectorTab = 'EDITION' | 'MARGINALIA' | 'PROVENANCE';
 
 interface EditionInspectorProps {
   bookId: string | null;
+  commandOpen: boolean;
   activeTab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
   focusMarginaliaSignal: number;
@@ -29,6 +31,7 @@ interface EditionInspectorProps {
 
 export const EditionInspector: React.FC<EditionInspectorProps> = ({
   bookId,
+  commandOpen,
   activeTab,
   onTabChange,
   focusMarginaliaSignal,
@@ -83,13 +86,13 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
   }, [activeTab, focusMarginaliaSignal]);
 
   useEffect(() => {
-    if (!bookId) return;
+    if (!bookId || commandOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bookId, onClose]);
+  }, [bookId, commandOpen, onClose]);
 
   if (!bookId) return null;
 
@@ -129,7 +132,7 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
   return (
     <aside
       aria-label="Edition Inspector"
-      className="fixed inset-0 z-40 flex flex-col border-l border-stone-300/80 bg-canvas lg:static lg:z-10 lg:w-[420px] lg:shrink-0 dark:border-obsidian-border dark:bg-obsidian"
+      className="athena-drawer-enter fixed inset-0 z-40 flex flex-col border-l border-stone-300/80 bg-canvas lg:static lg:z-10 lg:w-[420px] lg:shrink-0 dark:border-obsidian-border dark:bg-obsidian"
     >
       {/* Inspector Header (48px) */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-stone-300/80 px-5 dark:border-obsidian-border">
@@ -292,38 +295,27 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
               {book.description || 'No archival synopsis recorded for this edition.'}
             </p>
 
-            {/* Circulation & Reading List Actions */}
+            {/* Circulation & Reading List Actions (typographic, zero icon bloat) */}
             <div className="grid grid-cols-2 gap-2.5 border-t border-stone-300/80 pt-4 dark:border-obsidian-border">
               <button
                 type="button"
                 onClick={handleRequestBorrow}
                 disabled={book.availableCopies <= 0 || requestingBorrow}
-                className="inline-flex h-10 items-center justify-center gap-1.5 border border-ink bg-ink px-3 text-xs font-medium text-canvas transition-colors duration-150 hover:bg-canvas hover:text-ink disabled:opacity-45 dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-obsidian dark:hover:bg-obsidian dark:hover:text-[#F2EFE9]"
+                className={`inline-flex h-10 items-center justify-center border border-ink bg-ink px-3 text-xs font-medium text-canvas transition-colors duration-150 hover:bg-canvas hover:text-ink disabled:opacity-45 dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-obsidian dark:hover:bg-obsidian dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}
               >
-                <BookCheck className="h-3.5 w-3.5" />
-                <span>{requestingBorrow ? 'Submitting...' : 'Request Borrow'}</span>
+                {requestingBorrow ? 'Submitting...' : 'Request Borrow'}
               </button>
 
               <button
                 type="button"
                 onClick={() => onToggleReadingList(book.id)}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 border px-3 text-xs font-medium transition-colors duration-150 ${
+                className={`inline-flex h-10 items-center justify-center border px-3 text-xs font-medium transition-colors duration-150 ${FOCUS_RING} ${
                   isSaved
                     ? 'border-accent bg-accent/10 text-accent dark:border-accent-dark dark:text-accent-dark'
                     : 'border-stone-300/80 text-ink hover:border-ink dark:border-obsidian-border dark:text-[#F2EFE9] dark:hover:border-[#F2EFE9]'
                 }`}
               >
-                {isSaved ? (
-                  <>
-                    <BookmarkCheck className="h-3.5 w-3.5" />
-                    <span>In Reading List</span>
-                  </>
-                ) : (
-                  <>
-                    <Bookmark className="h-3.5 w-3.5" />
-                    <span>Save to List</span>
-                  </>
-                )}
+                {isSaved ? 'Saved in List' : 'Save to List'}
               </button>
             </div>
           </div>

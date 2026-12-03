@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, Bookmark, BookmarkCheck, Star, BookOpen, Globe2, Compass, RotateCcw } from 'lucide-react';
+import { ArrowRight, Bookmark, BookmarkCheck, RotateCcw, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book } from '../types';
@@ -41,6 +41,7 @@ export const CatalogPage: React.FC = () => {
   const [savedBookIds, setSavedBookIds] = useState<Set<string>>(new Set());
   const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -146,19 +147,19 @@ export const CatalogPage: React.FC = () => {
   const remaining = Math.max(0, books.length - visibleBooks.length);
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       {/* Editorial Header & Search */}
-      <div className="flex flex-col gap-5 border-b border-stonehair/80 pb-6 md:flex-row md:items-end md:justify-between dark:border-obsidian-border">
+      <div className="flex flex-col gap-5 border-b border-rule pb-6 md:flex-row md:items-end md:justify-between dark:border-obsidian-border">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-bronze dark:text-bronze-light">
-            Curated Archive &amp; Reading Roadmap
+          <p className="swiss-index text-accent dark:text-accent-dark">
+            CURATED ARCHIVE · {books.length > 0 ? `${books.length} VOLUMES` : 'INDEX'}
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl dark:text-[#F5F1EA]">
+          <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-ink sm:text-5xl dark:text-[#F2EFE9]">
             Library Catalog
           </h1>
-          <p className="mt-1.5 text-sm text-ink-muted dark:text-stone-400">
-            Browse by era, region, literary tradition, or search across{' '}
-            {books.length > 0 ? `${books.length} volumes` : 'our curated collection'}
+          <p className="mt-2 font-sans text-sm text-ink-muted dark:text-[#9A958C]">
+            Browse by era, region, and literary tradition across the full classical and modern
+            collection.
           </p>
         </div>
 
@@ -174,89 +175,115 @@ export const CatalogPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title, author, or ISBN..."
-            leftIcon={<Search className="h-4 w-4" />}
+            leftIcon={<Search strokeWidth={1.25} className="h-4 w-4" />}
           />
         </FormField>
       </div>
 
-      {/* Reading Roadmap Filters (Era, Region, Literary Tradition) */}
+      {/* Reading Roadmap Filters: Exposed 3-Column 1px Hairline Bar on Desktop + Collapsible Toggle on Mobile */}
       {hasRoadmapFilters && (
-        <div className="athena-card space-y-3 p-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <FormField label="Era" htmlFor="filterEra">
-              <Select
-                id="filterEra"
-                value={selectedEra}
-                onChange={(e) => setSelectedEra(e.target.value)}
-              >
-                <option value="All">All Eras</option>
-                {eras.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+        <div className="border border-rule bg-surface/35 dark:border-obsidian-border dark:bg-obsidian-surface/60">
+          {/* Mobile Collapsible Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 sm:hidden">
+            <span className="swiss-index">
+              FILTERS {hasActiveFilters ? `(${books.length} MATCHING)` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              aria-expanded={mobileFiltersOpen}
+              className="swiss-index border border-rule px-2.5 py-1 text-ink dark:border-obsidian-border dark:text-[#F2EFE9]"
+            >
+              {mobileFiltersOpen ? 'HIDE' : 'FILTERS'}
+            </button>
+          </div>
 
-            <FormField label="Region" htmlFor="filterRegion">
-              <Select
-                id="filterRegion"
-                value={selectedRegion}
-                onChange={(e) => setSelectedRegion(e.target.value)}
-              >
-                <option value="All">All Regions</option>
-                {regions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+          {/* 3-Column Hairline Bar */}
+          <div
+            className={`${
+              mobileFiltersOpen ? 'grid' : 'hidden'
+            } grid-cols-1 divide-y divide-rule border-t border-rule sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:border-t-0 dark:divide-obsidian-border dark:border-obsidian-border`}
+          >
+            <div className="p-3">
+              <FormField label="Era" htmlFor="filterEra">
+                <Select
+                  id="filterEra"
+                  value={selectedEra}
+                  onChange={(e) => setSelectedEra(e.target.value)}
+                >
+                  <option value="All">All Eras</option>
+                  {eras.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
 
-            <FormField label="Literary Tradition" htmlFor="filterTradition">
-              <Select
-                id="filterTradition"
-                value={selectedTradition}
-                onChange={(e) => setSelectedTradition(e.target.value)}
-              >
-                <option value="All">All Traditions</option>
-                {traditions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+            <div className="p-3">
+              <FormField label="Region" htmlFor="filterRegion">
+                <Select
+                  id="filterRegion"
+                  value={selectedRegion}
+                  onChange={(e) => setSelectedRegion(e.target.value)}
+                >
+                  <option value="All">All Regions</option>
+                  {regions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+
+            <div className="p-3">
+              <FormField label="Literary Tradition" htmlFor="filterTradition">
+                <Select
+                  id="filterTradition"
+                  value={selectedTradition}
+                  onChange={(e) => setSelectedTradition(e.target.value)}
+                >
+                  <option value="All">All Traditions</option>
+                  {traditions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
           </div>
 
           {hasActiveFilters && (
-            <div className="flex items-center justify-between border-t border-rule pt-3 text-xs dark:border-obsidian-border">
-              <span className="tabular-mono text-ink-muted dark:text-[#9A958C]">
-                Showing {books.length} matching volume{books.length === 1 ? '' : 's'}
+            <div className="flex items-center justify-between border-t border-rule px-4 py-2.5 text-xs dark:border-obsidian-border">
+              <span className="tabular-mono text-[11px] text-ink-muted dark:text-[#9A958C]">
+                {books.length} MATCHING VOLUME{books.length === 1 ? '' : 'S'}
               </span>
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1.5 font-medium text-accent transition-colors hover:text-accent-hover dark:text-accent-dark"
+                className="swiss-index inline-flex items-center gap-1.5 text-accent transition-colors hover:text-ink dark:text-accent-dark dark:hover:text-[#F2EFE9]"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset Filters
+                <RotateCcw strokeWidth={1.25} className="h-3 w-3" />
+                <span>Reset Filters</span>
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap gap-2">
+      {/* Category Tab Strip (Single-Row Horizontally Scrollable, 1px Attic Olive Active Underline) */}
+      <div className="flex gap-6 overflow-x-auto whitespace-nowrap border-b border-rule pb-0 dark:border-obsidian-border">
         {['All', ...categories].map((cat) => (
           <button
             key={cat}
             onClick={() => setSelectedCategory(cat)}
-            className={`rounded-full px-4 py-1.5 text-xs font-medium tracking-wide transition-all ${
+            className={`swiss-index shrink-0 pb-2.5 transition-colors ${
               selectedCategory === cat
-                ? 'bg-ink text-parchment shadow-sm dark:bg-bronze dark:text-obsidian'
-                : 'border border-stonehair bg-white/75 text-ink-muted hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface/80 dark:text-stone-300 dark:hover:border-bronze/50 dark:hover:text-[#F5F1EA]'
+                ? 'border-b border-olive text-ink dark:border-accent-dark dark:text-[#F2EFE9]'
+                : 'border-b border-transparent text-ink-muted hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]'
             }`}
           >
             {cat}
@@ -264,142 +291,143 @@ export const CatalogPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Book Grid */}
+      {/* Exposed Hairline Catalog Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-4 dark:border-obsidian-border">
           {[...Array(8)].map((_, i) => (
             <div
               key={i}
-              className="h-80 animate-pulse rounded-2xl border border-stonehair/60 bg-stone-200/60 dark:border-obsidian-border dark:bg-obsidian-surface"
+              className="h-96 animate-pulse border-b border-r border-rule bg-surface/40 dark:border-obsidian-border dark:bg-obsidian-surface"
             />
           ))}
         </div>
       ) : books.length === 0 ? (
-        <div className="athena-card p-12 text-center">
-          <BookOpen className="mx-auto h-10 w-10 text-bronze/50 dark:text-bronze-light/40" />
-          <h3 className="mt-3 font-serif text-xl font-semibold text-ink dark:text-[#F5F1EA]">
-            No books found
-          </h3>
-          <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
+        <div className="border border-rule bg-surface/35 p-12 text-center dark:border-obsidian-border dark:bg-obsidian-surface/60">
+          <p className="swiss-index">NO VOLUMES FOUND</p>
+          <p className="mt-2 font-sans text-sm text-ink-muted dark:text-[#9A958C]">
             Try adjusting your search query or roadmap filters.
           </p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-4 dark:border-obsidian-border">
             {visibleBooks.map((book) => {
               const isAvailable = book.availableCopies > 0;
               const isSaved = savedBookIds.has(book.id);
               const showImage = Boolean(book.imageUrl) && !brokenImages.has(book.id);
+              const isNewEntry = !book.averageRating;
+              const footerLine =
+                [book.era, book.region].filter(Boolean).join(' · ') ||
+                book.literaryTradition ||
+                book.isbn;
 
               return (
-                <div
+                <Link
                   key={book.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-stonehair bg-white/90 shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-bronze/40 hover:shadow-md dark:border-obsidian-border dark:bg-obsidian-surface/90 dark:hover:border-bronze/40"
+                  to={`/books/${book.id}`}
+                  className="group flex flex-col justify-between border-b border-r border-rule bg-canvas p-5 transition-colors duration-150 hover:bg-surface/60 dark:border-obsidian-border dark:bg-obsidian dark:hover:bg-white/[0.03]"
                 >
-                  <Link
-                    to={`/books/${book.id}`}
-                    className="relative h-52 w-full overflow-hidden bg-stone-100 dark:bg-obsidian"
-                  >
-                    {showImage ? (
-                      <img
-                        src={book.imageUrl}
-                        alt={book.title}
-                        loading="lazy"
-                        onError={() =>
-                          setBrokenImages((prev) => new Set(prev).add(book.id))
-                        }
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-bronze/40">
-                        <BookOpen className="h-12 w-12" />
-                      </div>
-                    )}
-                    <span
-                      className={`absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide shadow-sm backdrop-blur-sm ${
-                        isAvailable
-                          ? 'bg-emerald-950/80 text-emerald-100 dark:bg-emerald-900/90 dark:text-emerald-100'
-                          : 'bg-rose-950/85 text-rose-100 dark:bg-rose-900/90 dark:text-rose-100'
-                      }`}
-                    >
-                      {isAvailable ? `${book.availableCopies} Available` : 'Out of Stock'}
-                    </span>
-                  </Link>
-
-                  <div className="flex flex-1 flex-col p-4">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="truncate font-medium uppercase tracking-wider text-bronze dark:text-bronze-light">
-                        {book.category}
+                  <div>
+                    {/* Top Hairline Metadata Strip */}
+                    <div className="mb-4 flex items-center justify-between gap-2 border-b border-rule/80 pb-2.5 dark:border-obsidian-border">
+                      <span className="tabular-mono inline-flex items-center gap-1.5 text-[11px] font-medium text-ink dark:text-[#F2EFE9]">
+                        <span
+                          className={`inline-block h-1.5 w-1.5 ${
+                            isAvailable
+                              ? 'bg-olive dark:bg-olive-light'
+                              : 'border border-ink-muted dark:border-[#9A958C]'
+                          }`}
+                        />
+                        {book.availableCopies} AVAIL.
                       </span>
-                      <span className="flex shrink-0 items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                        <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-                        {book.averageRating ? book.averageRating.toFixed(1) : 'New'}
+
+                      <span className="swiss-index truncate text-right">
+                        {book.category}
+                        {isNewEntry && (
+                          <span className="text-accent dark:text-accent-dark"> · NEW</span>
+                        )}
                       </span>
                     </div>
 
-                    <Link
-                      to={`/books/${book.id}`}
-                      className="mt-2 line-clamp-2 font-serif text-lg font-bold leading-snug text-ink transition-colors hover:text-bronze-dark dark:text-[#F5F1EA] dark:hover:text-bronze-light"
-                    >
+                    {/* Sharp 0px Aspect-[2/3] Cover Plate or Warm Archival Plate */}
+                    <div className="mb-4 aspect-[2/3] w-full overflow-hidden border border-rule bg-surface dark:border-obsidian-border dark:bg-obsidian-surface">
+                      {showImage ? (
+                        <img
+                          src={book.imageUrl}
+                          alt={book.title}
+                          loading="lazy"
+                          onError={() =>
+                            setBrokenImages((prev) => new Set(prev).add(book.id))
+                          }
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center p-5 text-center">
+                          <p className="line-clamp-3 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-ink dark:text-[#F2EFE9]">
+                            {book.title}
+                          </p>
+                          <p className="mt-2 font-sans text-xs text-ink-muted dark:text-[#9A958C]">
+                            {book.author}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Quiet Bibliographic Title & Author */}
+                    <h2 className="line-clamp-2 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-ink transition-colors duration-150 group-hover:text-accent dark:text-[#F2EFE9] dark:group-hover:text-accent-dark">
                       {book.title}
-                    </Link>
-                    <p className="mt-0.5 truncate text-xs text-ink-muted dark:text-stone-400">
+                    </h2>
+                    <p className="mt-1 truncate font-sans text-xs text-ink-muted dark:text-[#9A958C]">
                       {book.author}
                     </p>
+                  </div>
 
-                    {(book.era || book.region) && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted dark:text-stone-400">
-                        {book.era && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-parchment px-2 py-0.5 dark:bg-obsidian">
-                            <Compass className="h-3 w-3 text-bronze dark:text-bronze-light" />
-                            {book.era}
-                          </span>
-                        )}
-                        {book.region && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-parchment px-2 py-0.5 dark:bg-obsidian">
-                            <Globe2 className="h-3 w-3 text-bronze dark:text-bronze-light" />
-                            {book.region}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                  {/* Single Hairline Footer Line + Bookmark + Subtle 2px Arrow Shift */}
+                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-rule pt-3 dark:border-obsidian-border">
+                    <span className="truncate font-sans text-[11px] text-ink-muted dark:text-[#9A958C]">
+                      {footerLine}
+                    </span>
 
-                    <div className="mt-auto flex items-center gap-2 pt-4">
-                      <Link
-                        to={`/books/${book.id}`}
-                        className="flex-1 rounded-lg bg-ink py-2 text-center text-xs font-semibold text-parchment transition-colors hover:bg-bronze-dark dark:bg-bronze dark:text-obsidian dark:hover:bg-bronze-light"
-                      >
-                        View Details
-                      </Link>
+                    <div className="flex shrink-0 items-center gap-2.5">
                       <button
-                        onClick={() => toggleReadingList(book.id)}
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleReadingList(book.id);
+                        }}
                         title={isSaved ? 'Remove from Reading List' : 'Save to Reading List'}
-                        className={`rounded-lg border p-2 transition-colors ${
+                        aria-label={isSaved ? 'Remove from Reading List' : 'Save to Reading List'}
+                        className={`p-0.5 transition-colors ${
                           isSaved
-                            ? 'border-bronze/40 bg-bronze/10 text-bronze-dark dark:border-bronze/50 dark:bg-bronze/20 dark:text-bronze-light'
-                            : 'border-stonehair text-ink-muted hover:border-bronze/40 hover:text-ink dark:border-obsidian-border dark:text-stone-400 dark:hover:border-bronze/40 dark:hover:text-[#F5F1EA]'
+                            ? 'text-accent dark:text-accent-dark'
+                            : 'text-ink-muted hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]'
                         }`}
                       >
                         {isSaved ? (
-                          <BookmarkCheck className="h-4 w-4" />
+                          <BookmarkCheck strokeWidth={1.25} className="h-3.5 w-3.5" />
                         ) : (
-                          <Bookmark className="h-4 w-4" />
+                          <Bookmark strokeWidth={1.25} className="h-3.5 w-3.5" />
                         )}
                       </button>
+
+                      <ArrowRight
+                        strokeWidth={1.25}
+                        className="h-3.5 w-3.5 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent dark:text-[#9A958C] dark:group-hover:text-accent-dark"
+                      />
                     </div>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
 
           {remaining > 0 && (
-            <div className="flex justify-center pt-2">
+            <div className="flex justify-center pt-4">
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="rounded-xl border border-stonehair bg-white/85 px-6 py-2.5 text-sm font-semibold text-ink shadow-sm transition-colors hover:border-bronze hover:text-bronze-dark dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#F5F1EA] dark:hover:border-bronze-light dark:hover:text-bronze-light"
+                className="swiss-btn-ghost h-11 font-sans text-xs"
               >
                 Load More Books ({remaining} remaining)
               </button>
