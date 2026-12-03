@@ -10,6 +10,15 @@ export interface CreateBookInput {
   era?: string;
   region?: string;
   literaryTradition?: string;
+  callNumber?: string;
+  originalTitle?: string;
+  century?: string;
+  translator?: string;
+  publisher?: string;
+  publicationYear?: number | null;
+  format?: string;
+  bilingualFacingText?: boolean;
+  provenanceNote?: string;
   description?: string;
   imageUrl?: string;
   totalCopies: number;
@@ -35,6 +44,15 @@ export class AdminService {
         era: input.era?.trim() || null,
         region: input.region?.trim() || null,
         literaryTradition: input.literaryTradition?.trim() || null,
+        callNumber: input.callNumber?.trim() || null,
+        originalTitle: input.originalTitle?.trim() || null,
+        century: input.century?.trim() || null,
+        translator: input.translator?.trim() || null,
+        publisher: input.publisher?.trim() || null,
+        publicationYear: input.publicationYear ?? null,
+        format: input.format?.trim() || null,
+        bilingualFacingText: Boolean(input.bilingualFacingText),
+        provenanceNote: input.provenanceNote?.trim() || null,
         description: input.description?.trim(),
         imageUrl: input.imageUrl?.trim() || null,
         totalCopies: input.totalCopies,

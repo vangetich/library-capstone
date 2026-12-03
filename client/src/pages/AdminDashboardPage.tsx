@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Users,
@@ -10,6 +10,8 @@ import {
   Pencil,
   Trash2,
   Shield,
+  Sparkles,
+  Search,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
@@ -18,6 +20,17 @@ import { useAuth } from '../context/AuthContext';
 import { FormField, Input, Select, Textarea, extractFieldErrors } from '../components/ui/FormControls';
 
 type Tab = 'borrows' | 'books' | 'bookings' | 'users';
+type BookMetadataFilter = 'ALL' | 'MISSING_COVER' | 'MISSING_SYNOPSIS';
+
+interface MetadataCoverage {
+  totalBooks: number;
+  withCover: number;
+  missingCover: number;
+  withDescription: number;
+  withPublisher: number;
+  withPublicationYear: number;
+  withCallNumber: number;
+}
 
 const BOOK_CATEGORIES = [
   'Programming',
@@ -44,7 +57,16 @@ export const AdminDashboardPage: React.FC = () => {
   const [books, setBooks] = useState<Book[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [coverage, setCoverage] = useState<MetadataCoverage | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const [bookSearch, setBookSearch] = useState('');
+  const [bookMetaFilter, setBookMetaFilter] = useState<BookMetadataFilter>('ALL');
+  const [visibleBooksCount, setVisibleBooksCount] = useState(50);
+  const [lookingUpNew, setLookingUpNew] = useState(false);
+  const [lookingUpEdit, setLookingUpEdit] = useState(false);
+  const [enrichingBookId, setEnrichingBookId] = useState<string | null>(null);
+  const [batchEnriching, setBatchEnriching] = useState(false);
 
   const [showAddBook, setShowAddBook] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
@@ -55,6 +77,10 @@ export const AdminDashboardPage: React.FC = () => {
     author: '',
     isbn: '',
     category: 'Programming',
+    publisher: '',
+    publicationYear: '',
+    translator: '',
+    callNumber: '',
     description: '',
     imageUrl: '',
     totalCopies: 1,
@@ -68,6 +94,10 @@ export const AdminDashboardPage: React.FC = () => {
     author: '',
     isbn: '',
     category: 'Programming',
+    publisher: '',
+    publicationYear: '',
+    translator: '',
+    callNumber: '',
     description: '',
     imageUrl: '',
     totalCopies: 3,
@@ -76,16 +106,18 @@ export const AdminDashboardPage: React.FC = () => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [borrowsRes, booksRes, bookingsRes, usersRes] = await Promise.all([
+      const [borrowsRes, booksRes, bookingsRes, usersRes, coverageRes] = await Promise.all([
         api.get('/borrows'),
         api.get('/books'),
         api.get('/bookings'),
         api.get('/admin/users'),
+        api.get('/admin/books/coverage').catch(() => ({ data: { coverage: null } })),
       ]);
       setBorrows(borrowsRes.data.requests);
       setBooks(booksRes.data.books);
       setBookings(bookingsRes.data.bookings);
       setUsers(usersRes.data.users);
+      setCoverage(coverageRes.data.coverage || null);
     } catch {
       toast.error('Failed to load admin data');
     } finally {
@@ -102,8 +134,34 @@ export const AdminDashboardPage: React.FC = () => {
       await api.patch(`/borrows/${id}/${action}`);
       toast.success(`Borrow request ${action}d`);
       await loadAll();
+      window.dispatchEvent(new CustomEvent('athena:borrows-updated'));
     } catch (err: any) {
       toast.error(err.response?.data?.message || `Failed to ${action} request`);
+    }
+  };
+
+  const handleAdminRenewBorrow = async (id: string) => {
+    try {
+      const res = await api.patch(`/borrows/${id}/renew`);
+      const nextDue = res.data.borrowRequest?.dueDate
+        ? new Date(res.data.borrowRequest.dueDate).toLocaleDateString()
+        : '+7 days';
+      toast.success(`Loan extended to ${nextDue}`);
+      await loadAll();
+      window.dispatchEvent(new CustomEvent('athena:borrows-updated'));
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to renew loan');
+    }
+  };
+
+  const handleAdminReturnBorrow = async (id: string) => {
+    try {
+      await api.patch(`/borrows/${id}/return`);
+      toast.success('Volume marked returned and inventory restored');
+      await loadAll();
+      window.dispatchEvent(new CustomEvent('athena:borrows-updated'));
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to mark loan returned');
     }
   };
 
@@ -122,7 +180,18 @@ export const AdminDashboardPage: React.FC = () => {
     setBookErrors({});
     try {
       await api.post('/admin/books', {
-        ...newBook,
+        title: newBook.title.trim(),
+        author: newBook.author.trim(),
+        isbn: newBook.isbn.trim(),
+        category: newBook.category,
+        publisher: newBook.publisher.trim() || undefined,
+        publicationYear: newBook.publicationYear.trim()
+          ? Number(newBook.publicationYear)
+          : undefined,
+        translator: newBook.translator.trim() || undefined,
+        callNumber: newBook.callNumber.trim() || undefined,
+        description: newBook.description.trim() || undefined,
+        imageUrl: newBook.imageUrl.trim(),
         totalCopies: Number(newBook.totalCopies),
       });
       toast.success('Book added to catalog');
@@ -132,6 +201,10 @@ export const AdminDashboardPage: React.FC = () => {
         author: '',
         isbn: '',
         category: 'Programming',
+        publisher: '',
+        publicationYear: '',
+        translator: '',
+        callNumber: '',
         description: '',
         imageUrl: '',
         totalCopies: 3,
@@ -141,6 +214,102 @@ export const AdminDashboardPage: React.FC = () => {
       const serverFields = extractFieldErrors(err);
       if (Object.keys(serverFields).length > 0) setBookErrors(serverFields);
       toast.error(err.response?.data?.message || 'Failed to create book');
+    }
+  };
+
+  const handleLookupNewBook = async () => {
+    if (!newBook.isbn.trim() && !newBook.title.trim()) {
+      toast.error('Enter an ISBN or title first to look up metadata');
+      return;
+    }
+    setLookingUpNew(true);
+    try {
+      const res = await api.post('/admin/books/lookup', {
+        isbn: newBook.isbn.trim() || undefined,
+        title: newBook.title.trim() || undefined,
+        author: newBook.author.trim() || undefined,
+      });
+      const meta = res.data.metadata;
+      if (!meta || meta.source === 'none') {
+        toast.error('No matching record found in Open Library or Google Books');
+        return;
+      }
+      setNewBook((prev) => ({
+        ...prev,
+        title: prev.title.trim() || meta.title || prev.title,
+        author: prev.author.trim() || meta.author || prev.author,
+        isbn: prev.isbn.trim() || meta.isbn || prev.isbn,
+        publisher: meta.publisher || prev.publisher,
+        publicationYear: meta.publicationYear ? String(meta.publicationYear) : prev.publicationYear,
+        imageUrl: meta.imageUrl || prev.imageUrl,
+        description: meta.description || prev.description,
+      }));
+      toast.success(`Metadata populated via ${meta.source}`);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Metadata lookup failed');
+    } finally {
+      setLookingUpNew(false);
+    }
+  };
+
+  const handleLookupEditBook = async () => {
+    if (!editBookForm.isbn.trim() && !editBookForm.title.trim()) return;
+    setLookingUpEdit(true);
+    try {
+      const res = await api.post('/admin/books/lookup', {
+        isbn: editBookForm.isbn.trim() || undefined,
+        title: editBookForm.title.trim() || undefined,
+        author: editBookForm.author.trim() || undefined,
+      });
+      const meta = res.data.metadata;
+      if (!meta || meta.source === 'none') {
+        toast.error('No external metadata match found');
+        return;
+      }
+      setEditBookForm((prev) => ({
+        ...prev,
+        publisher: meta.publisher || prev.publisher,
+        publicationYear: meta.publicationYear ? String(meta.publicationYear) : prev.publicationYear,
+        imageUrl: meta.imageUrl || prev.imageUrl,
+        description: prev.description.trim().length > 20 ? prev.description : meta.description || prev.description,
+      }));
+      toast.success(`Draft enriched via ${meta.source} — click Save Changes to commit`);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Metadata lookup failed');
+    } finally {
+      setLookingUpEdit(false);
+    }
+  };
+
+  const handleEnrichSingleBook = async (book: Book) => {
+    setEnrichingBookId(book.id);
+    try {
+      const res = await api.post(`/admin/books/${book.id}/enrich`, { overwrite: false });
+      const fields: string[] = res.data.enrichedFields || [];
+      if (fields.length > 0) {
+        toast.success(`Enriched ${book.title}: ${fields.join(', ')}`);
+        await loadAll();
+      } else {
+        toast.success(`${book.title}: metadata already complete`);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Enrichment failed');
+    } finally {
+      setEnrichingBookId(null);
+    }
+  };
+
+  const handleBatchEnrich = async () => {
+    setBatchEnriching(true);
+    try {
+      const res = await api.post('/admin/books/enrich-batch', { limit: 5 });
+      const { processed, updated } = res.data;
+      toast.success(`Batch complete: ${updated} of ${processed} volumes enriched`);
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Batch enrichment failed');
+    } finally {
+      setBatchEnriching(false);
     }
   };
 
@@ -161,6 +330,10 @@ export const AdminDashboardPage: React.FC = () => {
       author: book.author,
       isbn: book.isbn,
       category: book.category,
+      publisher: book.publisher || '',
+      publicationYear: book.publicationYear ? String(book.publicationYear) : '',
+      translator: book.translator || '',
+      callNumber: book.callNumber || '',
       description: book.description || '',
       imageUrl: book.imageUrl || '',
       totalCopies: book.totalCopies,
@@ -191,6 +364,12 @@ export const AdminDashboardPage: React.FC = () => {
         author: editBookForm.author.trim(),
         isbn: editBookForm.isbn.trim(),
         category: editBookForm.category,
+        publisher: editBookForm.publisher.trim() || undefined,
+        publicationYear: editBookForm.publicationYear.trim()
+          ? Number(editBookForm.publicationYear)
+          : null,
+        translator: editBookForm.translator.trim() || undefined,
+        callNumber: editBookForm.callNumber.trim() || undefined,
         description: editBookForm.description,
         imageUrl: editBookForm.imageUrl.trim(),
         totalCopies: Number(editBookForm.totalCopies),
@@ -207,6 +386,22 @@ export const AdminDashboardPage: React.FC = () => {
       setSavingEditBook(false);
     }
   };
+
+  const filteredAdminBooks = useMemo(() => {
+    const q = bookSearch.trim().toLowerCase();
+    return books.filter((b) => {
+      if (bookMetaFilter === 'MISSING_COVER' && b.imageUrl && b.imageUrl.trim()) return false;
+      if (bookMetaFilter === 'MISSING_SYNOPSIS' && b.description && b.description.trim().length >= 20)
+        return false;
+      if (!q) return true;
+      return (
+        b.title.toLowerCase().includes(q) ||
+        b.author.toLowerCase().includes(q) ||
+        b.isbn.toLowerCase().includes(q) ||
+        (b.publisher || '').toLowerCase().includes(q)
+      );
+    });
+  }, [books, bookSearch, bookMetaFilter]);
 
   const handleCancelBooking = async (bookingId: string) => {
     try {
@@ -448,6 +643,23 @@ export const AdminDashboardPage: React.FC = () => {
                             />
                             {req.status}
                           </span>
+                          {req.status === 'APPROVED' && req.dueDate && (
+                            <div className="tabular-mono mt-1 font-mono text-[10px] text-[var(--ink-secondary)]">
+                              <span
+                                className={
+                                  new Date(req.dueDate) < new Date()
+                                    ? 'font-medium text-[var(--oxblood)]'
+                                    : ''
+                                }
+                              >
+                                {new Date(req.dueDate) < new Date() ? 'OVERDUE · ' : 'Due '}
+                                {new Date(req.dueDate).toLocaleDateString()}
+                              </span>
+                              {typeof req.renewalCount === 'number' && req.renewalCount > 0 && (
+                                <span> · Renewed {req.renewalCount}/2</span>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="px-5 py-4 text-right">
                           {req.status === 'PENDING' ? (
@@ -465,6 +677,22 @@ export const AdminDashboardPage: React.FC = () => {
                               >
                                 <X strokeWidth={1.25} className="h-3.5 w-3.5" />
                                 Reject
+                              </button>
+                            </div>
+                          ) : req.status === 'APPROVED' ? (
+                            <div className="inline-flex gap-2">
+                              <button
+                                onClick={() => handleAdminRenewBorrow(req.id)}
+                                disabled={(req.renewalCount ?? 0) >= 2}
+                                className="swiss-btn-ghost h-8 px-2.5 text-[11px] disabled:opacity-40"
+                              >
+                                Renew (+7d)
+                              </button>
+                              <button
+                                onClick={() => handleAdminReturnBorrow(req.id)}
+                                className="athena-btn-primary h-8 px-3 text-[11px]"
+                              >
+                                Mark Returned
                               </button>
                             </div>
                           ) : (
@@ -485,18 +713,116 @@ export const AdminDashboardPage: React.FC = () => {
           {/* TAB 2: BOOK MANAGEMENT */}
           {activeTab === 'books' && (
             <div className="space-y-6">
-              <div className="flex justify-end">
-                <button
-                  onClick={() => setShowAddBook(!showAddBook)}
-                  className={showAddBook ? 'swiss-btn-ghost h-10 gap-2' : 'athena-btn-primary h-10 gap-2'}
-                >
-                  {showAddBook ? (
-                    <X strokeWidth={1.25} className="h-3.5 w-3.5" />
-                  ) : (
-                    <Plus strokeWidth={1.25} className="h-3.5 w-3.5" />
-                  )}
-                  {showAddBook ? 'Close Form' : 'Add New Book'}
-                </button>
+              {/* Metadata & Cover Coverage Strip */}
+              {coverage && (
+                <div className="grid grid-cols-2 divide-y divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+                  <div className="p-4">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                      COVER PLATE COVERAGE
+                    </p>
+                    <p className="tabular-mono mt-1.5 font-serif text-2xl text-[var(--ink-primary)]">
+                      {coverage.withCover} / {coverage.totalBooks}
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] text-[var(--ink-secondary)]">
+                      {coverage.missingCover} missing cover
+                    </p>
+                  </div>
+                  <div className="p-4">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                      ARCHIVAL SYNOPSES
+                    </p>
+                    <p className="tabular-mono mt-1.5 font-serif text-2xl text-[var(--ink-primary)]">
+                      {coverage.withDescription} / {coverage.totalBooks}
+                    </p>
+                  </div>
+                  <div className="p-4">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                      PUBLISHER RECORDS
+                    </p>
+                    <p className="tabular-mono mt-1.5 font-serif text-2xl text-[var(--ink-primary)]">
+                      {coverage.withPublisher} / {coverage.totalBooks}
+                    </p>
+                  </div>
+                  <div className="p-4">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                      EDITION YEARS
+                    </p>
+                    <p className="tabular-mono mt-1.5 font-serif text-2xl text-[var(--ink-primary)]">
+                      {coverage.withPublicationYear} / {coverage.totalBooks}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* Fast Books Search + Missing Metadata Filter */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-64">
+                    <Search
+                      strokeWidth={1.25}
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-secondary)]"
+                    />
+                    <input
+                      type="text"
+                      value={bookSearch}
+                      onChange={(e) => {
+                        setBookSearch(e.target.value);
+                        setVisibleBooksCount(50);
+                      }}
+                      placeholder="Filter title, author, ISBN..."
+                      className="h-10 w-full border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] pl-9 pr-3 text-xs text-[var(--ink-primary)] outline-none focus:border-[var(--ink-primary)]"
+                    />
+                  </div>
+                  <div className="inline-flex border border-[var(--hairline-rule)]">
+                    {(
+                      [
+                        { key: 'ALL', label: 'All' },
+                        { key: 'MISSING_COVER', label: 'Missing Cover' },
+                        { key: 'MISSING_SYNOPSIS', label: 'Missing Synopsis' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          setBookMetaFilter(opt.key);
+                          setVisibleBooksCount(50);
+                        }}
+                        className={`h-10 border-r border-[var(--hairline-rule)] px-3 font-mono text-[10px] uppercase tracking-[0.1em] last:border-r-0 ${
+                          bookMetaFilter === opt.key
+                            ? 'bg-[var(--ink-primary)] text-[var(--canvas-primary)]'
+                            : 'bg-[var(--canvas-primary)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleBatchEnrich}
+                    disabled={batchEnriching}
+                    className="swiss-btn-ghost h-10 gap-2 px-3.5 text-xs"
+                  >
+                    <Sparkles strokeWidth={1.25} className="h-3.5 w-3.5" />
+                    {batchEnriching ? 'Enriching...' : 'Batch Enrich (5)'}
+                  </button>
+
+                  <button
+                    onClick={() => setShowAddBook(!showAddBook)}
+                    className={showAddBook ? 'swiss-btn-ghost h-10 gap-2' : 'athena-btn-primary h-10 gap-2'}
+                  >
+                    {showAddBook ? (
+                      <X strokeWidth={1.25} className="h-3.5 w-3.5" />
+                    ) : (
+                      <Plus strokeWidth={1.25} className="h-3.5 w-3.5" />
+                    )}
+                    {showAddBook ? 'Close Form' : 'Add New Book'}
+                  </button>
+                </div>
               </div>
 
               {showAddBook && (
@@ -507,13 +833,23 @@ export const AdminDashboardPage: React.FC = () => {
                   {/* 01 / BIBLIOGRAPHIC */}
                   <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
                     <div className="md:col-span-4">
-                      <div className="md:sticky md:top-20">
+                      <div className="md:sticky md:top-20 space-y-3">
                         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                           01 / BIBLIOGRAPHIC
                         </p>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                          Canonical title, primary author attribution, and standard ISBN identifier.
+                        <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                          Enter an ISBN or title and auto-fill cover art, publisher, edition year,
+                          and synopsis from Open Library &amp; Google Books.
                         </p>
+                        <button
+                          type="button"
+                          onClick={handleLookupNewBook}
+                          disabled={lookingUpNew}
+                          className="swiss-btn-ghost h-9 gap-1.5 px-3 text-[11px]"
+                        >
+                          <Sparkles strokeWidth={1.25} className="h-3.5 w-3.5" />
+                          {lookingUpNew ? 'Looking Up...' : 'Auto-Fill via ISBN / Title'}
+                        </button>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-8">
@@ -566,6 +902,47 @@ export const AdminDashboardPage: React.FC = () => {
                             setNewBook({ ...newBook, isbn: e.target.value });
                             setBookErrors((prev) => ({ ...prev, isbn: '' }));
                           }}
+                        />
+                      </FormField>
+
+                      <FormField label="Publisher" htmlFor="bookPublisher">
+                        <Input
+                          id="bookPublisher"
+                          placeholder="e.g. Penguin Classics"
+                          value={newBook.publisher}
+                          onChange={(e) => setNewBook({ ...newBook, publisher: e.target.value })}
+                        />
+                      </FormField>
+
+                      <FormField label="Edition Year" htmlFor="bookYear">
+                        <Input
+                          id="bookYear"
+                          type="number"
+                          min={1}
+                          max={2100}
+                          placeholder="e.g. 2006"
+                          value={newBook.publicationYear}
+                          onChange={(e) =>
+                            setNewBook({ ...newBook, publicationYear: e.target.value })
+                          }
+                        />
+                      </FormField>
+
+                      <FormField label="Translator" htmlFor="bookTranslator">
+                        <Input
+                          id="bookTranslator"
+                          placeholder="Optional translator"
+                          value={newBook.translator}
+                          onChange={(e) => setNewBook({ ...newBook, translator: e.target.value })}
+                        />
+                      </FormField>
+
+                      <FormField label="Call Number" htmlFor="bookCallNumber">
+                        <Input
+                          id="bookCallNumber"
+                          placeholder="e.g. PA 3939 .A2"
+                          value={newBook.callNumber}
+                          onChange={(e) => setNewBook({ ...newBook, callNumber: e.target.value })}
                         />
                       </FormField>
                     </div>
@@ -621,13 +998,20 @@ export const AdminDashboardPage: React.FC = () => {
                   {/* 03 / COPIES & PROVENANCE */}
                   <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
                     <div className="md:col-span-4">
-                      <div className="md:sticky md:top-20">
+                      <div className="md:sticky md:top-20 space-y-3">
                         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                           03 / COVER &amp; SYNOPSIS
                         </p>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
                           Optional cover plate URL and archival synopsis for the catalog card.
                         </p>
+                        {newBook.imageUrl && (
+                          <img
+                            src={newBook.imageUrl}
+                            alt="Cover preview"
+                            className="h-32 w-22 border border-[var(--hairline-rule)] object-cover"
+                          />
+                        )}
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-4 md:col-span-8">
@@ -639,7 +1023,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <Input
                           id="bookImageUrl"
                           type="url"
-                          placeholder="https://images.unsplash.com/..."
+                          placeholder="https://covers.openlibrary.org/..."
                           value={newBook.imageUrl}
                           onChange={(e) => setNewBook({ ...newBook, imageUrl: e.target.value })}
                         />
@@ -674,32 +1058,85 @@ export const AdminDashboardPage: React.FC = () => {
               )}
 
               <div className="athena-card overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  <span>
+                    SHOWING {Math.min(visibleBooksCount, filteredAdminBooks.length)} OF{' '}
+                    {filteredAdminBooks.length} MATCHING VOLUMES
+                  </span>
+                  {bookMetaFilter !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setBookMetaFilter('ALL')}
+                      className="text-[var(--accent-olive)] hover:underline"
+                    >
+                      CLEAR FILTER
+                    </button>
+                  )}
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                       <tr>
-                        <th className="px-5 py-3.5 font-medium">Title</th>
+                        <th className="px-5 py-3.5 font-medium">Volume</th>
                         <th className="px-5 py-3.5 font-medium">Author</th>
-                        <th className="px-5 py-3.5 font-medium">Category</th>
+                        <th className="px-5 py-3.5 font-medium">Metadata</th>
                         <th className="px-5 py-3.5 font-medium">Available / Total</th>
                         <th className="px-5 py-3.5 text-right font-medium">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--hairline-rule)]">
-                      {books.map((book) => (
+                      {filteredAdminBooks.slice(0, visibleBooksCount).map((book) => (
                         <tr key={book.id} className="transition-colors duration-150 hover:bg-surface/40">
-                          <td className="px-5 py-3.5 font-serif text-lg leading-snug text-[var(--ink-primary)]">
-                            {book.title}
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="h-11 w-8 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
+                                {book.imageUrl ? (
+                                  <img
+                                    src={book.imageUrl}
+                                    alt={book.title}
+                                    loading="lazy"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-full items-center justify-center text-[var(--ink-secondary)]/40">
+                                    <BookOpen strokeWidth={1.25} className="h-3.5 w-3.5" />
+                                  </div>
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-serif text-lg leading-snug text-[var(--ink-primary)]">
+                                  {book.title}
+                                </p>
+                                <p className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                                  {book.category} · {book.isbn}
+                                </p>
+                              </div>
+                            </div>
                           </td>
                           <td className="px-5 py-3.5 text-[var(--ink-secondary)]">{book.author}</td>
-                          <td className="px-5 py-3.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                            {book.category}
+                          <td className="px-5 py-3.5 font-mono text-[10px] text-[var(--ink-secondary)]">
+                            <div className="space-y-0.5">
+                              <div>{book.publisher || '—'}</div>
+                              <div className="tabular-mono">
+                                {book.publicationYear ? `Ed. ${book.publicationYear}` : 'Year missing'}
+                              </div>
+                            </div>
                           </td>
                           <td className="tabular-mono px-5 py-3.5 text-xs text-[var(--ink-primary)]">
                             {book.availableCopies} / {book.totalCopies}
                           </td>
                           <td className="px-5 py-3.5 text-right">
                             <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleEnrichSingleBook(book)}
+                                disabled={enrichingBookId === book.id}
+                                className="swiss-btn-ghost h-8 w-8 p-0 disabled:opacity-40"
+                                title="Enrich cover & metadata via Open Library"
+                                aria-label={`Enrich ${book.title}`}
+                              >
+                                <Sparkles strokeWidth={1.25} className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 onClick={() => openEditBook(book)}
                                 className="swiss-btn-ghost h-8 w-8 p-0"
@@ -723,6 +1160,18 @@ export const AdminDashboardPage: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+
+                {filteredAdminBooks.length > visibleBooksCount && (
+                  <div className="border-t border-[var(--hairline-rule)] p-4 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleBooksCount((prev) => prev + 50)}
+                      className="swiss-btn-ghost h-9 px-4 text-xs"
+                    >
+                      Load 50 More ({filteredAdminBooks.length - visibleBooksCount} remaining)
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1029,6 +1478,21 @@ export const AdminDashboardPage: React.FC = () => {
               className="flex flex-1 flex-col justify-between overflow-y-auto"
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex items-center justify-between border border-[var(--hairline-rule)] bg-surface/30 px-3.5 py-2.5 sm:col-span-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    OPEN LIBRARY &amp; GOOGLE BOOKS ENRICHMENT
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLookupEditBook}
+                    disabled={lookingUpEdit}
+                    className="swiss-btn-ghost h-7 gap-1.5 px-2.5 text-[10px]"
+                  >
+                    <Sparkles strokeWidth={1.25} className="h-3 w-3" />
+                    {lookingUpEdit ? 'Fetching...' : 'Auto-Enrich Fields'}
+                  </button>
+                </div>
+
                 <FormField
                   label="Book Title"
                   htmlFor="editBookTitle"
@@ -1117,19 +1581,71 @@ export const AdminDashboardPage: React.FC = () => {
                   />
                 </FormField>
 
+                <FormField label="Publisher" htmlFor="editPublisher">
+                  <Input
+                    id="editPublisher"
+                    placeholder="e.g. Penguin Classics"
+                    value={editBookForm.publisher}
+                    onChange={(e) => setEditBookForm({ ...editBookForm, publisher: e.target.value })}
+                  />
+                </FormField>
+
+                <FormField label="Edition Year" htmlFor="editPublicationYear">
+                  <Input
+                    id="editPublicationYear"
+                    type="number"
+                    min={1}
+                    max={2100}
+                    placeholder="e.g. 2006"
+                    value={editBookForm.publicationYear}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, publicationYear: e.target.value })
+                    }
+                  />
+                </FormField>
+
+                <FormField label="Translator" htmlFor="editTranslator">
+                  <Input
+                    id="editTranslator"
+                    value={editBookForm.translator}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, translator: e.target.value })
+                    }
+                  />
+                </FormField>
+
+                <FormField label="Call Number" htmlFor="editCallNumber">
+                  <Input
+                    id="editCallNumber"
+                    value={editBookForm.callNumber}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, callNumber: e.target.value })
+                    }
+                  />
+                </FormField>
+
                 <FormField
                   label="Cover Image URL"
                   htmlFor="editImageUrl"
                   className="sm:col-span-2"
                 >
-                  <Input
-                    id="editImageUrl"
-                    type="url"
-                    value={editBookForm.imageUrl}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, imageUrl: e.target.value })
-                    }
-                  />
+                  <div className="flex items-center gap-3">
+                    {editBookForm.imageUrl && (
+                      <img
+                        src={editBookForm.imageUrl}
+                        alt="Cover preview"
+                        className="h-11 w-8 shrink-0 border border-[var(--hairline-rule)] object-cover"
+                      />
+                    )}
+                    <Input
+                      id="editImageUrl"
+                      type="url"
+                      value={editBookForm.imageUrl}
+                      onChange={(e) =>
+                        setEditBookForm({ ...editBookForm, imageUrl: e.target.value })
+                      }
+                    />
+                  </div>
                 </FormField>
 
                 <FormField

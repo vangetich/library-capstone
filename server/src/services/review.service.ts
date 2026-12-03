@@ -1,6 +1,7 @@
 import { PrismaClient, Role } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
+import { GamificationService, gamificationService } from './gamification.service';
 
 export interface CreateReviewInput {
   userId: string;
@@ -15,7 +16,11 @@ export interface UpdateReviewInput {
 }
 
 export class ReviewService {
-  constructor(private prisma: PrismaClient = defaultPrisma) {}
+  private gamification?: GamificationService;
+
+  constructor(private prisma: PrismaClient = defaultPrisma, gamification?: GamificationService) {
+    this.gamification = gamification ?? (prisma === defaultPrisma ? gamificationService : undefined);
+  }
 
   private validateRating(rating: number) {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
@@ -41,7 +46,7 @@ export class ReviewService {
       throw new AppError('You have already reviewed this book', 409);
     }
 
-    return this.prisma.review.create({
+    const created = await this.prisma.review.create({
       data: {
         userId: input.userId,
         bookId: input.bookId,
@@ -52,6 +57,16 @@ export class ReviewService {
         user: { select: { id: true, name: true } },
       },
     });
+
+    if (this.gamification) {
+      try {
+        await this.gamification.recordActivity(input.userId, 'WRITE_REVIEW');
+      } catch {
+        // Non-blocking XP award
+      }
+    }
+
+    return created;
   }
 
   async updateReview(

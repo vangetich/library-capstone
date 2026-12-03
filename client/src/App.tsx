@@ -14,6 +14,7 @@ import { ReadingListPage } from './pages/ReadingListPage';
 import { MyBorrowsPage } from './pages/MyBorrowsPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { ScholarHubPage } from './pages/ScholarHubPage';
 
 export const App: React.FC = () => {
   return (
@@ -83,6 +84,7 @@ export const App: React.FC = () => {
 
             {/* Authenticated Member Routes */}
             <Route element={<ProtectedRoute />}>
+              <Route path="/scholar" element={<ScholarHubPage />} />
               <Route path="/reading-list" element={<ReadingListPage />} />
               <Route path="/reading-lists" element={<Navigate to="/reading-list" replace />} />
               <Route path="/borrows" element={<MyBorrowsPage />} />

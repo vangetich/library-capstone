@@ -9,6 +9,10 @@ import bookingRoutes from './routes/booking.routes';
 import reviewRoutes from './routes/review.routes';
 import adminRoutes from './routes/admin.routes';
 import studyRoutes from './routes/study.routes';
+import scholarRoutes from './routes/scholar.routes';
+import gamificationRoutes from './routes/gamification.routes';
+import waitlistRoutes from './routes/waitlist.routes';
+import recommendationRoutes from './routes/recommendation.routes';
 
 const app = express();
 
@@ -41,6 +45,10 @@ app.use('/api/bookings', bookingRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/study', studyRoutes);
+app.use('/api/scholar', scholarRoutes);
+app.use('/api/gamification', gamificationRoutes);
+app.use('/api/waitlist', waitlistRoutes);
+app.use('/api/recommendations', recommendationRoutes);
 
 // Global error handler (must be last)
 app.use(errorHandler);

@@ -8,8 +8,18 @@ const router = Router();
 
 router.use(authenticate, requireRole(Role.ADMIN));
 
-// Book management
+// Book management & metadata enrichment
+router.get('/books/coverage', (req, res, next) =>
+  adminController.getMetadataCoverage(req, res, next)
+);
+router.post('/books/lookup', (req, res, next) =>
+  adminController.lookupBookMetadata(req, res, next)
+);
+router.post('/books/enrich-batch', (req, res, next) =>
+  adminController.enrichBooksBatch(req, res, next)
+);
 router.post('/books', (req, res, next) => adminController.createBook(req, res, next));
+router.post('/books/:id/enrich', (req, res, next) => adminController.enrichBook(req, res, next));
 router.patch('/books/:id', (req, res, next) => adminController.updateBook(req, res, next));
 router.delete('/books/:id', (req, res, next) => adminController.deleteBook(req, res, next));
 

@@ -24,6 +24,13 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  FULFILLED
+  CANCELLED
+}
+
 model User {
   id             String          @id @default(cuid())
   name           String
@@ -38,6 +45,10 @@ model User {
   marginalia     MarginaliaNote[]
   scholarlyStates ScholarlyState[]
   folios         Folio[]
+  gamification   UserGamification?
+  badges         UserBadge[]
+  waitlists      Waitlist[]
+  recommendations Recommendation[]
 
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -75,6 +86,8 @@ model Book {
   marginalia          MarginaliaNote[]
   scholarlyStates     ScholarlyState[]
   folioEntries        FolioBook[]
+  waitlists           Waitlist[]
+  recommendations     Recommendation[]
 
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -114,12 +127,14 @@ model BorrowRequest {
 
   status      BorrowStatus @default(PENDING)
 
-  requestDate DateTime     @default(now())
-  dueDate     DateTime?
-  returnDate  DateTime?
+  requestDate   DateTime     @default(now())
+  dueDate       DateTime?
+  returnDate    DateTime?
+  renewalCount  Int          @default(0)
+  lastRenewedAt DateTime?
 
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   @@index([userId])
   @@index([bookId])
@@ -191,10 +206,14 @@ model ScholarlyState {
   bookId          String
   book            Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
-  status          String   @default("Shelved")
-  readingProgress String   @default("")
+  status          String    @default("Shelved")
+  readingProgress String    @default("")
+  currentPage     Int       @default(0)
+  totalPages      Int       @default(0)
+  percentComplete Int       @default(0)
+  completedAt     DateTime?
 
-  updatedAt       DateTime @updatedAt
+  updatedAt       DateTime  @updatedAt
 
   @@unique([userId, bookId])
   @@index([userId])
@@ -231,4 +250,89 @@ model FolioBook {
   @@unique([folioId, bookId])
   @@index([folioId])
   @@index([bookId])
+}
+
+model UserGamification {
+  id                 String    @id @default(cuid())
+
+  userId             String    @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  xp                 Int       @default(0)
+  level              Int       @default(1)
+  booksBorrowed      Int       @default(0)
+  booksReviewed      Int       @default(0)
+  booksCompleted     Int       @default(0)
+  roomsBooked        Int       @default(0)
+  pagesReadThisMonth Int       @default(0)
+  streakDays         Int       @default(0)
+  lastActivityDate   DateTime?
+
+  updatedAt          DateTime  @updatedAt
+}
+
+model Badge {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  description String
+  category    String      @default("GENERAL")
+  imageUrl    String?
+
+  users       UserBadge[]
+  createdAt   DateTime    @default(now())
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  badgeId  String
+  badge    Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  earnedAt DateTime @default(now())
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+}
+
+model Waitlist {
+  id         String         @id @default(cuid())
+
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bookId     String
+  book       Book           @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  position   Int
+  status     WaitlistStatus @default(WAITING)
+  notifiedAt DateTime?
+
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([bookId, status, position])
+  @@index([userId, status])
+}
+
+model Recommendation {
+  id              String   @id @default(cuid())
+
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bookId          String
+  recommendedBook Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  score           Float
+  reason          String
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, bookId])
+  @@index([userId, score])
 }

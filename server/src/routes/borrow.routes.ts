@@ -10,7 +10,12 @@ router.use(authenticate);
 // Member routes
 router.post('/', (req, res, next) => borrowController.create(req, res, next));
 router.get('/me', (req, res, next) => borrowController.getMine(req, res, next));
+router.get('/me/notifications', (req, res, next) =>
+  borrowController.getNotifications(req, res, next)
+);
 router.patch('/:id/return', (req, res, next) => borrowController.returnBook(req, res, next));
+router.patch('/:id/renew', (req, res, next) => borrowController.renewBook(req, res, next));
+router.delete('/:id', (req, res, next) => borrowController.cancelRequest(req, res, next));
 
 // Admin routes
 router.get('/', requireRole(Role.ADMIN), (req, res, next) =>

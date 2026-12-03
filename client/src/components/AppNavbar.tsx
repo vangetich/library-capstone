@@ -12,9 +12,37 @@ import {
   Sun,
   Moon,
   Home,
+  Bell,
+  Award,
   User as UserIcon,
 } from 'lucide-react';
+import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+
+interface DueAlert {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  bookAuthor: string;
+  dueDate: string;
+  severity: 'OVERDUE' | 'DUE_SOON';
+  daysDelta: number;
+}
+
+interface DueNotificationsPayload {
+  overdueCount: number;
+  dueSoonCount: number;
+  waitlistReadyCount?: number;
+  totalAlerts: number;
+  alerts: DueAlert[];
+  waitlistReady?: Array<{
+    id: string;
+    bookId: string;
+    bookTitle: string;
+    bookAuthor: string;
+    notifiedAt: string | null;
+  }>;
+}
 
 interface NavItem {
   to: string;
@@ -29,10 +57,57 @@ export const AppNavbar: React.FC = () => {
   const location = useLocation();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<DueNotificationsPayload | null>(null);
+  const notifContainerRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
   );
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications(null);
+      setNotifOpen(false);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchNotifications = () => {
+      api
+        .get('/borrows/me/notifications')
+        .then((res) => {
+          if (!cancelled) setNotifications(res.data);
+        })
+        .catch(() => {});
+    };
+
+    fetchNotifications();
+    const handleRefresh = () => fetchNotifications();
+    window.addEventListener('athena:borrows-updated', handleRefresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('athena:borrows-updated', handleRefresh);
+    };
+  }, [user, location.pathname]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [notifOpen]);
 
   useEffect(() => {
     if (darkMode) {
@@ -83,6 +158,11 @@ export const AppNavbar: React.FC = () => {
     },
     ...(user
       ? [
+          {
+            to: '/scholar',
+            label: 'Scholar Hub',
+            icon: <Award className="h-4 w-4" />,
+          },
           {
             to: '/reading-list',
             label: 'Reading List',
@@ -182,13 +262,128 @@ export const AppNavbar: React.FC = () => {
 
             {user ? (
               <>
-                <div className="flex h-8 items-center gap-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 text-xs text-[var(--ink-primary)]">
+                <div ref={notifContainerRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen((prev) => !prev)}
+                    aria-label="Circulation due-date notifications"
+                    aria-expanded={notifOpen}
+                    title="Due-date notices"
+                    className={`flex h-8 items-center gap-1.5 border bg-[var(--canvas-primary)] px-2 text-xs transition-colors hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] ${
+                      notifications && notifications.overdueCount > 0
+                        ? 'border-[var(--oxblood)] text-[var(--oxblood)]'
+                        : notifications && notifications.totalAlerts > 0
+                        ? 'border-[var(--accent-olive)] text-[var(--accent-olive)]'
+                        : 'border-[var(--hairline-rule)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    <Bell strokeWidth={1.25} className="h-3.5 w-3.5" />
+                    {notifications && notifications.totalAlerts > 0 && (
+                      <span className="tabular-mono font-mono text-[10px] font-medium">
+                        {notifications.totalAlerts}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Due-date notices"
+                      className="absolute right-0 top-10 z-50 w-80 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)]"
+                    >
+                      <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-3.5 py-2.5">
+                        <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                          CIRCULATION NOTICES
+                        </span>
+                        <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                          {notifications?.totalAlerts ?? 0} ACTIVE
+                        </span>
+                      </div>
+
+                      {!notifications ||
+                      (notifications.alerts.length === 0 &&
+                        (!notifications.waitlistReady ||
+                          notifications.waitlistReady.length === 0)) ? (
+                        <div className="p-4 text-xs text-[var(--ink-secondary)]">
+                          All active loans are within their circulation window.
+                        </div>
+                      ) : (
+                        <ul className="divide-y divide-[var(--hairline-rule)]">
+                          {(notifications.waitlistReady || []).map((ready) => (
+                            <li key={ready.id} className="bg-[var(--accent-olive)]/[0.04] p-3.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--accent-olive)]">
+                                  WAITLIST READY · AVAILABLE
+                                </span>
+                                {ready.notifiedAt && (
+                                  <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                                    {new Date(ready.notifiedAt).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                              <Link
+                                to={`/books/${ready.bookId}`}
+                                onClick={() => setNotifOpen(false)}
+                                className="mt-1 block truncate font-serif text-base text-[var(--ink-primary)] hover:underline"
+                              >
+                                {ready.bookTitle}
+                              </Link>
+                            </li>
+                          ))}
+                          {notifications.alerts.map((alert) => (
+                            <li key={alert.id} className="p-3.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`font-mono text-[10px] font-medium uppercase tracking-[0.1em] ${
+                                    alert.severity === 'OVERDUE'
+                                      ? 'text-[var(--oxblood)]'
+                                      : 'text-[var(--accent-olive)]'
+                                  }`}
+                                >
+                                  {alert.severity === 'OVERDUE'
+                                    ? `OVERDUE · ${alert.daysDelta}D`
+                                    : `DUE IN ${alert.daysDelta}D`}
+                                </span>
+                                <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                                  {new Date(alert.dueDate).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <Link
+                                to={`/books/${alert.bookId}`}
+                                onClick={() => setNotifOpen(false)}
+                                className="mt-1 block truncate font-serif text-base text-[var(--ink-primary)] hover:underline"
+                              >
+                                {alert.bookTitle}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      <div className="border-t border-[var(--hairline-rule)] px-3.5 py-2.5">
+                        <Link
+                          to="/borrows"
+                          onClick={() => setNotifOpen(false)}
+                          className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--accent-olive)] hover:text-[var(--ink-primary)]"
+                        >
+                          OPEN BORROW LEDGER →
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <Link
+                  to="/scholar"
+                  title="Open Scholar Hub"
+                  className="flex h-8 items-center gap-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 text-xs text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-olive)]"
+                >
                   <UserIcon strokeWidth={1.25} className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                   <span className="font-sans">{user.name}</span>
                   <span className="border-l border-[var(--hairline-rule)] pl-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                     {user.role}
                   </span>
-                </div>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="swiss-btn-destructive h-8 gap-1.5 px-2.5"

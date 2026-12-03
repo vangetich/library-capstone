@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
+import { GamificationService, gamificationService } from './gamification.service';
 
 export const VALID_READING_STATUSES = ['On Desk', 'Shelved', 'Completed', 'Reference'] as const;
 export type ValidReadingStatus = (typeof VALID_READING_STATUSES)[number];
@@ -10,8 +11,19 @@ export interface UpsertScholarlyStateInput {
   readingProgress?: string;
 }
 
+export interface UpdateReadingProgressInput {
+  currentPage?: number;
+  totalPages?: number;
+  percentComplete?: number;
+  readingProgress?: string;
+}
+
 export class StudyService {
-  constructor(private prisma: PrismaClient = defaultPrisma) {}
+  private gamification?: GamificationService;
+
+  constructor(private prisma: PrismaClient = defaultPrisma, gamification?: GamificationService) {
+    this.gamification = gamification ?? (prisma === defaultPrisma ? gamificationService : undefined);
+  }
 
   async getUserStudySnapshot(userId: string) {
     const [notes, states, folios] = await Promise.all([
@@ -155,6 +167,104 @@ export class StudyService {
         readingProgress: input.readingProgress?.trim() ?? '',
       },
     });
+  }
+
+  async updateReadingProgress(
+    userId: string,
+    bookId: string,
+    input: UpdateReadingProgressInput
+  ) {
+    const book = await this.prisma.book.findUnique({ where: { id: bookId } });
+    if (!book) {
+      throw new AppError('Book not found', 404);
+    }
+
+    const existing = await this.prisma.scholarlyState.findUnique({
+      where: { userId_bookId: { userId, bookId } },
+    });
+
+    const prevPage = existing?.currentPage ?? 0;
+    const nextTotalPages = input.totalPages ?? existing?.totalPages ?? 0;
+    let nextCurrentPage = input.currentPage ?? prevPage;
+    if (nextTotalPages > 0 && nextCurrentPage > nextTotalPages) {
+      nextCurrentPage = nextTotalPages;
+    }
+
+    let nextPercent =
+      input.percentComplete !== undefined
+        ? Math.min(100, Math.max(0, input.percentComplete))
+        : nextTotalPages > 0
+        ? Math.min(100, Math.round((nextCurrentPage / nextTotalPages) * 100))
+        : existing?.percentComplete ?? 0;
+
+    if (input.percentComplete === 100 && nextTotalPages > 0 && input.currentPage === undefined) {
+      nextCurrentPage = nextTotalPages;
+    }
+
+    const wasAlreadyCompleted = Boolean(existing?.completedAt || existing?.percentComplete === 100);
+    const newlyCompleted = nextPercent === 100 && !wasAlreadyCompleted;
+    const now = new Date();
+    const nextStatus =
+      nextPercent === 100
+        ? 'Completed'
+        : nextPercent > 0
+        ? 'On Desk'
+        : existing?.status || 'Shelved';
+
+    const progressLabel =
+      input.readingProgress !== undefined
+        ? input.readingProgress.trim()
+        : nextTotalPages > 0
+        ? `Page ${nextCurrentPage} of ${nextTotalPages} (${nextPercent}%)`
+        : `${nextPercent}% complete`;
+
+    const saved = await this.prisma.scholarlyState.upsert({
+      where: { userId_bookId: { userId, bookId } },
+      update: {
+        currentPage: nextCurrentPage,
+        totalPages: nextTotalPages,
+        percentComplete: nextPercent,
+        status: nextStatus,
+        readingProgress: progressLabel,
+        ...(newlyCompleted ? { completedAt: now } : {}),
+      },
+      create: {
+        userId,
+        bookId,
+        currentPage: nextCurrentPage,
+        totalPages: nextTotalPages,
+        percentComplete: nextPercent,
+        status: nextStatus,
+        readingProgress: progressLabel,
+        ...(newlyCompleted ? { completedAt: now } : {}),
+      },
+    });
+
+    const pagesDelta = Math.max(0, nextCurrentPage - prevPage);
+    let xpAwarded = 0;
+    let newlyUnlockedBadges: Array<{ code: string; name: string; description: string }> = [];
+
+    if (this.gamification) {
+      try {
+        if (newlyCompleted) {
+          const reward = await this.gamification.recordActivity(userId, 'COMPLETE_BOOK', {
+            pagesDelta,
+          });
+          xpAwarded = reward.xpAwarded;
+          newlyUnlockedBadges = reward.newlyUnlockedBadges;
+        } else if (pagesDelta > 0) {
+          await this.gamification.addPagesRead(userId, pagesDelta);
+        }
+      } catch {
+        // Non-blocking gamification update
+      }
+    }
+
+    return {
+      state: saved,
+      xpAwarded,
+      newlyUnlockedBadges,
+    };
   }
 
   async createFolio(userId: string, name: string, description?: string) {

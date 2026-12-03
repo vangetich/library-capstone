@@ -88,6 +88,14 @@ export const CatalogPage: React.FC = () => {
   });
 
   const [savedBookIds, setSavedBookIds] = useState<Set<string>>(new Set());
+  const [recommendations, setRecommendations] = useState<
+    Array<{
+      bookId: string;
+      score: number;
+      reason: string;
+      book: Book;
+    }>
+  >([]);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [fetchingPage, setFetchingPage] = useState(false);
@@ -96,6 +104,7 @@ export const CatalogPage: React.FC = () => {
   useEffect(() => {
     if (!user) {
       setSavedBookIds(new Set());
+      setRecommendations([]);
       return;
     }
     api
@@ -104,6 +113,11 @@ export const CatalogPage: React.FC = () => {
         const ids = new Set<string>(res.data.items.map((item: any) => item.bookId));
         setSavedBookIds(ids);
       })
+      .catch(() => {});
+
+    api
+      .get('/recommendations?limit=4')
+      .then((res) => setRecommendations(res.data.recommendations || []))
       .catch(() => {});
   }, [user]);
 
@@ -363,6 +377,58 @@ export const CatalogPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Personalized "Recommended For You" Shelf (Authenticated Default View) */}
+      {user && !hasActiveFilters && page === 1 && recommendations.length > 0 && (
+        <section
+          aria-label="Recommended For You"
+          className="border border-[var(--hairline-rule)] bg-[var(--canvas-primary)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline-rule)] px-5 py-3">
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--accent-olive)]">
+                RECOMMENDED FOR YOU
+              </span>
+              <span className="hidden font-mono text-[10px] text-[var(--ink-secondary)] sm:inline">
+                CURATED FROM YOUR READING LIST, LOANS &amp; PEER SCHOLARS
+              </span>
+            </div>
+            <Link
+              to="/scholar"
+              className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            >
+              SCHOLAR HUB →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 divide-y divide-[var(--hairline-rule)] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+            {recommendations.map((rec) => (
+              <Link
+                key={rec.bookId}
+                to={`/books/${rec.book.id}`}
+                className="group flex flex-col justify-between p-4 transition-colors hover:bg-surface/40"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                      {rec.book.category}
+                    </span>
+                    <span className="tabular-mono font-mono text-[10px] font-medium text-[var(--accent-olive)]">
+                      {Math.round(rec.score)}%
+                    </span>
+                  </div>
+                  <h2 className="mt-1.5 line-clamp-1 font-serif text-lg font-normal text-[var(--ink-primary)] group-hover:underline">
+                    {rec.book.title}
+                  </h2>
+                  <p className="truncate text-xs text-[var(--ink-secondary)]">{rec.book.author}</p>
+                </div>
+                <p className="mt-2.5 line-clamp-1 border-t border-[var(--hairline-rule)] pt-2 font-mono text-[10px] text-[var(--ink-secondary)]">
+                  {rec.reason}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Reading Roadmap & Sort Bar: Exposed 4-Column 1px Hairline Bar on Desktop + Collapsible Toggle on Mobile */}
       {hasRoadmapFilters && (

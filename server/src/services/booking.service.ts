@@ -1,6 +1,7 @@
 import { PrismaClient, BookingStatus, Role } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
+import { GamificationService, gamificationService } from './gamification.service';
 
 export interface CreateBookingInput {
   userId: string;
@@ -11,7 +12,11 @@ export interface CreateBookingInput {
 }
 
 export class BookingService {
-  constructor(private prisma: PrismaClient = defaultPrisma) {}
+  private gamification?: GamificationService;
+
+  constructor(private prisma: PrismaClient = defaultPrisma, gamification?: GamificationService) {
+    this.gamification = gamification ?? (prisma === defaultPrisma ? gamificationService : undefined);
+  }
 
   async createBooking(input: CreateBookingInput) {
     const bookingDate = new Date(input.bookingDate);
@@ -43,7 +48,7 @@ export class BookingService {
       throw new AppError(`${input.roomName} is already booked during this time slot`, 409);
     }
 
-    return this.prisma.booking.create({
+    const created = await this.prisma.booking.create({
       data: {
         userId: input.userId,
         roomName: input.roomName,
@@ -53,6 +58,16 @@ export class BookingService {
         status: BookingStatus.CONFIRMED,
       },
     });
+
+    if (this.gamification) {
+      try {
+        await this.gamification.recordActivity(input.userId, 'BOOK_SPACE');
+      } catch {
+        // Non-blocking XP award
+      }
+    }
+
+    return created;
   }
 
   async getUserBookings(userId: string) {

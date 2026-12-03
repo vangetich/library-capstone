@@ -144,4 +144,138 @@ describe('BorrowService (Unit Tests with Mocked Prisma)', () => {
       });
     });
   });
+
+  describe('renewBorrow', () => {
+    it('should extend dueDate by 7 days and increment renewalCount for approved loan', async () => {
+      const currentDue = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+      prismaMock.borrowRequest.findUnique.mockResolvedValue({
+        id: 'req_1',
+        userId: 'user_1',
+        bookId: 'book_1',
+        status: BorrowStatus.APPROVED,
+        dueDate: currentDue,
+        renewalCount: 0,
+      } as any);
+
+      prismaMock.borrowRequest.update.mockImplementation(((args: any) =>
+        Promise.resolve({
+          id: 'req_1',
+          status: BorrowStatus.APPROVED,
+          dueDate: args.data.dueDate,
+          renewalCount: 1,
+        })) as any);
+
+      const renewed = await borrowService.renewBorrow('req_1', 'user_1', Role.USER);
+      expect(renewed.renewalCount).toBe(1);
+      expect(renewed.dueDate!.getTime()).toBeGreaterThan(currentDue.getTime() + 6 * 24 * 60 * 60 * 1000);
+    });
+
+    it('should reject renewal when max renewals (2) reached', async () => {
+      prismaMock.borrowRequest.findUnique.mockResolvedValue({
+        id: 'req_1',
+        userId: 'user_1',
+        status: BorrowStatus.APPROVED,
+        dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+        renewalCount: 2,
+      } as any);
+
+      await expect(
+        borrowService.renewBorrow('req_1', 'user_1', Role.USER)
+      ).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it('should block self-renewal of overdue loans for regular members but allow admin override', async () => {
+      const pastDue = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+      prismaMock.borrowRequest.findUnique.mockResolvedValue({
+        id: 'req_overdue',
+        userId: 'user_1',
+        status: BorrowStatus.APPROVED,
+        dueDate: pastDue,
+        renewalCount: 0,
+      } as any);
+
+      await expect(
+        borrowService.renewBorrow('req_overdue', 'user_1', Role.USER)
+      ).rejects.toMatchObject({ statusCode: 400 });
+
+      prismaMock.borrowRequest.update.mockResolvedValue({
+        id: 'req_overdue',
+        status: BorrowStatus.APPROVED,
+        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        renewalCount: 1,
+      } as any);
+
+      const adminRenewed = await borrowService.renewBorrow('req_overdue', 'admin_1', Role.ADMIN);
+      expect(adminRenewed.renewalCount).toBe(1);
+    });
+  });
+
+  describe('cancelRequest', () => {
+    it('should cancel a PENDING request owned by the member and block cancelling APPROVED loans', async () => {
+      prismaMock.borrowRequest.findUnique.mockResolvedValueOnce({
+        id: 'req_p',
+        userId: 'user_1',
+        status: BorrowStatus.PENDING,
+      } as any);
+      prismaMock.borrowRequest.delete.mockResolvedValueOnce({ id: 'req_p' } as any);
+
+      const res = await borrowService.cancelRequest('req_p', 'user_1', Role.USER);
+      expect(res).toEqual({ message: 'Borrow request cancelled', id: 'req_p' });
+
+      prismaMock.borrowRequest.findUnique.mockResolvedValueOnce({
+        id: 'req_a',
+        userId: 'user_1',
+        status: BorrowStatus.APPROVED,
+      } as any);
+
+      await expect(
+        borrowService.cancelRequest('req_a', 'user_1', Role.USER)
+      ).rejects.toMatchObject({ statusCode: 400 });
+    });
+  });
+
+  describe('getDueNotifications', () => {
+    it('should classify OVERDUE and DUE_SOON loans and ignore loans due > 3 days away', async () => {
+      const now = Date.now();
+      const day = 24 * 60 * 60 * 1000;
+      prismaMock.borrowRequest.findMany.mockResolvedValue([
+        {
+          id: 'loan_overdue',
+          bookId: 'b1',
+          dueDate: new Date(now - 2 * day),
+          renewalCount: 1,
+          book: { id: 'b1', title: 'The Republic', author: 'Plato' },
+        },
+        {
+          id: 'loan_soon',
+          bookId: 'b2',
+          dueDate: new Date(now + 2 * day),
+          renewalCount: 0,
+          book: { id: 'b2', title: 'Meditations', author: 'Marcus Aurelius' },
+        },
+        {
+          id: 'loan_ok',
+          bookId: 'b3',
+          dueDate: new Date(now + 10 * day),
+          renewalCount: 0,
+          book: { id: 'b3', title: 'Iliad', author: 'Homer' },
+        },
+      ] as any);
+
+      const summary = await borrowService.getDueNotifications('user_1');
+      expect(summary.overdueCount).toBe(1);
+      expect(summary.dueSoonCount).toBe(1);
+      expect(summary.totalAlerts).toBe(2);
+      expect(summary.alerts[0]).toMatchObject({
+        id: 'loan_overdue',
+        severity: 'OVERDUE',
+        bookTitle: 'The Republic',
+      });
+      expect(summary.alerts[1]).toMatchObject({
+        id: 'loan_soon',
+        severity: 'DUE_SOON',
+        bookTitle: 'Meditations',
+      });
+    });
+  });
 });

@@ -1,0 +1,179 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
+import { PrismaClient } from '@prisma/client';
+import {
+  GamificationService,
+  resolveLevel,
+  computeNextStreak,
+  XP_REWARDS,
+} from '../../src/services/gamification.service';
+import { StudyService } from '../../src/services/study.service';
+
+describe('GamificationService & Reading Progress (Unit Tests)', () => {
+  let prismaMock: DeepMockProxy<PrismaClient>;
+  let gamificationService: GamificationService;
+
+  beforeEach(() => {
+    prismaMock = mockDeep<PrismaClient>();
+    mockReset(prismaMock);
+    gamificationService = new GamificationService(prismaMock);
+  });
+
+  it('resolves exact scholar levels and titles across XP thresholds', () => {
+    expect(resolveLevel(0)).toMatchObject({ level: 1, title: 'Beginner Reader', nextXp: 100 });
+    expect(resolveLevel(99)).toMatchObject({ level: 1, title: 'Beginner Reader' });
+    expect(resolveLevel(100)).toMatchObject({ level: 2, title: 'Explorer', nextXp: 300 });
+    expect(resolveLevel(300)).toMatchObject({ level: 3, title: 'Researcher', nextXp: 700 });
+    expect(resolveLevel(720)).toMatchObject({ level: 4, title: 'Scholar', nextXp: 1500 });
+    expect(resolveLevel(1500)).toMatchObject({ level: 5, title: 'Master Reader', nextXp: null });
+  });
+
+  it('computes reading streaks across same day, consecutive day, and gaps', () => {
+    const today = new Date('2026-12-03T12:00:00.000Z');
+    const sameDay = new Date('2026-12-03T08:00:00.000Z');
+    const yesterday = new Date('2026-12-02T20:00:00.000Z');
+    const threeDaysAgo = new Date('2026-11-30T10:00:00.000Z');
+
+    expect(computeNextStreak(null, 0, today)).toBe(1);
+    expect(computeNextStreak(sameDay, 4, today)).toBe(4);
+    expect(computeNextStreak(yesterday, 4, today)).toBe(5);
+    expect(computeNextStreak(threeDaysAgo, 9, today)).toBe(1);
+  });
+
+  it('awards XP, levels up, and unlocks First Checkout badge on borrow activity', async () => {
+    prismaMock.userGamification.findUnique.mockResolvedValue({
+      id: 'g1',
+      userId: 'u1',
+      xp: 85,
+      level: 1,
+      booksBorrowed: 0,
+      booksReviewed: 0,
+      booksCompleted: 0,
+      roomsBooked: 0,
+      pagesReadThisMonth: 0,
+      streakDays: 2,
+      lastActivityDate: new Date('2026-12-02T10:00:00.000Z'),
+      updatedAt: new Date(),
+    });
+
+    prismaMock.userGamification.update.mockResolvedValue({
+      id: 'g1',
+      userId: 'u1',
+      xp: 105,
+      level: 2,
+      booksBorrowed: 1,
+      booksReviewed: 0,
+      booksCompleted: 0,
+      roomsBooked: 0,
+      pagesReadThisMonth: 0,
+      streakDays: 3,
+      lastActivityDate: new Date('2026-12-03T10:00:00.000Z'),
+      updatedAt: new Date(),
+    });
+
+    prismaMock.badge.findMany.mockResolvedValue([
+      {
+        id: 'badge_first_checkout',
+        code: 'FIRST_CHECKOUT',
+        name: 'First Checkout',
+        description: 'Borrow your first volume from the archive.',
+        category: 'BORROWING',
+        imageUrl: null,
+        createdAt: new Date(),
+      },
+    ]);
+    prismaMock.userBadge.findMany.mockResolvedValue([]);
+    prismaMock.userBadge.create.mockResolvedValue({ id: 'ub1' } as any);
+
+    const res = await gamificationService.recordActivity('u1', 'BORROW_BOOK', {
+      now: new Date('2026-12-03T10:00:00.000Z'),
+    });
+
+    expect(res.xpAwarded).toBe(XP_REWARDS.BORROW_BOOK);
+    expect(res.levelInfo.level).toBe(2);
+    expect(res.levelInfo.title).toBe('Explorer');
+    expect(res.newlyUnlockedBadges).toHaveLength(1);
+    expect(res.newlyUnlockedBadges[0].code).toBe('FIRST_CHECKOUT');
+  });
+
+  it('computes percentComplete from pages and awards +100 XP exactly once on completion', async () => {
+    const mockGamification = {
+      recordActivity: vi.fn().mockResolvedValue({
+        xpAwarded: 100,
+        newlyUnlockedBadges: [{ code: 'FIRST_COMPLETION', name: 'Finis Operis', description: '' }],
+      }),
+      addPagesRead: vi.fn(),
+    } as unknown as GamificationService;
+
+    const studyService = new StudyService(prismaMock, mockGamification);
+
+    prismaMock.book.findUnique.mockResolvedValue({ id: 'b1' } as any);
+    prismaMock.scholarlyState.findUnique.mockResolvedValueOnce({
+      id: 's1',
+      userId: 'u1',
+      bookId: 'b1',
+      status: 'On Desk',
+      readingProgress: 'Page 100 of 200 (50%)',
+      currentPage: 100,
+      totalPages: 200,
+      percentComplete: 50,
+      completedAt: null,
+      updatedAt: new Date(),
+    });
+    prismaMock.scholarlyState.upsert.mockResolvedValueOnce({
+      id: 's1',
+      userId: 'u1',
+      bookId: 'b1',
+      status: 'Completed',
+      readingProgress: 'Page 200 of 200 (100%)',
+      currentPage: 200,
+      totalPages: 200,
+      percentComplete: 100,
+      completedAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const firstComplete = await studyService.updateReadingProgress('u1', 'b1', {
+      currentPage: 200,
+      totalPages: 200,
+    });
+
+    expect(firstComplete.state.percentComplete).toBe(100);
+    expect(firstComplete.xpAwarded).toBe(100);
+    expect(mockGamification.recordActivity).toHaveBeenCalledWith('u1', 'COMPLETE_BOOK', {
+      pagesDelta: 100,
+    });
+
+    // Updating an already-completed book must NOT double-award +100 XP
+    prismaMock.scholarlyState.findUnique.mockResolvedValueOnce({
+      id: 's1',
+      userId: 'u1',
+      bookId: 'b1',
+      status: 'Completed',
+      readingProgress: 'Page 200 of 200 (100%)',
+      currentPage: 200,
+      totalPages: 200,
+      percentComplete: 100,
+      completedAt: new Date('2026-12-01T00:00:00.000Z'),
+      updatedAt: new Date(),
+    });
+    prismaMock.scholarlyState.upsert.mockResolvedValueOnce({
+      id: 's1',
+      userId: 'u1',
+      bookId: 'b1',
+      status: 'Completed',
+      readingProgress: 'Page 200 of 200 (100%)',
+      currentPage: 200,
+      totalPages: 200,
+      percentComplete: 100,
+      completedAt: new Date('2026-12-01T00:00:00.000Z'),
+      updatedAt: new Date(),
+    });
+
+    const repeatUpdate = await studyService.updateReadingProgress('u1', 'b1', {
+      percentComplete: 100,
+    });
+    expect(repeatUpdate.xpAwarded).toBe(0);
+    expect(mockGamification.recordActivity).toHaveBeenCalledTimes(1);
+  });
+});

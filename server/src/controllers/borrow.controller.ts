@@ -65,6 +65,41 @@ export class BorrowController {
       next(error);
     }
   }
+
+  async renewBook(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const borrowRequest = await borrowService.renewBorrow(
+        req.params.id,
+        req.user!.userId,
+        req.user!.role
+      );
+      res.status(200).json({ borrowRequest });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async cancelRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await borrowService.cancelRequest(
+        req.params.id,
+        req.user!.userId,
+        req.user!.role
+      );
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getNotifications(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const notifications = await borrowService.getDueNotifications(req.user!.userId);
+      res.status(200).json(notifications);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const borrowController = new BorrowController();

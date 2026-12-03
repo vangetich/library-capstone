@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { authenticate } from '../middleware/auth.middleware';
+import { scholarController } from '../controllers/scholar.controller';
+
+const router = Router();
+
+router.use(authenticate);
+
+router.get('/dashboard', (req, res, next) => scholarController.getDashboard(req, res, next));
+router.put('/progress/:bookId', (req, res, next) =>
+  scholarController.updateReadingProgress(req, res, next)
+);
+router.get('/leaderboard', (req, res, next) => scholarController.getLeaderboard(req, res, next));
+
+export default router;

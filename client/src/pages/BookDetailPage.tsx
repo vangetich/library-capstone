@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Bookmark,
   BookmarkCheck,
   BookCheck,
+  Clock,
   Star,
   BookOpen,
   Pencil,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -18,13 +21,32 @@ import { FormField, Textarea } from '../components/ui/FormControls';
 
 export const BookDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const [book, setBook] = useState<(Book & { reviews?: Review[] }) | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [requestingBorrow, setRequestingBorrow] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [percentComplete, setPercentComplete] = useState<number>(0);
+  const [currentPageInput, setCurrentPageInput] = useState<string>('');
+  const [totalPagesInput, setTotalPagesInput] = useState<string>('');
+  const [savingProgress, setSavingProgress] = useState(false);
+
+  const [waitlistStatus, setWaitlistStatus] = useState<{
+    queueLength: number;
+    userEntry: { id: string; position: number; status: string; notifiedAt: string | null } | null;
+  } | null>(null);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
+  const [relatedBooks, setRelatedBooks] = useState<
+    Array<{
+      bookId: string;
+      score: number;
+      reason: string;
+      book: Book;
+    }>
+  >([]);
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -50,11 +72,39 @@ export const BookDetailPage: React.FC = () => {
 
   useEffect(() => {
     fetchBook();
+    if (id) {
+      api
+        .get(`/recommendations/book/${id}?limit=4`)
+        .then((res) => setRelatedBooks(res.data.recommendations || []))
+        .catch(() => {});
+    }
     if (user && id) {
       api
         .get('/reading-list')
         .then((res) => {
           setIsSaved(res.data.items.some((item: any) => item.bookId === id));
+        })
+        .catch(() => {});
+
+      api
+        .get(`/waitlist/book/${id}`)
+        .then((res) => setWaitlistStatus(res.data))
+        .catch(() => {});
+
+      api
+        .get('/scholar/dashboard')
+        .then((res) => {
+          const active = (res.data.currentReading || []).find((item: any) => item.bookId === id);
+          if (active) {
+            setPercentComplete(active.percentComplete || 0);
+            setCurrentPageInput(active.currentPage ? String(active.currentPage) : '');
+            setTotalPagesInput(active.totalPages ? String(active.totalPages) : '');
+            return;
+          }
+          const done = (res.data.completedBooks || []).find((item: any) => item.bookId === id);
+          if (done) {
+            setPercentComplete(100);
+          }
         })
         .catch(() => {});
     }
@@ -164,6 +214,89 @@ export const BookDetailPage: React.FC = () => {
     }
   };
 
+  const handleEnrichBook = async () => {
+    if (!book || !isAdmin) return;
+    setEnriching(true);
+    try {
+      const res = await api.post(`/admin/books/${book.id}/enrich`, { overwrite: false });
+      const fields: string[] = res.data.enrichedFields || [];
+      if (fields.length > 0) {
+        toast.success(`Enriched ${fields.join(', ')} (${res.data.source})`);
+        await fetchBook();
+      } else {
+        toast.success('All bibliographic metadata already complete');
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Enrichment lookup failed');
+    } finally {
+      setEnriching(false);
+    }
+  };
+
+  const handleSaveProgress = async (payload: {
+    currentPage?: number;
+    totalPages?: number;
+    percentComplete?: number;
+  }) => {
+    if (!book || !user) return;
+    setSavingProgress(true);
+    try {
+      const res = await api.put(`/scholar/progress/${book.id}`, payload);
+      const st = res.data.state;
+      setPercentComplete(st.percentComplete ?? 0);
+      setCurrentPageInput(st.currentPage ? String(st.currentPage) : '');
+      setTotalPagesInput(st.totalPages ? String(st.totalPages) : '');
+      if (res.data.xpAwarded > 0) {
+        toast.success(`Volume completed · +${res.data.xpAwarded} XP!`);
+      } else {
+        toast.success(`Progress updated (${st.percentComplete}%)`);
+      }
+      if (Array.isArray(res.data.newlyUnlockedBadges)) {
+        for (const badge of res.data.newlyUnlockedBadges) {
+          toast.success(`Badge unlocked: ${badge.name}`);
+        }
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to update reading progress');
+    } finally {
+      setSavingProgress(false);
+    }
+  };
+
+  const handleJoinWaitlist = async () => {
+    if (!user || !book) {
+      toast.error('Please sign in to join the waitlist');
+      navigate('/login');
+      return;
+    }
+    setWaitlistBusy(true);
+    try {
+      const res = await api.post('/waitlist', { bookId: book.id });
+      toast.success(`Added to waitlist · Position #${res.data.position} (+10 XP)`);
+      const statusRes = await api.get(`/waitlist/book/${book.id}`);
+      setWaitlistStatus(statusRes.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Unable to join waitlist');
+    } finally {
+      setWaitlistBusy(false);
+    }
+  };
+
+  const handleLeaveWaitlist = async () => {
+    if (!user || !book) return;
+    setWaitlistBusy(true);
+    try {
+      await api.delete(`/waitlist/${book.id}`);
+      toast.success('Removed from waitlist');
+      const statusRes = await api.get(`/waitlist/book/${book.id}`);
+      setWaitlistStatus(statusRes.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to leave waitlist');
+    } finally {
+      setWaitlistBusy(false);
+    }
+  };
+
   if (loading || !book) {
     return (
       <div className="space-y-8">
@@ -182,15 +315,63 @@ export const BookDetailPage: React.FC = () => {
 
   const isAvailable = book.availableCopies > 0;
 
+  const bibliographicSpecs = [
+    { label: 'ISBN-13', value: book.isbn, mono: true },
+    book.callNumber ? { label: 'CALL NUMBER', value: book.callNumber, mono: true } : null,
+    book.publisher ? { label: 'PUBLISHER', value: book.publisher, mono: false } : null,
+    book.publicationYear
+      ? { label: 'EDITION YEAR', value: String(book.publicationYear), mono: true }
+      : null,
+    book.translator ? { label: 'TRANSLATOR', value: book.translator, mono: false } : null,
+    book.format || book.bilingualFacingText
+      ? {
+          label: 'FORMAT',
+          value: [
+            book.format || 'Archival Edition',
+            book.bilingualFacingText ? 'Bilingual Facing Text' : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          mono: false,
+        }
+      : null,
+    book.provenanceNote
+      ? { label: 'PROVENANCE / SHELF', value: book.provenanceNote, mono: false }
+      : null,
+  ].filter(Boolean) as Array<{ label: string; value: string; mono: boolean }>;
+
   return (
     <div className="space-y-8">
-      <Link
-        to="/catalog"
-        className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
-      >
-        <ArrowLeft strokeWidth={1.25} className="h-3.5 w-3.5" />
-        Back to Catalog
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/catalog"
+          className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+        >
+          <ArrowLeft strokeWidth={1.25} className="h-3.5 w-3.5" />
+          Back to Catalog
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleEnrichBook}
+              disabled={enriching}
+              className="swiss-btn-ghost h-8 gap-1.5 px-3 text-[11px]"
+            >
+              <Sparkles strokeWidth={1.25} className="h-3.5 w-3.5" />
+              {enriching ? 'Enriching...' : 'Enrich Metadata'}
+            </button>
+          )}
+          <Link
+            to={`/app?work=${book.id}`}
+            className="swiss-btn-ghost h-8 gap-1.5 px-3 text-[11px]"
+          >
+            <span>Open in Study Desk</span>
+            <ArrowUpRight strokeWidth={1.25} className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </div>
 
       {/* Main Book Card */}
       <div className="athena-card grid grid-cols-1 gap-8 p-6 md:grid-cols-3 md:p-8">
@@ -198,8 +379,11 @@ export const BookDetailPage: React.FC = () => {
           {book.imageUrl ? (
             <img src={book.imageUrl} alt={book.title} className="h-80 w-full object-cover" />
           ) : (
-            <div className="flex h-80 items-center justify-center text-[var(--ink-secondary)]/40">
+            <div className="flex h-80 flex-col items-center justify-center gap-2 text-[var(--ink-secondary)]/45">
               <BookOpen strokeWidth={1.25} className="h-12 w-12" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em]">
+                NO COVER PLATE
+              </span>
             </div>
           )}
         </div>
@@ -230,6 +414,11 @@ export const BookDetailPage: React.FC = () => {
           <h1 className="mt-3 font-serif text-3xl font-bold text-ink sm:text-4xl dark:text-[#F5F1EA]">
             {book.title}
           </h1>
+          {book.originalTitle && (
+            <p className="mt-0.5 font-serif text-lg italic text-accent dark:text-accent-dark">
+              {book.originalTitle}
+            </p>
+          )}
           <p className="mt-1 text-base font-medium text-ink-muted dark:text-stone-300">
             by {book.author}
           </p>
@@ -259,15 +448,75 @@ export const BookDetailPage: React.FC = () => {
             {book.description || 'No description provided for this title.'}
           </p>
 
+          {/* Bibliographic Specification Ledger */}
+          {bibliographicSpecs.length > 0 && (
+            <dl className="mt-5 grid grid-cols-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] sm:grid-cols-3">
+              {bibliographicSpecs.map((spec) => (
+                <div
+                  key={spec.label}
+                  className="border-b border-r border-[var(--hairline-rule)] p-3 last:border-r-0"
+                >
+                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    {spec.label}
+                  </dt>
+                  <dd
+                    className={`mt-1 text-xs text-[var(--ink-primary)] ${
+                      spec.mono ? 'tabular-mono font-mono' : ''
+                    }`}
+                  >
+                    {spec.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
           <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
-            <button
-              onClick={handleRequestBorrow}
-              disabled={!isAvailable || requestingBorrow}
-              className="athena-btn-primary h-11 gap-2 px-5"
-            >
-              <BookCheck strokeWidth={1.25} className="h-4 w-4" />
-              {requestingBorrow ? 'Submitting...' : 'Request Borrow'}
-            </button>
+            {isAvailable ? (
+              <button
+                onClick={handleRequestBorrow}
+                disabled={requestingBorrow}
+                className="athena-btn-primary h-11 gap-2 px-5"
+              >
+                <BookCheck strokeWidth={1.25} className="h-4 w-4" />
+                {requestingBorrow
+                  ? 'Submitting...'
+                  : waitlistStatus?.userEntry?.status === 'NOTIFIED'
+                  ? 'Claim Available Copy'
+                  : 'Request Borrow'}
+              </button>
+            ) : waitlistStatus?.userEntry ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="tabular-mono inline-flex h-11 items-center gap-2 border border-[var(--accent-olive)] bg-[var(--accent-olive)]/10 px-4 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--accent-olive)]">
+                  <Clock strokeWidth={1.25} className="h-4 w-4" />
+                  WAITLIST · POSITION #{waitlistStatus.userEntry.position}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLeaveWaitlist}
+                  disabled={waitlistBusy}
+                  className="swiss-btn-destructive h-11 px-4 text-xs"
+                >
+                  {waitlistBusy ? 'Leaving...' : 'Leave Queue'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleJoinWaitlist}
+                disabled={waitlistBusy}
+                className="athena-btn-primary h-11 gap-2 px-5"
+              >
+                <Clock strokeWidth={1.25} className="h-4 w-4" />
+                {waitlistBusy
+                  ? 'Joining Queue...'
+                  : `Join Waitlist (+10 XP)${
+                      waitlistStatus && waitlistStatus.queueLength > 0
+                        ? ` · ${waitlistStatus.queueLength} waiting`
+                        : ''
+                    }`}
+              </button>
+            )}
 
             <button
               onClick={handleToggleReadingList}
@@ -290,6 +539,86 @@ export const BookDetailPage: React.FC = () => {
               )}
             </button>
           </div>
+
+          {/* Personal Reading Progress Strip (Authenticated) */}
+          {user && (
+            <div className="mt-5 border-t border-[var(--hairline-rule)] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  PERSONAL READING PROGRESS
+                </span>
+                <span className="tabular-mono font-mono text-[11px] font-medium text-[var(--accent-olive)]">
+                  {percentComplete}% COMPLETE
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full border border-[var(--hairline-rule)] bg-surface/40">
+                <div
+                  className="h-full bg-[var(--accent-olive)] transition-all duration-300"
+                  style={{ width: `${percentComplete}%` }}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const cp = Number(currentPageInput);
+                    const tp = Number(totalPagesInput);
+                    if (Number.isNaN(cp) || cp < 0) return;
+                    handleSaveProgress({
+                      currentPage: cp,
+                      ...(tp > 0 ? { totalPages: tp } : {}),
+                    });
+                  }}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    value={currentPageInput}
+                    onChange={(e) => setCurrentPageInput(e.target.value)}
+                    placeholder="Page"
+                    aria-label="Current page"
+                    className="tabular-mono h-8 w-20 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2 text-xs text-[var(--ink-primary)] outline-none focus:border-[var(--ink-primary)]"
+                  />
+                  <span className="font-mono text-[10px] text-[var(--ink-secondary)]">/</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={totalPagesInput}
+                    onChange={(e) => setTotalPagesInput(e.target.value)}
+                    placeholder="Total"
+                    aria-label="Total pages"
+                    className="tabular-mono h-8 w-20 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2 text-xs text-[var(--ink-primary)] outline-none focus:border-[var(--ink-primary)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingProgress}
+                    className="swiss-btn-ghost h-8 px-2.5 text-[10px]"
+                  >
+                    Log Pages
+                  </button>
+                </form>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[25, 50, 75, 100].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      disabled={savingProgress}
+                      onClick={() => handleSaveProgress({ percentComplete: pct })}
+                      className={`tabular-mono h-8 border px-2 font-mono text-[10px] transition-colors ${
+                        percentComplete === pct
+                          ? 'border-[var(--accent-olive)] bg-[var(--accent-olive)]/10 text-[var(--accent-olive)]'
+                          : 'border-[var(--hairline-rule)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {pct === 100 ? '100% (+100 XP)' : `${pct}%`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -483,6 +812,50 @@ export const BookDetailPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Companion / Recommended Volumes */}
+      {relatedBooks.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-end justify-between border-b border-[var(--hairline-rule)] pb-3">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                03 / RELATED HOLDINGS
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-normal text-[var(--ink-primary)]">
+                Readers Also Explored
+              </h2>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] sm:grid-cols-2 lg:grid-cols-4">
+            {relatedBooks.map((rec) => (
+              <Link
+                key={rec.bookId}
+                to={`/books/${rec.book.id}`}
+                className="group flex flex-col justify-between border-b border-r border-[var(--hairline-rule)] p-5 transition-colors hover:bg-surface/40"
+              >
+                <div>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--accent-olive)]">
+                    {rec.reason}
+                  </span>
+                  <h3 className="mt-2 line-clamp-2 font-serif text-xl font-normal leading-snug text-[var(--ink-primary)] group-hover:underline">
+                    {rec.book.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">{rec.book.author}</p>
+                </div>
+                <div className="tabular-mono mt-4 flex items-center justify-between border-t border-[var(--hairline-rule)] pt-3 font-mono text-[10px] text-[var(--ink-secondary)]">
+                  <span>{rec.book.category}</span>
+                  <span>
+                    {rec.book.availableCopies > 0
+                      ? `${rec.book.availableCopies} ON SHELF`
+                      : 'WAITLIST'}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };
