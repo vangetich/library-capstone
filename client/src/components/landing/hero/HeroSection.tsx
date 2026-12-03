@@ -59,7 +59,7 @@ export function HeroSection({ children, className = "" }: HeroSectionProps) {
       {/* Knowledge Wave Layer */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10"
+        className="pointer-events-none absolute inset-0 z-15"
       >
         <KnowledgeWave ref={waveRef} />
       </div>
@@ -75,21 +75,8 @@ export function HeroSection({ children, className = "" }: HeroSectionProps) {
         <div className="particle particle-4" />
       </div>
 
-      {/* Ripple Afterglow Aura */}
-      <div
-        aria-hidden="true"
-        className="ripple-afterglow pointer-events-none top-[45%] z-20 -translate-y-1/2 opacity-0"
-      />
-
-      {/* Visible Sweeping Knowledge Ripple Line */}
-      <div id="ripple-line" aria-hidden="true" />
-
-      {/* Strong Spear Impact Ring & Glow */}
-      <div id="impact-ring" aria-hidden="true" />
-      <div id="impact-glow" aria-hidden="true" />
-
       {/* Hero Content */}
-      <div className="relative z-20">{children ?? <HeroContent />}</div>
+      <div className="relative z-30">{children ?? <HeroContent />}</div>
 
       {/* GSAP Animation Controller */}
       <HeroAnimation

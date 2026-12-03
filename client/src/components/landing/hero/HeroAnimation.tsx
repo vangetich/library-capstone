@@ -30,14 +30,8 @@ export default function HeroAnimation({
 
     const ctx = gsap.context(() => {
       if (reducedMotion) {
-        gsap.set(wave, { opacity: 0.08 });
-        gsap.to(".sun-ring-1", {
-          opacity: 0.2,
-          duration: 3,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-        });
+        gsap.set(".athena-spear", { opacity: 0.15 });
+        gsap.set(".athena-svg", { opacity: 0.055 });
         return;
       }
 
@@ -45,11 +39,7 @@ export default function HeroAnimation({
       let isMobile = viewportWidth < MOBILE_BREAKPOINT;
 
       const sunElement = document.getElementById("sun-glyph");
-      const rippleLine = document.getElementById("ripple-line");
-      const impactRing = document.getElementById("impact-ring");
-      const impactGlow = document.getElementById("impact-glow");
       const footerEl = document.getElementById("landing-footer");
-      const athenaLayer = document.querySelector(".athena-layer");
 
       if (footerEl) {
         gsap.to(".athena-svg", {
@@ -65,12 +55,11 @@ export default function HeroAnimation({
 
       let activeWaveTween: gsap.core.Tween | null = null;
       let repeatTimeout: number | null = null;
+      let glowTimeout: number | null = null;
       let spearTriggered = false;
 
       const getSunCenter = () => {
-        if (!sunElement) {
-          return null;
-        }
+        if (!sunElement) return null;
         const rect = sunElement.getBoundingClientRect();
         return {
           x: rect.left + rect.width / 2,
@@ -83,28 +72,19 @@ export default function HeroAnimation({
           "athena-spear-tip"
         ) as SVGCircleElement | null;
 
-        if (!spearTip) {
-          return null;
-        }
+        if (!spearTip) return null;
 
         const ctm = spearTip.getScreenCTM();
-        if (!ctm) {
-          return null;
-        }
+        if (!ctm) return null;
 
         const point = spearTip.ownerSVGElement?.createSVGPoint();
-        if (!point) {
-          return null;
-        }
+        if (!point) return null;
 
         point.x = Number(spearTip.getAttribute("cx"));
         point.y = Number(spearTip.getAttribute("cy"));
 
         const transformed = point.matrixTransform(ctm);
-        return {
-          x: transformed.x,
-          y: transformed.y,
-        };
+        return { x: transformed.x, y: transformed.y };
       };
 
       const getWaveRadiusPx = (waveEl: SVGCircleElement) => {
@@ -139,10 +119,7 @@ export default function HeroAnimation({
       const hasWaveHitSpear = (waveEl: SVGCircleElement) => {
         const sun = getSunCenter();
         const spearTip = getSpearTipPosition();
-
-        if (!sun || !spearTip) {
-          return false;
-        }
+        if (!sun || !spearTip) return false;
 
         const distance = Math.hypot(spearTip.x - sun.x, spearTip.y - sun.y);
         const radiusPx = getWaveRadiusPx(waveEl);
@@ -189,164 +166,69 @@ export default function HeroAnimation({
 
       /*
        ---------------------------------------
-       HELPERS
+       SUBTLE SPEAR GLOW ACKNOWLEDGEMENT
        ---------------------------------------
       */
-      const getRippleThreshold = () => (isMobile ? 140 : 90);
+      const triggerSpearGlow = () => {
+        const spearEl = document.querySelector(".athena-spear");
+        if (!spearEl) return;
 
-      const activateRipple = (element: HTMLElement) => {
-        if (element.dataset.rippleActive) {
-          return;
-        }
-
-        element.dataset.rippleActive = "true";
+        spearEl.classList.add("glow");
+        if (glowTimeout) clearTimeout(glowTimeout);
+        glowTimeout = window.setTimeout(() => {
+          spearEl.classList.remove("glow");
+        }, 1200);
 
         gsap
-          .timeline({
-            onComplete() {
-              delete element.dataset.rippleActive;
-            },
+          .timeline()
+          .to(spearEl, {
+            opacity: 0.16,
+            duration: 0.4,
+            ease: "power1.out",
+            filter:
+              "drop-shadow(0 0 2px rgba(244,185,66,0.06)) drop-shadow(0 0 4px rgba(91,192,190,0.03))",
           })
-          .to(element, {
-            scale: 1.03,
-            filter: "brightness(1.35)",
-            boxShadow:
-              "0 0 12px rgba(244,185,66,0.3), 0 0 32px rgba(91,192,190,0.25)",
-            duration: 0.15,
-            ease: "power2.out",
-          })
-          .to(element, {
-            scale: 1,
-            filter: "brightness(1)",
-            boxShadow: "none",
-            duration: 0.5,
-            ease: "power2.out",
+          .to(spearEl, {
+            opacity: 0.12,
+            duration: 1.8,
+            ease: "power1.out",
+            filter: "none",
           });
-      };
-
-      const illuminateTargets = () => {
-        if (!rippleLine) return;
-
-        const rippleRect = rippleLine.getBoundingClientRect();
-        const rippleX = rippleRect.left + rippleRect.width / 2;
-
-        gsap.set(".ripple-afterglow", {
-          x: rippleX - 150,
-        });
-
-        document.querySelectorAll("[data-ripple]").forEach((node) => {
-          const target = node as HTMLElement;
-          const rect = target.getBoundingClientRect();
-          const center = rect.left + rect.width / 2;
-          const distance = Math.abs(rippleX - center);
-
-          if (distance < getRippleThreshold()) {
-            activateRipple(target);
-          }
-        });
-      };
-
-      /*
-       ---------------------------------------
-       IMPACT RING
-       ---------------------------------------
-      */
-      const triggerImpactRing = () => {
-        if (!impactRing || !impactGlow) return;
-
-        gsap.killTweensOf(impactRing);
-        gsap.killTweensOf(impactGlow);
 
         gsap.fromTo(
-          impactRing,
-          { scale: 0, opacity: 0.95 },
+          ".athena-spear-tip",
+          { opacity: 0 },
           {
-            scale: isMobile ? 8 : 16,
-            opacity: 0,
-            duration: 1.4,
-            ease: "power2.out",
-          }
-        );
-
-        gsap.fromTo(
-          impactGlow,
-          { opacity: 0.45, scale: 0.5 },
-          {
-            opacity: 0,
-            scale: 2,
-            duration: 2,
-            ease: "power2.out",
+            opacity: 0.15,
+            duration: 0.4,
+            yoyo: true,
+            repeat: 1,
+            ease: "power1.out",
           }
         );
       };
 
       /*
        ---------------------------------------
-       KNOWLEDGE RIPPLE
-       ---------------------------------------
-      */
-      const triggerKnowledgeWave = () => {
-        if (!rippleLine) return;
-
-        const width = viewportWidth;
-
-        gsap.set(rippleLine, {
-          opacity: 1,
-          x: -width,
-        });
-        gsap.set(".ripple-afterglow", {
-          opacity: 1,
-        });
-
-        gsap.to(rippleLine, {
-          x: width + 400,
-          duration: isMobile ? 1.8 : 2.8,
-          ease: "none",
-          onUpdate() {
-            illuminateTargets();
-          },
-          onComplete() {
-            gsap.set(rippleLine, { opacity: 0 });
-            gsap.set(".ripple-afterglow", { opacity: 0 });
-          },
-        });
-      };
-
-      const triggerImpactSequence = () => {
-        triggerImpactRing();
-        triggerKnowledgeWave();
-      };
-
-      /*
-       ---------------------------------------
-       SPEAR ANIMATION
+       SPEAR LIFT & RETURN
        ---------------------------------------
       */
       const liftSpear = () => {
         gsap.killTweensOf(spearTarget);
-        athenaLayer?.classList.add("athena-awakened");
 
         if (isMobile) {
           gsap
-            .timeline({
-              onComplete() {
-                athenaLayer?.classList.remove("athena-awakened");
-              },
-            })
-            .to(spearTarget, { y: -8, duration: 0.4 })
-            .to(spearTarget, { y: 0, duration: 0.3 })
+            .timeline()
+            .to(spearTarget, { y: -8, duration: 0.4, ease: "power2.out" })
+            .to(spearTarget, { y: 0, duration: 0.3, ease: "power2.in" })
             .call(() => {
-              triggerImpactSequence();
+              triggerSpearGlow();
             });
           return;
         }
 
         gsap
-          .timeline({
-            onComplete() {
-              athenaLayer?.classList.remove("athena-awakened");
-            },
-          })
+          .timeline()
           .to(spearTarget, {
             rotate: -8,
             duration: 0.8,
@@ -354,16 +236,12 @@ export default function HeroAnimation({
             ease: "power2.out",
           })
           .to(spearTarget, {
-            rotate: -8,
-            duration: 0.3,
-          })
-          .to(spearTarget, {
             rotate: 0,
             duration: 0.25,
-            ease: "power3.in",
+            ease: "power2.in",
           })
           .call(() => {
-            triggerImpactSequence();
+            triggerSpearGlow();
           });
       };
 
@@ -378,13 +256,13 @@ export default function HeroAnimation({
 
         gsap.set(wave, {
           attr: { r: 0 },
-          opacity: 0.25,
+          opacity: 0.22,
         });
 
         activeWaveTween = gsap.to(wave, {
           attr: { r: 1800 },
           opacity: 0,
-          duration: 4,
+          duration: 4.5,
           ease: "none",
           onUpdate() {
             if (!spearTriggered && hasWaveHitSpear(wave)) {
@@ -395,7 +273,7 @@ export default function HeroAnimation({
           onComplete() {
             repeatTimeout = window.setTimeout(
               emitWave,
-              isMobile ? 9000 : 6500
+              isMobile ? 9500 : 7000
             );
           },
         });
@@ -409,9 +287,10 @@ export default function HeroAnimation({
         if (repeatTimeout) {
           clearTimeout(repeatTimeout);
         }
-        document.querySelectorAll("[data-ripple]").forEach((el) => {
-          delete (el as HTMLElement).dataset.rippleActive;
-        });
+        if (glowTimeout) {
+          clearTimeout(glowTimeout);
+        }
+        document.querySelector(".athena-spear")?.classList.remove("glow");
       };
     });
 

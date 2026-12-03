@@ -28,22 +28,30 @@ export const AthenaSilhouette = forwardRef<SVGRectElement>(
           {/* Hoplite Shield */}
           <ellipse cx="80" cy="330" rx="55" ry="90" opacity=".55" />
 
-          {/* Extended Vertical Ceremonial Spear + Tip Marker */}
-          <g id="athena-spear-group" className="athena-spear">
+          {/* Ceremonial Spear + Transformed Spear Tip Marker */}
+          <g id="athena-spear-group">
             <rect
               ref={spearRef}
+              className="athena-spear"
               x="300"
-              y="-40"
+              y="100"
               width="6"
-              height="680"
-              rx="4"
+              height="500"
+              rx="3"
             />
             <circle
               id="athena-spear-tip"
               cx="303"
-              cy="-40"
+              cy="100"
               r="2"
               fill="transparent"
+            />
+            <circle
+              className="athena-spear-tip"
+              cx="303"
+              cy="100"
+              r="8"
+              opacity="0"
             />
           </g>
         </g>
