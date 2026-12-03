@@ -75,6 +75,11 @@ export const App: React.FC = () => {
           <Route path="/" element={<LandingPage />} />
           <Route path="/app" element={<PrecisionStudyPage />} />
 
+          {/* Admin-Only Routes (Dedicated Swiss Archival Admin Shell) */}
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<AdminDashboardPage />} />
+          </Route>
+
           <Route element={<Layout />}>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -93,11 +98,6 @@ export const App: React.FC = () => {
               <Route path="/borrows" element={<MyBorrowsPage />} />
               <Route path="/bookings" element={<BookingsPage />} />
               <Route path="/groups" element={<StudyGroupsPage />} />
-            </Route>
-
-            {/* Admin-Only Routes */}
-            <Route element={<AdminRoute />}>
-              <Route path="/admin" element={<AdminDashboardPage />} />
             </Route>
           </Route>
         </Routes>

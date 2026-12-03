@@ -25,8 +25,11 @@ import {
   LibraryAnalyticsPayload,
 } from '../components/admin/LibraryAnalyticsPanel';
 import { FinesLedgerPanel, AdminFinesPayload } from '../components/admin/FinesLedgerPanel';
+import { AdminTopBar } from '../components/admin/AdminTopBar';
+import { AdminRail, AdminTabKey } from '../components/admin/AdminRail';
+import { AthenaBackdrop } from '../components/AthenaBackdrop';
 
-type Tab = 'borrows' | 'books' | 'bookings' | 'users' | 'analytics' | 'fines';
+type Tab = AdminTabKey;
 type BookMetadataFilter = 'ALL' | 'MISSING_COVER' | 'MISSING_SYNOPSIS';
 
 interface MetadataCoverage {
@@ -59,6 +62,22 @@ const BOOK_CATEGORIES = [
 export const AdminDashboardPage: React.FC = () => {
   const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('borrows');
+  const [railOpen, setRailOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [darkMode, setDarkMode] = useState<boolean>(() =>
+    document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('athena_theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('athena_theme', 'light');
+    }
+  }, [darkMode]);
 
   const [borrows, setBorrows] = useState<any[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
@@ -480,163 +499,123 @@ export const AdminDashboardPage: React.FC = () => {
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .slice(0, 6);
 
+  const adminBreadcrumb: Record<Tab, string> = {
+    borrows: 'ADMIN / CIRCULATION',
+    fines: 'ADMIN / OVERDUE & FINES',
+    books: 'ADMIN / CATALOGING',
+    bookings: 'ADMIN / RESERVATIONS',
+    users: 'ADMIN / MEMBERS',
+    analytics: 'ADMIN / SYSTEM ANALYTICS',
+  };
+
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="border-b border-[var(--hairline-rule)] pb-5">
-        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-          Administration · Ledger Control
-        </p>
-        <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
-          Admin Dashboard
-        </h1>
-        <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-          Manage borrow approvals, catalog inventory, study room reservations, and user roles
-        </p>
-      </div>
+    <div className="relative flex h-screen flex-col overflow-hidden bg-[var(--canvas-primary)] text-[var(--ink-primary)]">
+      <AthenaBackdrop />
 
-      {/* Exposed-Grid Metric Strip */}
-      <section
-        aria-label="Operational Telemetry"
-        className="grid grid-cols-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] divide-y divide-[var(--hairline-rule)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
-      >
-        <div className="p-5">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-            TOTAL VOLUMES
-          </p>
-          <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
-            {loading ? '—' : books.length}
-          </p>
-          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-            <span className="tabular-mono">{totalAvailableCopies}</span> copies available on shelf
-          </p>
-        </div>
+      <div className="relative z-10 flex h-full flex-col overflow-hidden">
+        <AdminTopBar
+          breadcrumb={adminBreadcrumb[activeTab]}
+          railOpen={railOpen}
+          onToggleRail={() => setRailOpen((prev) => !prev)}
+          darkMode={darkMode}
+          onToggleTheme={() => setDarkMode((prev) => !prev)}
+          userName={currentUser?.name}
+        />
 
-        <div className="p-5">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-            ACTIVE LOANS
-          </p>
-          <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
-            {loading ? '—' : activeLoansCount}
-          </p>
-          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-            <span className="tabular-mono">{pendingCount}</span> pending review
-          </p>
-        </div>
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <AdminRail
+            open={railOpen}
+            onCloseMobile={() => setRailOpen(false)}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            counts={{
+              pendingBorrows: pendingCount,
+              activeLoans: activeLoansCount,
+              overdueLoans: overdueCount,
+              books: books.length,
+              bookings: bookings.length,
+              users: users.length,
+              unpaidFines: finesData?.unpaidCount ?? 0,
+            }}
+          />
 
-        <div className="p-5">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-            OVERDUE ITEMS
-          </p>
-          <p
-            className={`tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] ${
-              overdueCount > 0 ? 'text-[var(--oxblood)]' : 'text-[var(--ink-primary)]'
-            }`}
-          >
-            {loading ? '—' : overdueCount}
-          </p>
-          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-            {overdueCount === 0 ? 'All circulating loans current' : 'Requires return follow-up'}
-          </p>
-        </div>
+          <main className="min-w-0 flex-1 overflow-y-auto px-5 py-7 sm:px-8">
+            <div className="mx-auto max-w-6xl space-y-8">
+              {/* Header */}
+              <div className="border-b border-[var(--hairline-rule)] pb-5">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                  {adminBreadcrumb[activeTab]} · LEDGER CONTROL
+                </p>
+                <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
+                  Admin Dashboard
+                </h1>
+                <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+                  Manage borrow approvals, catalog inventory, study room reservations, and user
+                  roles
+                </p>
+              </div>
 
-        <div className="p-5">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-            REGISTERED READERS
-          </p>
-          <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
-            {loading ? '—' : users.length}
-          </p>
-          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-            <span className="tabular-mono">{confirmedBookingsCount}</span> active study reservations
-          </p>
-        </div>
-      </section>
+              {/* Exposed-Grid Metric Strip */}
+              <section
+                aria-label="Operational Telemetry"
+                className="grid grid-cols-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] divide-y divide-[var(--hairline-rule)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+              >
+                <div className="p-5">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    TOTAL VOLUMES
+                  </p>
+                  <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
+                    {loading ? '—' : books.length}
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                    <span className="tabular-mono">{totalAvailableCopies}</span> copies available on
+                    shelf
+                  </p>
+                </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-6 border-b border-[var(--hairline-rule)]">
-        <button
-          onClick={() => setActiveTab('borrows')}
-          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
-            activeTab === 'borrows'
-              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          }`}
-        >
-          <Clock strokeWidth={1.25} className="h-3.5 w-3.5" />
-          Borrow Requests
-          {pendingCount > 0 && (
-            <span className="tabular-mono border border-[var(--hairline-rule)] px-1.5 py-0.5 text-[10px] text-[var(--ink-primary)]">
-              {pendingCount}
-            </span>
-          )}
-        </button>
+                <div className="p-5">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    ACTIVE LOANS
+                  </p>
+                  <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
+                    {loading ? '—' : activeLoansCount}
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                    <span className="tabular-mono">{pendingCount}</span> pending review
+                  </p>
+                </div>
 
-        <button
-          onClick={() => setActiveTab('books')}
-          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
-            activeTab === 'books'
-              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          }`}
-        >
-          <BookOpen strokeWidth={1.25} className="h-3.5 w-3.5" />
-          Books (<span className="tabular-mono">{books.length}</span>)
-        </button>
+                <div className="p-5">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    OVERDUE ITEMS
+                  </p>
+                  <p
+                    className={`tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] ${
+                      overdueCount > 0 ? 'text-[var(--oxblood)]' : 'text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {loading ? '—' : overdueCount}
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                    {overdueCount === 0
+                      ? 'All circulating loans current'
+                      : 'Requires return follow-up'}
+                  </p>
+                </div>
 
-        <button
-          onClick={() => setActiveTab('bookings')}
-          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
-            activeTab === 'bookings'
-              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          }`}
-        >
-          <Calendar strokeWidth={1.25} className="h-3.5 w-3.5" />
-          Bookings (<span className="tabular-mono">{bookings.length}</span>)
-        </button>
-
-        <button
-          onClick={() => setActiveTab('users')}
-          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
-            activeTab === 'users'
-              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          }`}
-        >
-          <Users strokeWidth={1.25} className="h-3.5 w-3.5" />
-          Users (<span className="tabular-mono">{users.length}</span>)
-        </button>
-
-        <button
-          onClick={() => setActiveTab('analytics')}
-          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
-            activeTab === 'analytics'
-              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          }`}
-        >
-          <BarChart3 strokeWidth={1.25} className="h-3.5 w-3.5" />
-          Analytics
-        </button>
-
-        <button
-          onClick={() => setActiveTab('fines')}
-          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
-            activeTab === 'fines'
-              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          }`}
-        >
-          <Banknote strokeWidth={1.25} className="h-3.5 w-3.5" />
-          Fines
-          {finesData && finesData.unpaidCount > 0 && (
-            <span className="tabular-mono border border-[var(--oxblood)] px-1.5 py-0.5 text-[10px] text-[var(--oxblood)]">
-              {finesData.unpaidCount}
-            </span>
-          )}
-        </button>
-      </div>
+                <div className="p-5">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    REGISTERED READERS
+                  </p>
+                  <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
+                    {loading ? '—' : users.length}
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+                    <span className="tabular-mono">{confirmedBookingsCount}</span> active study
+                    reservations
+                  </p>
+                </div>
+              </section>
 
       {loading ? (
         <div className="divide-y divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] bg-[var(--canvas-primary)]">
@@ -1746,6 +1725,10 @@ export const AdminDashboardPage: React.FC = () => {
           </aside>
         </div>
       )}
+            </div>
+          </main>
+        </div>
+      </div>
     </div>
   );
 };
