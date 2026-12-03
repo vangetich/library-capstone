@@ -28,6 +28,12 @@ import { FinesLedgerPanel, AdminFinesPayload } from '../components/admin/FinesLe
 import { AdminTopBar } from '../components/admin/AdminTopBar';
 import { AdminRail, AdminTabKey } from '../components/admin/AdminRail';
 import { ArchivalMetricStrip } from '../components/admin/ArchivalMetricStrip';
+import {
+  CirculationLedger,
+  CirculationFilter,
+  CirculationRecord,
+  CirculationStatus,
+} from '../components/admin/CirculationLedger';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
 
 type Tab = AdminTabKey;
@@ -63,6 +69,8 @@ const BOOK_CATEGORIES = [
 export const AdminDashboardPage: React.FC = () => {
   const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('borrows');
+  const [circulationFilter, setCirculationFilter] = useState<CirculationFilter>('all');
+  const [processingLoanId, setProcessingLoanId] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
@@ -485,7 +493,43 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const pendingCount = borrows.filter((b) => b.status === 'PENDING').length;
+  const pendingBorrows = useMemo(
+    () => borrows.filter((b) => b.status === 'PENDING'),
+    [borrows]
+  );
+
+  const circulationRecords = useMemo<CirculationRecord[]>(() => {
+    const now = Date.now();
+    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+    return borrows
+      .filter((b) => b.status === 'APPROVED' || b.status === 'RETURNED')
+      .map((req, index) => {
+        let status: CirculationStatus = 'active';
+        if (req.status === 'RETURNED') {
+          status = 'returned';
+        } else if (req.dueDate) {
+          const dueMs = new Date(req.dueDate).getTime();
+          if (dueMs < now) status = 'overdue';
+          else if (dueMs - now <= threeDaysMs) status = 'due_soon';
+        }
+        return {
+          id: req.id,
+          loanCode: `LN-${String(index + 1).padStart(4, '0')}`,
+          bookTitle: req.book?.title || 'Untitled Volume',
+          bookAuthor: req.book?.author || 'Unknown Author',
+          callNumber: req.book?.callNumber || undefined,
+          era: req.book?.era || undefined,
+          patronName: req.user?.name || 'Member',
+          patronIdentifier: req.user?.email || '—',
+          checkedOutAt: new Date(req.requestDate || req.createdAt).toISOString().split('T')[0],
+          dueAt: req.dueDate ? new Date(req.dueDate).toISOString().split('T')[0] : '—',
+          returnedAt: req.returnDate ? new Date(req.returnDate).toISOString().split('T')[0] : undefined,
+          status,
+        };
+      });
+  }, [borrows]);
+
+  const pendingCount = pendingBorrows.length;
   const activeLoansCount = borrows.filter((b) => b.status === 'APPROVED').length;
   const overdueCount = borrows.filter(
     (b) => b.status === 'APPROVED' && b.dueDate && new Date(b.dueDate) < new Date()
@@ -593,8 +637,11 @@ export const AdminDashboardPage: React.FC = () => {
                     value: loading ? '—' : activeLoansCount,
                     context: `${pendingCount} pending review`,
                     tone: pendingCount > 0 ? 'ochre' : 'olive',
-                    active: activeTab === 'borrows',
-                    onClick: () => setActiveTab('borrows'),
+                    active: activeTab === 'borrows' && circulationFilter !== 'overdue',
+                    onClick: () => {
+                      setActiveTab('borrows');
+                      setCirculationFilter('all');
+                    },
                   },
                   {
                     id: 'overdue-items',
@@ -605,8 +652,11 @@ export const AdminDashboardPage: React.FC = () => {
                         ? 'All circulating loans current'
                         : 'Requires return follow-up',
                     tone: overdueCount > 0 ? 'oxblood' : 'olive',
-                    active: activeTab === 'fines',
-                    onClick: () => setActiveTab('fines'),
+                    active: activeTab === 'borrows' && circulationFilter === 'overdue',
+                    onClick: () => {
+                      setActiveTab('borrows');
+                      setCirculationFilter('overdue');
+                    },
                   },
                   {
                     id: 'registered-readers',
@@ -634,208 +684,99 @@ export const AdminDashboardPage: React.FC = () => {
         <>
           {/* TAB 1: BORROW MANAGEMENT */}
           {activeTab === 'borrows' && (
-            <div>
-              {borrows.length === 0 ? (
-                <div className="border-y border-[var(--hairline-rule)] py-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
-                  No borrow requests recorded in this ledger.
-                </div>
-              ) : (
-                <>
-                  {/* Mobile Collapsed Typographic Blocks */}
-                  <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)] md:hidden">
-                    {borrows.map((req) => {
-                      const isOverdue =
-                        req.status === 'APPROVED' &&
-                        req.dueDate &&
-                        new Date(req.dueDate) < new Date();
-                      const squareClass = isOverdue || req.status === 'REJECTED'
-                        ? 'bg-[var(--oxblood)]'
-                        : req.status === ('PENDING' as BorrowStatus)
-                        ? 'bg-[var(--accent-ochre)]'
-                        : req.status === 'APPROVED' || req.status === 'RETURNED'
-                        ? 'bg-[var(--accent-olive)]'
-                        : 'border border-[var(--ink-secondary)]';
-                      return (
-                        <div key={req.id} className="space-y-2.5 py-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
-                              <span className={`h-1.5 w-1.5 shrink-0 ${squareClass}`} />
-                              {isOverdue ? 'OVERDUE' : req.status}
-                            </span>
-                            <span className="tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                              {req.book.availableCopies}/{req.book.totalCopies} AVAIL.
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
-                              {req.book.title}
-                            </p>
-                            <p className="text-xs text-[var(--ink-secondary)]">
-                              {req.user.name} · {req.user.email}
-                            </p>
-                          </div>
-                          {req.status === 'APPROVED' && req.dueDate && (
-                            <p
-                              className={`tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] ${
-                                isOverdue ? 'text-[var(--oxblood)]' : 'text-[var(--ink-secondary)]'
-                              }`}
-                            >
-                              {isOverdue ? 'OVERDUE · ' : 'DUE '}
-                              {new Date(req.dueDate).toLocaleDateString()}
-                            </p>
-                          )}
-                          {req.status === 'PENDING' && (
-                            <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)]">
-                              <button
-                                onClick={() => handleBorrowDecision(req.id, 'approve')}
-                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] hover:bg-[var(--canvas-secondary)]"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                onClick={() => handleBorrowDecision(req.id, 'reject')}
-                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] hover:bg-[var(--canvas-secondary)]"
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          )}
-                          {req.status === 'APPROVED' && (
-                            <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)]">
-                              <button
-                                onClick={() => handleAdminRenewBorrow(req.id)}
-                                disabled={(req.renewalCount ?? 0) >= 2}
-                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:bg-[var(--canvas-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
-                              >
-                                Renew (+7d)
-                              </button>
-                              <button
-                                onClick={() => handleAdminReturnBorrow(req.id)}
-                                className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] hover:bg-[var(--canvas-secondary)]"
-                              >
-                                Mark Returned
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+            <div className="space-y-8">
+              {/* Pending Request Approval Queue */}
+              {pendingBorrows.length > 0 && (
+                <div className="border-y border-[var(--hairline-rule)]">
+                  <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/45 px-6 py-2.5">
+                    <span className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-primary)]">
+                      <span className="h-1.5 w-1.5 bg-[var(--accent-ochre)]" />
+                      PENDING APPROVAL QUEUE
+                    </span>
+                    <span className="tabular-mono font-mono text-[10px] text-[var(--ink-secondary)]">
+                      {pendingBorrows.length} AWAITING DECISION
+                    </span>
                   </div>
-
-                  {/* Desktop Exposed Swiss Ledger */}
-                  <div className="hidden border-y border-[var(--hairline-rule)] md:block">
+                  <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                         <tr>
-                          <th className="py-3.5 pr-4 font-medium">Member</th>
-                          <th className="px-4 py-3.5 font-medium">Volume</th>
-                          <th className="px-4 py-3.5 font-medium">Stock</th>
-                          <th className="px-4 py-3.5 font-medium">Status &amp; Due</th>
-                          <th className="py-3.5 pl-4 text-right font-medium">Actions</th>
+                          <th className="px-6 py-3 font-medium">Member</th>
+                          <th className="px-4 py-3 font-medium">Volume</th>
+                          <th className="px-4 py-3 font-medium">Stock</th>
+                          <th className="px-6 py-3 text-right font-medium">Decision</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--hairline-rule)]">
-                        {borrows.map((req) => {
-                          const isOverdue =
-                            req.status === 'APPROVED' &&
-                            req.dueDate &&
-                            new Date(req.dueDate) < new Date();
-                          const squareClass =
-                            isOverdue || req.status === 'REJECTED'
-                              ? 'bg-[var(--oxblood)]'
-                              : req.status === ('PENDING' as BorrowStatus)
-                              ? 'bg-[var(--accent-ochre)]'
-                              : req.status === 'APPROVED' || req.status === 'RETURNED'
-                              ? 'bg-[var(--accent-olive)]'
-                              : 'border border-[var(--ink-secondary)]';
-                          return (
-                            <tr
-                              key={req.id}
-                              className="group min-h-[56px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
-                            >
-                              <td className="py-3.5 pr-4">
-                                <p className="font-sans font-medium text-[var(--ink-primary)]">
-                                  {req.user.name}
-                                </p>
-                                <p className="font-sans text-xs text-[var(--ink-secondary)]">
-                                  {req.user.email}
-                                </p>
-                              </td>
-                              <td className="px-4 py-3.5 font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
-                                {req.book.title}
-                              </td>
-                              <td className="tabular-mono px-4 py-3.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
-                                {req.book.availableCopies}/{req.book.totalCopies} AVAIL.
-                              </td>
-                              <td className="px-4 py-3.5">
-                                <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
-                                  <span className={`h-1.5 w-1.5 shrink-0 ${squareClass}`} />
-                                  {req.status}
-                                </span>
-                                {req.status === 'APPROVED' && req.dueDate && (
-                                  <div className="tabular-mono mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
-                                    <span
-                                      className={
-                                        isOverdue ? 'font-medium text-[var(--oxblood)]' : ''
-                                      }
-                                    >
-                                      {isOverdue ? 'OVERDUE · ' : 'DUE '}
-                                      {new Date(req.dueDate).toLocaleDateString()}
-                                    </span>
-                                    {typeof req.renewalCount === 'number' && req.renewalCount > 0 && (
-                                      <span> · RNW {req.renewalCount}/2</span>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3.5 pl-4 text-right">
-                                {req.status === 'PENDING' ? (
-                                  <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-80 transition-opacity group-hover:opacity-100">
-                                    <button
-                                      onClick={() => handleBorrowDecision(req.id, 'approve')}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--canvas-primary)]"
-                                    >
-                                      <Check strokeWidth={1.25} className="h-3 w-3" />
-                                      Approve
-                                    </button>
-                                    <button
-                                      onClick={() => handleBorrowDecision(req.id, 'reject')}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] transition-colors hover:bg-[var(--canvas-primary)]"
-                                    >
-                                      <X strokeWidth={1.25} className="h-3 w-3" />
-                                      Reject
-                                    </button>
-                                  </div>
-                                ) : req.status === 'APPROVED' ? (
-                                  <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-80 transition-opacity group-hover:opacity-100">
-                                    <button
-                                      onClick={() => handleAdminRenewBorrow(req.id)}
-                                      disabled={(req.renewalCount ?? 0) >= 2}
-                                      className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--canvas-primary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
-                                    >
-                                      Renew (+7d)
-                                    </button>
-                                    <button
-                                      onClick={() => handleAdminReturnBorrow(req.id)}
-                                      className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--canvas-primary)]"
-                                    >
-                                      Mark Returned
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]/70">
-                                    Processed
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
+                        {pendingBorrows.map((req) => (
+                          <tr
+                            key={req.id}
+                            className="group min-h-[54px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
+                          >
+                            <td className="px-6 py-3.5">
+                              <p className="font-sans font-medium text-[var(--ink-primary)]">
+                                {req.user.name}
+                              </p>
+                              <p className="font-sans text-xs text-[var(--ink-secondary)]">
+                                {req.user.email}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3.5 font-serif text-lg leading-snug tracking-[-0.015em] text-[var(--ink-primary)]">
+                              {req.book.title}
+                            </td>
+                            <td className="tabular-mono px-4 py-3.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+                              {req.book.availableCopies}/{req.book.totalCopies} AVAIL.
+                            </td>
+                            <td className="px-6 py-3.5 text-right">
+                              <div className="inline-flex divide-x divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] opacity-85 transition-opacity group-hover:opacity-100">
+                                <button
+                                  onClick={() => handleBorrowDecision(req.id, 'approve')}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--canvas-primary)]"
+                                >
+                                  <Check strokeWidth={1.25} className="h-3 w-3" />
+                                  Approve
+                                </button>
+                                <button
+                                  onClick={() => handleBorrowDecision(req.id, 'reject')}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)] transition-colors hover:bg-[var(--canvas-primary)]"
+                                >
+                                  <X strokeWidth={1.25} className="h-3 w-3" />
+                                  Reject
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
-                </>
+                </div>
               )}
+
+              {/* Active, Overdue & Returned Circulation Ledger */}
+              <CirculationLedger
+                records={circulationRecords}
+                statusFilter={circulationFilter}
+                onStatusFilterChange={setCirculationFilter}
+                processingId={processingLoanId}
+                isLoading={loading}
+                onMarkReturned={async (record) => {
+                  setProcessingLoanId(record.id);
+                  try {
+                    await handleAdminReturnBorrow(record.id);
+                  } finally {
+                    setProcessingLoanId(null);
+                  }
+                }}
+                onRenewLoan={async (record) => {
+                  setProcessingLoanId(record.id);
+                  try {
+                    await handleAdminRenewBorrow(record.id);
+                  } finally {
+                    setProcessingLoanId(null);
+                  }
+                }}
+              />
             </div>
           )}
 
