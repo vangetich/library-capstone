@@ -2,10 +2,13 @@
 
 import { RefObject, useEffect } from "react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface HeroAnimationProps {
   waveRef: RefObject<SVGCircleElement | null>;
-  spearRef: RefObject<SVGRectElement | null>;
+  spearRef?: RefObject<SVGRectElement | null>;
   reducedMotion: boolean;
 }
 
@@ -18,9 +21,10 @@ export default function HeroAnimation({
 }: HeroAnimationProps) {
   useEffect(() => {
     const wave = waveRef.current;
-    const spear = spearRef.current;
+    const spearTarget =
+      document.getElementById("athena-spear-group") ?? spearRef?.current;
 
-    if (!wave || !spear) {
+    if (!wave || !spearTarget) {
       return;
     }
 
@@ -37,11 +41,27 @@ export default function HeroAnimation({
         return;
       }
 
-      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+      let viewportWidth = window.innerWidth;
+      let isMobile = viewportWidth < MOBILE_BREAKPOINT;
+
       const sunElement = document.getElementById("sun-glyph");
       const rippleLine = document.getElementById("ripple-line");
       const impactRing = document.getElementById("impact-ring");
       const impactGlow = document.getElementById("impact-glow");
+      const footerEl = document.getElementById("landing-footer");
+      const athenaLayer = document.querySelector(".athena-layer");
+
+      if (footerEl) {
+        gsap.to(".athena-svg", {
+          opacity: 0.04,
+          scrollTrigger: {
+            trigger: footerEl,
+            start: "top bottom",
+            end: "bottom bottom",
+            scrub: true,
+          },
+        });
+      }
 
       let activeWaveTween: gsap.core.Tween | null = null;
       let repeatTimeout: number | null = null;
@@ -49,7 +69,7 @@ export default function HeroAnimation({
 
       const getSunCenter = () => {
         if (!sunElement) {
-          return { x: 0, y: 0 };
+          return null;
         }
         const rect = sunElement.getBoundingClientRect();
         return {
@@ -58,41 +78,56 @@ export default function HeroAnimation({
         };
       };
 
-      const getSpearTip = () => {
-        const rect = spear.getBoundingClientRect();
+      const getSpearTipPosition = () => {
+        const spearTip = document.getElementById(
+          "athena-spear-tip"
+        ) as SVGCircleElement | null;
+
+        if (!spearTip) {
+          return null;
+        }
+
+        const ctm = spearTip.getScreenCTM();
+        if (!ctm) {
+          return null;
+        }
+
+        const point = spearTip.ownerSVGElement?.createSVGPoint();
+        if (!point) {
+          return null;
+        }
+
+        point.x = Number(spearTip.getAttribute("cx"));
+        point.y = Number(spearTip.getAttribute("cy"));
+
+        const transformed = point.matrixTransform(ctm);
         return {
-          x: rect.left + rect.width / 2,
-          y: rect.top,
+          x: transformed.x,
+          y: transformed.y,
         };
       };
 
-      const getTravelDistance = () => {
-        const sun = getSunCenter();
-        const spearTip = getSpearTip();
-        return Math.hypot(spearTip.x - sun.x, spearTip.y - sun.y);
-      };
-
-      const getWaveRadiusPx = () => {
-        const svg = wave.ownerSVGElement;
+      const getWaveRadiusPx = (waveEl: SVGCircleElement) => {
+        const svg = waveEl.ownerSVGElement;
         if (!svg) return 0;
 
         const ctm = svg.getScreenCTM();
-        const scale = ctm
+        const scaleX = ctm
           ? ctm.a
           : svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
 
-        const radius = Number(wave.getAttribute("r")) || 0;
-        return radius * scale;
+        const radius = Number(waveEl.getAttribute("r")) || 0;
+        return radius * scaleX;
       };
 
       const syncWaveOriginToSun = () => {
         const svg = wave.ownerSVGElement;
-        if (!svg || !sunElement) return;
+        if (!svg) return;
 
         const ctm = svg.getScreenCTM();
-        if (!ctm) return;
-
         const sun = getSunCenter();
+        if (!ctm || !sun) return;
+
         const pt = svg.createSVGPoint();
         pt.x = sun.x;
         pt.y = sun.y;
@@ -101,11 +136,27 @@ export default function HeroAnimation({
         wave.setAttribute("cy", svgPt.y.toFixed(1));
       };
 
-      const hasWaveHitSpear = () => {
-        const radiusPx = getWaveRadiusPx();
-        const distance = getTravelDistance();
-        return Math.abs(radiusPx - distance) < 15 || radiusPx >= distance;
+      const hasWaveHitSpear = (waveEl: SVGCircleElement) => {
+        const sun = getSunCenter();
+        const spearTip = getSpearTipPosition();
+
+        if (!sun || !spearTip) {
+          return false;
+        }
+
+        const distance = Math.hypot(spearTip.x - sun.x, spearTip.y - sun.y);
+        const radiusPx = getWaveRadiusPx(waveEl);
+
+        return Math.abs(radiusPx - distance) < 20 || radiusPx >= distance;
       };
+
+      const handleResize = () => {
+        viewportWidth = window.innerWidth;
+        isMobile = viewportWidth < MOBILE_BREAKPOINT;
+        syncWaveOriginToSun();
+      };
+
+      window.addEventListener("resize", handleResize);
 
       /*
        ---------------------------------------
@@ -237,7 +288,7 @@ export default function HeroAnimation({
       const triggerKnowledgeWave = () => {
         if (!rippleLine) return;
 
-        const width = window.innerWidth;
+        const width = viewportWidth;
 
         gsap.set(rippleLine, {
           opacity: 1,
@@ -272,13 +323,18 @@ export default function HeroAnimation({
        ---------------------------------------
       */
       const liftSpear = () => {
-        gsap.killTweensOf(spear);
+        gsap.killTweensOf(spearTarget);
+        athenaLayer?.classList.add("athena-awakened");
 
         if (isMobile) {
           gsap
-            .timeline()
-            .to(spear, { y: -8, duration: 0.4 })
-            .to(spear, { y: 0, duration: 0.3 })
+            .timeline({
+              onComplete() {
+                athenaLayer?.classList.remove("athena-awakened");
+              },
+            })
+            .to(spearTarget, { y: -8, duration: 0.4 })
+            .to(spearTarget, { y: 0, duration: 0.3 })
             .call(() => {
               triggerImpactSequence();
             });
@@ -286,18 +342,22 @@ export default function HeroAnimation({
         }
 
         gsap
-          .timeline()
-          .to(spear, {
+          .timeline({
+            onComplete() {
+              athenaLayer?.classList.remove("athena-awakened");
+            },
+          })
+          .to(spearTarget, {
             rotate: -8,
             duration: 0.8,
             transformOrigin: "bottom center",
             ease: "power2.out",
           })
-          .to(spear, {
+          .to(spearTarget, {
             rotate: -8,
             duration: 0.3,
           })
-          .to(spear, {
+          .to(spearTarget, {
             rotate: 0,
             duration: 0.25,
             ease: "power3.in",
@@ -327,7 +387,7 @@ export default function HeroAnimation({
           duration: 4,
           ease: "none",
           onUpdate() {
-            if (!spearTriggered && hasWaveHitSpear()) {
+            if (!spearTriggered && hasWaveHitSpear(wave)) {
               spearTriggered = true;
               liftSpear();
             }
@@ -344,6 +404,7 @@ export default function HeroAnimation({
       emitWave();
 
       return () => {
+        window.removeEventListener("resize", handleResize);
         activeWaveTween?.kill();
         if (repeatTimeout) {
           clearTimeout(repeatTimeout);

@@ -1,5 +1,4 @@
 import { useRef, type ReactNode } from "react";
-import { AthenaSilhouette } from "./AthenaSilhouette";
 import HeroAnimation from "./HeroAnimation";
 import HeroContent from "./HeroContent";
 import { KnowledgeWave } from "./KnowledgeWave";
@@ -64,9 +63,6 @@ export function HeroSection({ children, className = "" }: HeroSectionProps) {
       >
         <KnowledgeWave ref={waveRef} />
       </div>
-
-      {/* Athena Silhouette */}
-      <AthenaSilhouette ref={spearRef} />
 
       {/* Floating Particles */}
       <div

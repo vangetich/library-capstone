@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { Book } from '../types';
 import { TopIndexBar } from '../components/landing/TopIndexBar';
+import { AthenaBackground } from '../components/landing/hero/AthenaBackground';
 import { HeroThreshold } from '../components/landing/HeroThreshold';
 import { ExposedGridIndex } from '../components/landing/ExposedGridIndex';
 import { ManifestoGrid } from '../components/landing/ManifestoGrid';
@@ -48,11 +49,13 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div
-      className={`relative min-h-screen flex flex-col bg-canvas text-ink transition-opacity duration-150 dark:bg-obsidian dark:text-[#F2EFE9] ${
+      className={`relative min-h-screen flex flex-col overflow-x-clip bg-canvas text-ink transition-opacity duration-150 dark:bg-obsidian dark:text-[#F2EFE9] ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
-      <div className="athena-content-layer">
+      <AthenaBackground />
+
+      <div className="athena-content-layer relative z-30">
         <TopIndexBar
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((prev) => !prev)}
@@ -62,13 +65,23 @@ export const LandingPage: React.FC = () => {
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-6 lg:px-10">
           <div className="divide-y divide-stone-300/80 dark:divide-obsidian-border">
             <HeroThreshold books={books} totalVolumes={totalVolumes} onEnterApp={enterApp} />
-            <ExposedGridIndex books={books} onEnterApp={enterApp} />
-            <ManifestoGrid totalVolumes={totalVolumes} />
-            <ClosingEntryBand onEnterApp={enterApp} />
+            <div data-ripple className="section-panel">
+              <ExposedGridIndex books={books} onEnterApp={enterApp} />
+            </div>
+            <div data-ripple className="section-panel">
+              <ManifestoGrid totalVolumes={totalVolumes} />
+            </div>
+            <div data-ripple className="section-panel">
+              <ClosingEntryBand onEnterApp={enterApp} />
+            </div>
           </div>
         </main>
 
-        <footer className="border-t border-stone-300/80 bg-canvas/80 py-6 dark:border-obsidian-border dark:bg-obsidian/80">
+        <footer
+          id="landing-footer"
+          data-ripple
+          className="border-t border-stone-300/80 bg-canvas/80 py-6 backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian/80"
+        >
           <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 px-6 text-xs text-ink-muted sm:flex-row lg:px-10 dark:text-[#9A958C]">
             <span>
               <strong className="font-serif text-base font-normal text-ink dark:text-[#F2EFE9]">

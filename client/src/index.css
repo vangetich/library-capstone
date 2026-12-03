@@ -342,6 +342,83 @@
     }
   }
 
+  /* Global Scrolling Athena Monument Layer */
+  .athena-layer {
+    position: absolute;
+    top: 0;
+    right: -3vw;
+    width: 55vw;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+    overflow: visible;
+  }
+
+  .athena-svg {
+    position: sticky;
+    top: 5vh;
+    width: 100%;
+    height: 120vh;
+    opacity: 0.07;
+    transform-origin: center bottom;
+    will-change: opacity, transform;
+    filter: drop-shadow(0 0 30px rgba(244, 185, 66, 0.05));
+  }
+
+  .dark .athena-svg {
+    mix-blend-mode: screen;
+  }
+
+  .athena-spear {
+    opacity: 0.15;
+    filter: drop-shadow(0 0 8px rgba(244, 185, 66, 0.12));
+    transition: opacity 250ms ease;
+  }
+
+  .athena-awakened .athena-spear {
+    opacity: 0.35;
+  }
+
+  .glass-card {
+    background: rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .section-panel {
+    background: rgba(250, 248, 245, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .dark .section-panel {
+    background: rgba(11, 19, 43, 0.6);
+  }
+
+  @media (max-width: 768px) {
+    .athena-layer {
+      right: -20vw;
+      width: 90vw;
+    }
+
+    .athena-svg {
+      height: 90vh;
+      opacity: 0.035;
+      filter: drop-shadow(0 0 10px rgba(244, 185, 66, 0.02));
+    }
+  }
+
+  @media (min-width: 769px) and (max-width: 1200px) {
+    .athena-layer {
+      width: 70vw;
+    }
+
+    .athena-svg {
+      opacity: 0.05;
+    }
+  }
+
   .ripple-afterglow {
     position: absolute;
     width: 300px;
