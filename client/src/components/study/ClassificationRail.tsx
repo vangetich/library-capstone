@@ -316,11 +316,11 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-ink/40 backdrop-blur-[1px] dark:bg-black/60"
+            className="archival-scrim-enter fixed inset-0 bg-ink/40 backdrop-blur-[1px] dark:bg-black/60"
           />
           <aside
             aria-label="Mobile classification rail"
-            className="relative z-10 flex h-full w-[260px] flex-col border-r border-stone-300/80 bg-canvas dark:border-obsidian-border dark:bg-obsidian"
+            className="archival-rail-enter relative z-10 flex h-full w-[260px] flex-col border-r border-stone-300/80 bg-canvas dark:border-obsidian-border dark:bg-obsidian"
           >
             <div className="flex h-12 items-center justify-between border-b border-stone-300/80 px-4 dark:border-obsidian-border">
               <span className="swiss-index">CLASSIFICATION</span>

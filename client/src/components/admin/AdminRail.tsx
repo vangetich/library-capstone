@@ -191,10 +191,10 @@ export const AdminRail: React.FC<AdminRailProps> = ({
       {/* Mobile Slide-Over Rail */}
       {open && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div onClick={onCloseMobile} className="swiss-scrim fixed inset-0" />
+          <div onClick={onCloseMobile} className="swiss-scrim archival-scrim-enter fixed inset-0" />
           <aside
             aria-label="Mobile admin navigation rail"
-            className="relative z-10 flex h-full w-[260px] flex-col border-r border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]"
+            className="archival-rail-enter relative z-10 flex h-full w-[260px] flex-col border-r border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]"
           >
             <div className="flex h-12 items-center justify-between border-b border-[var(--hairline-rule)] px-4">
               <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">

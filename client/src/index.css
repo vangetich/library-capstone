@@ -218,6 +218,21 @@
     animation: archivalToastIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  @keyframes archivalSlideInLeft {
+    from {
+      opacity: 0;
+      transform: translateX(-18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .archival-rail-enter {
+    animation: archivalSlideInLeft 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .athena-relief {
     filter: drop-shadow(-1px -1px 0 rgba(255, 255, 255, 0.85))
       drop-shadow(1px 1px 0 rgba(92, 75, 55, 0.065));
