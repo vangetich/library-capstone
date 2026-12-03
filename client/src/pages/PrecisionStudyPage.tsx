@@ -52,6 +52,10 @@ export const PrecisionStudyPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [books, setBooks] = useState<Book[]>([]);
+  const [totalArchiveCount, setTotalArchiveCount] = useState(0);
+  const [serverPage, setServerPage] = useState(1);
+  const [hasMoreServerPages, setHasMoreServerPages] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [eras, setEras] = useState<FacetOption[]>([]);
   const [regions, setRegions] = useState<FacetOption[]>([]);
   const [traditions, setTraditions] = useState<FacetOption[]>([]);
@@ -223,7 +227,7 @@ export const PrecisionStudyPage: React.FC = () => {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const params: Record<string, string> = { limit: '200' };
+        const params: Record<string, string> = { page: '1', limit: '100' };
         if (search.trim()) params.search = search.trim();
         if (selectedEra !== 'All') params.era = selectedEra;
         if (selectedRegion !== 'All') params.region = selectedRegion;
@@ -238,6 +242,12 @@ export const PrecisionStudyPage: React.FC = () => {
 
         const loaded: Book[] = [...customBooks, ...(booksRes.data.books || [])];
         setBooks(loaded);
+        setTotalArchiveCount(
+          (booksRes.data.pagination?.total ?? (booksRes.data.books || []).length) +
+            customBooks.length
+        );
+        setServerPage(1);
+        setHasMoreServerPages(Boolean(booksRes.data.pagination?.hasNextPage));
         setEras(filtersRes.data.facets?.eras || []);
         setRegions(filtersRes.data.facets?.regions || []);
         setTraditions(filtersRes.data.facets?.literaryTraditions || []);
@@ -604,19 +614,58 @@ export const PrecisionStudyPage: React.FC = () => {
     setSortBy('default');
   };
 
+  const totalDisplayCount =
+    readingState === 'ALL' && !activeFolio
+      ? Math.max(displayedBooks.length, totalArchiveCount)
+      : displayedBooks.length;
+
   const activeBreadcrumb = (() => {
     if (activeFolio)
       return `INDEX / FOLIO: "${activeFolio.name.toUpperCase()}" (${displayedBooks.length})`;
     if (search.trim())
-      return `INDEX / SEARCH: "${search.trim().toUpperCase()}" (${displayedBooks.length})`;
+      return `INDEX / SEARCH: "${search.trim().toUpperCase()}" (${totalDisplayCount.toLocaleString()})`;
     if (selectedEra !== 'All')
-      return `INDEX / ${selectedEra.toUpperCase()} (${displayedBooks.length})`;
+      return `INDEX / ${selectedEra.toUpperCase()} (${totalDisplayCount.toLocaleString()})`;
     if (selectedRegion !== 'All')
-      return `INDEX / ${selectedRegion.toUpperCase()} (${displayedBooks.length})`;
+      return `INDEX / ${selectedRegion.toUpperCase()} (${totalDisplayCount.toLocaleString()})`;
     if (selectedTradition !== 'All')
-      return `INDEX / ${selectedTradition.toUpperCase()} (${displayedBooks.length})`;
-    return `INDEX / ALL WORKS (${displayedBooks.length})`;
+      return `INDEX / ${selectedTradition.toUpperCase()} (${totalDisplayCount.toLocaleString()})`;
+    return `INDEX / ALL WORKS (${totalDisplayCount.toLocaleString()})`;
   })();
+
+  const handleLoadMoreVolumes = async () => {
+    if (remaining > 0) {
+      setVisibleCount((prev) => prev + PAGE_SIZE);
+      return;
+    }
+    if (!hasMoreServerPages || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = serverPage + 1;
+      const params: Record<string, string> = { page: String(nextPage), limit: '100' };
+      if (search.trim()) params.search = search.trim();
+      if (selectedEra !== 'All') params.era = selectedEra;
+      if (selectedRegion !== 'All') params.region = selectedRegion;
+      if (selectedTradition !== 'All') params.literaryTradition = selectedTradition;
+      if (bilingualOnly) params.bilingualOnly = 'true';
+      if (sortBy !== 'default') params.sort = sortBy;
+
+      const res = await api.get('/books', { params });
+      const moreBooks: Book[] = res.data.books || [];
+      setBooks((prev) => {
+        const seen = new Set(prev.map((b) => b.id));
+        const uniqueMore = moreBooks.filter((b) => !seen.has(b.id));
+        return [...prev, ...uniqueMore];
+      });
+      setServerPage(nextPage);
+      setHasMoreServerPages(Boolean(res.data.pagination?.hasNextPage));
+      setVisibleCount((prev) => prev + PAGE_SIZE);
+    } catch {
+      toast.error('Failed to load additional volumes');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const hasFilters =
     Boolean(search.trim()) ||
@@ -688,7 +737,7 @@ export const PrecisionStudyPage: React.FC = () => {
             onCreateFolio={handleCreateFolio}
             onDeleteFolio={handleDeleteFolio}
             counts={{
-              all: books.length,
+              all: Math.max(books.length, totalArchiveCount),
               cataloged: books.filter((b) => b.availableCopies > 0).length,
               reference: books.filter((b) => b.availableCopies === 0).length,
               onDesk: onDeskBookIds.size,
@@ -1037,14 +1086,20 @@ export const PrecisionStudyPage: React.FC = () => {
                 </div>
               )}
 
-              {remaining > 0 && (
+              {(remaining > 0 || hasMoreServerPages) && (
                 <div className="border-t border-stone-300/80 p-5 text-center dark:border-obsidian-border">
                   <button
                     type="button"
-                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                    disabled={loadingMore}
+                    onClick={handleLoadMoreVolumes}
                     className="swiss-btn-ghost h-10 text-xs"
                   >
-                    Load More Volumes ({remaining} remaining)
+                    {loadingMore
+                      ? 'Loading Volumes...'
+                      : `Load More Volumes (${Math.max(
+                          remaining,
+                          totalArchiveCount - visibleBooks.length
+                        ).toLocaleString()} remaining)`}
                   </button>
                 </div>
               )}
