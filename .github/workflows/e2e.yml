@@ -1,0 +1,75 @@
+name: AthenaLib E2E — Playwright Suite
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  playwright:
+    name: End-to-End Tests (Playwright + PostgreSQL 16)
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: library_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d library_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      PORT: 5000
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/library_db?schema=public
+      JWT_SECRET: ci-test-jwt-secret-key
+      JWT_EXPIRES_IN: 7d
+      CLIENT_URL: http://localhost:5173
+      VITE_API_URL: http://localhost:5000/api
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Server & Client Dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Install Playwright Chromium
+        working-directory: client
+        run: npx playwright install chromium --with-deps
+
+      - name: Generate Prisma Client, Migrate & Seed Database
+        working-directory: server
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Run Playwright E2E Suite
+        run: npm test
+
+      - name: Upload Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            client/playwright-report
+            client/test-results
+          retention-days: 14

@@ -1,47 +1,54 @@
-name: CI — Build, Unit Tests & E2E
+name: AthenaLib CI — Lint, Unit, Coverage & API Integration
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, develop]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, develop]
 
 jobs:
-  build-and-unit:
-    name: Build & Unit Tests
+  unit-lint-and-coverage:
+    name: Lint, Unit Tests & Coverage
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
 
-      - name: Install server dependencies
+      - name: Install Server Dependencies
         run: npm --prefix server ci
 
-      - name: Generate Prisma client
+      - name: Generate Prisma Client
         working-directory: server
         run: npx prisma generate
 
-      - name: Build server (TypeScript)
-        run: npm --prefix server run build
+      - name: Run Server TypeScript Lint
+        run: npm --prefix server run lint
 
-      - name: Run server unit tests (Vitest)
-        run: npm --prefix server test
+      - name: Run Unit Tests & Coverage
+        run: npm --prefix server run test:coverage
 
-      - name: Install client dependencies
-        run: npm --prefix client ci
+      - name: Upload Coverage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-coverage
+          path: server/coverage
+          retention-days: 14
 
-      - name: Build client (TypeScript + Vite)
-        run: npm --prefix client run build
+      - name: Install Client Dependencies & Build
+        run: |
+          npm --prefix client ci
+          npm --prefix client run build
 
-  e2e:
-    name: End-to-End Tests (Playwright + PostgreSQL)
+  integration:
+    name: API Integration Tests (Supertest + PostgreSQL 16)
     runs-on: ubuntu-latest
-    needs: build-and-unit
+    needs: unit-lint-and-coverage
 
     services:
       postgres:
@@ -49,57 +56,40 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: library_db
+          POSTGRES_DB: athenalib_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U postgres -d library_db"
+          --health-cmd="pg_isready -U postgres -d athenalib_test"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
 
     env:
       PORT: 5000
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/library_db?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/athenalib_test?schema=public
       JWT_SECRET: ci-test-jwt-secret-key
       JWT_EXPIRES_IN: 7d
       CLIENT_URL: http://localhost:5173
-      VITE_API_URL: http://localhost:5000/api
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
 
-      - name: Install server & client dependencies
-        run: |
-          npm --prefix server ci
-          npm --prefix client ci
+      - name: Install Server Dependencies
+        run: npm --prefix server ci
 
-      - name: Install Playwright Chromium
-        working-directory: client
-        run: npx playwright install chromium --with-deps
-
-      - name: Generate Prisma client, migrate & seed database
+      - name: Generate Prisma Client & Apply Migrations
         working-directory: server
         run: |
           npx prisma generate
           npx prisma migrate deploy
           npx prisma db seed
 
-      - name: Run full test suite (Unit + Playwright E2E)
-        run: npm test
-
-      - name: Upload Playwright report on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: |
-            client/playwright-report
-            client/test-results
-          retention-days: 7
+      - name: Run Supertest API Integration Suite
+        run: npm --prefix server run test:integration
