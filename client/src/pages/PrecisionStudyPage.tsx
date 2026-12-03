@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
-import { Book } from '../types';
+import { Book, BookSuggestion, SuggestionStatus } from '../types';
 import { MarginaliaNote, ReadingStatus, StudyFolio } from '../types/classical';
 import { useAuth } from '../context/AuthContext';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
@@ -27,7 +27,37 @@ const STATUS_KEY = 'athena_scholarly_statuses';
 const PROGRESS_KEY = 'athena_scholarly_progress';
 const MARGINALIA_KEY = 'athena_scholarly_marginalia';
 const FOLIOS_KEY = 'athena_scholarly_folios';
-const CUSTOM_BOOKS_KEY = 'athena_custom_catalog_entries';
+
+const SUGGESTION_STATUS_META: Record<
+  SuggestionStatus,
+  { label: string; borderClass: string; textClass: string }
+> = {
+  PENDING: {
+    label: 'PENDING REVIEW',
+    borderClass: 'border-[var(--hairline-rule)]',
+    textClass: 'text-[var(--ink-secondary)]',
+  },
+  UNDER_CONSIDERATION: {
+    label: 'UNDER CONSIDERATION',
+    borderClass: 'border-[var(--accent-ochre)]',
+    textClass: 'text-[var(--accent-ochre)]',
+  },
+  UPDATING_SOON: {
+    label: 'UPDATING SOON',
+    borderClass: 'border-[var(--accent-olive)]',
+    textClass: 'text-[var(--accent-olive)]',
+  },
+  APPROVED: {
+    label: 'APPROVED FOR ARCHIVE',
+    borderClass: 'border-[var(--accent-olive)]',
+    textClass: 'text-[var(--accent-olive)]',
+  },
+  DECLINED: {
+    label: 'DECLINED',
+    borderClass: 'border-[var(--accent-oxblood)]',
+    textClass: 'text-[var(--accent-oxblood)]',
+  },
+};
 
 const ERA_STRIP: { key: string; label: string }[] = [
   { key: 'All', label: 'ALL ERAS' },
@@ -116,14 +146,10 @@ export const PrecisionStudyPage: React.FC = () => {
   });
   const [selectedFolioId, setSelectedFolioId] = useState<string | null>(null);
   const progressTimersRef = useRef<Record<string, number>>({});
-  const [customBooks, setCustomBooks] = useState<Book[]>(() => {
-    try {
-      const raw = localStorage.getItem(CUSTOM_BOOKS_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [mySuggestions, setMySuggestions] = useState<BookSuggestion[]>([]);
+  const [suggestionUnreadCount, setSuggestionUnreadCount] = useState(0);
+  const [showSuggestionsDrawer, setShowSuggestionsDrawer] = useState(false);
+  const [submittingSuggestion, setSubmittingSuggestion] = useState(false);
 
   const [newBook, setNewBook] = useState({
     title: '',
@@ -134,6 +160,7 @@ export const PrecisionStudyPage: React.FC = () => {
     region: 'Mediterranean & Greece',
     literaryTradition: 'Classical Greek Tradition',
     description: '',
+    justification: '',
     totalCopies: 3,
   });
 
@@ -240,11 +267,10 @@ export const PrecisionStudyPage: React.FC = () => {
           api.get('/books/filters', { params }),
         ]);
 
-        const loaded: Book[] = [...customBooks, ...(booksRes.data.books || [])];
+        const loaded: Book[] = booksRes.data.books || [];
         setBooks(loaded);
         setTotalArchiveCount(
-          (booksRes.data.pagination?.total ?? (booksRes.data.books || []).length) +
-            customBooks.length
+          booksRes.data.pagination?.total ?? (booksRes.data.books || []).length
         );
         setServerPage(1);
         setHasMoreServerPages(Boolean(booksRes.data.pagination?.hasNextPage));
@@ -559,8 +585,54 @@ export const PrecisionStudyPage: React.FC = () => {
     }
   };
 
+  const fetchMySuggestions = async () => {
+    if (!user) {
+      setMySuggestions([]);
+      setSuggestionUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await api.get('/suggestions/me');
+      setMySuggestions(res.data.suggestions || []);
+      setSuggestionUnreadCount(res.data.unreadCount || 0);
+    } catch {
+      // Ignore transient errors
+    }
+  };
+
+  useEffect(() => {
+    fetchMySuggestions();
+    const onRefreshed = () => fetchMySuggestions();
+    window.addEventListener('athena:session-refreshed', onRefreshed);
+    return () => window.removeEventListener('athena:session-refreshed', onRefreshed);
+  }, [user]);
+
+  const handleOpenSuggestionsDrawer = async () => {
+    if (!user) {
+      toast.error('Please sign in to view your entry suggestions');
+      navigate('/login');
+      return;
+    }
+    setShowSuggestionsDrawer(true);
+    await fetchMySuggestions();
+    if (suggestionUnreadCount > 0) {
+      try {
+        await api.patch('/suggestions/me/read');
+        setSuggestionUnreadCount(0);
+      } catch {
+        // Ignore read-mark errors
+      }
+    }
+  };
+
   const handleAcquireSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      toast.error('Please sign in to submit an entry suggestion');
+      navigate('/login');
+      return;
+    }
+
     if (isAdmin) {
       try {
         const res = await api.post('/admin/books', {
@@ -579,27 +651,40 @@ export const PrecisionStudyPage: React.FC = () => {
       }
     }
 
-    const localBook: Book = {
-      id: `local-${Date.now()}`,
-      title: newBook.title.trim(),
-      author: newBook.author.trim(),
-      isbn: newBook.isbn.trim(),
-      category: newBook.category,
-      era: newBook.era,
-      region: newBook.region,
-      literaryTradition: newBook.literaryTradition,
-      description: newBook.description.trim(),
-      totalCopies: Number(newBook.totalCopies),
-      availableCopies: Number(newBook.totalCopies),
-    };
-    const nextCustom = [localBook, ...customBooks];
-    setCustomBooks(nextCustom);
-    localStorage.setItem(CUSTOM_BOOKS_KEY, JSON.stringify(nextCustom));
-    setBooks((prev) => [localBook, ...prev]);
-    setShowAcquireModal(false);
-    setSelectedBookId(localBook.id);
-    setInspectorTab('EDITION');
-    toast.success('Added to your local study catalog');
+    setSubmittingSuggestion(true);
+    try {
+      const res = await api.post('/suggestions', {
+        title: newBook.title.trim(),
+        author: newBook.author.trim(),
+        isbn: newBook.isbn.trim() || undefined,
+        category: newBook.category,
+        era: newBook.era,
+        region: newBook.region,
+        literaryTradition: newBook.literaryTradition,
+        description: newBook.description.trim() || undefined,
+        justification: newBook.justification.trim() || undefined,
+        requestedCopies: Number(newBook.totalCopies) || 1,
+      });
+      toast.success('Entry suggestion submitted for Librarian review');
+      setShowAcquireModal(false);
+      setNewBook((prev) => ({
+        ...prev,
+        title: '',
+        author: '',
+        isbn: '',
+        description: '',
+        justification: '',
+        totalCopies: 1,
+      }));
+      await fetchMySuggestions();
+      if (res.data?.suggestion) {
+        setShowSuggestionsDrawer(true);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to submit entry suggestion');
+    } finally {
+      setSubmittingSuggestion(false);
+    }
   };
 
   const resetAllFilters = () => {
@@ -719,7 +804,16 @@ export const PrecisionStudyPage: React.FC = () => {
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((prev) => !prev)}
           isAdmin={isAdmin}
-          onAcquireClick={() => setShowAcquireModal(true)}
+          onAcquireClick={() => {
+            if (!user) {
+              toast.error('Please sign in to submit an entry suggestion');
+              navigate('/login');
+              return;
+            }
+            setShowAcquireModal(true);
+          }}
+          suggestionUnreadCount={suggestionUnreadCount}
+          onOpenSuggestionsClick={user ? handleOpenSuggestionsDrawer : undefined}
         />
 
         {/* Three-Zone Workspace */}
@@ -1166,7 +1260,9 @@ export const PrecisionStudyPage: React.FC = () => {
             className="archival-drawer-enter flex h-full w-full max-w-md flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
           >
             <div className="mb-5 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
-              <span className="swiss-index">+ NEW CATALOG ENTRY</span>
+              <span className="swiss-index">
+                {isAdmin ? '+ NEW CATALOG ENTRY' : '+ SUGGEST NEW ENTRY · LIBRARIAN REVIEW'}
+              </span>
               <button
                 type="button"
                 onClick={() => setShowAcquireModal(false)}
@@ -1176,6 +1272,13 @@ export const PrecisionStudyPage: React.FC = () => {
                 <X strokeWidth={1.25} className="h-4 w-4" />
               </button>
             </div>
+            {!isAdmin && (
+              <p className="mb-4 border-l-2 border-[var(--accent-olive)] bg-[var(--canvas-secondary)]/60 px-3 py-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                Suggestions enter the Curated Archive queue. The Librarian will review archival
+                merit and send stage updates (Pending, Under Consideration, Updating Soon, or
+                Approved) directly to your account.
+              </p>
+            )}
             <form
               onSubmit={handleAcquireSubmit}
               className="flex flex-1 flex-col justify-between overflow-y-auto"
@@ -1202,10 +1305,10 @@ export const PrecisionStudyPage: React.FC = () => {
                 <FormField label="ISBN / Call No." htmlFor="acqIsbn">
                   <Input
                     id="acqIsbn"
-                    required
+                    required={isAdmin}
                     value={newBook.isbn}
                     onChange={(e) => setNewBook({ ...newBook, isbn: e.target.value })}
-                    placeholder="978-0140449082"
+                    placeholder="978-0140449082 (optional for suggestions)"
                   />
                 </FormField>
                 <FormField label="Era" htmlFor="acqEra">
@@ -1220,11 +1323,12 @@ export const PrecisionStudyPage: React.FC = () => {
                     <option value="20th Century">20th Century</option>
                   </Select>
                 </FormField>
-                <FormField label="Copies" htmlFor="acqCopies">
+                <FormField label={isAdmin ? 'Copies' : 'Requested Copies'} htmlFor="acqCopies">
                   <Input
                     id="acqCopies"
                     type="number"
                     min={1}
+                    max={20}
                     required
                     value={newBook.totalCopies}
                     onChange={(e) =>
@@ -1241,6 +1345,21 @@ export const PrecisionStudyPage: React.FC = () => {
                     placeholder="Edition details, translator notes, or provenance..."
                   />
                 </FormField>
+                {!isAdmin && (
+                  <FormField
+                    label="Justification / Archival Merit"
+                    htmlFor="acqJustification"
+                    className="sm:col-span-2"
+                  >
+                    <Textarea
+                      id="acqJustification"
+                      rows={2}
+                      value={newBook.justification}
+                      onChange={(e) => setNewBook({ ...newBook, justification: e.target.value })}
+                      placeholder="Why this volume merits inclusion in the curated archive..."
+                    />
+                  </FormField>
+                )}
               </div>
               <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
                 <button
@@ -1250,11 +1369,119 @@ export const PrecisionStudyPage: React.FC = () => {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="athena-btn-primary h-11 flex-1">
-                  Catalog Volume
+                <button
+                  type="submit"
+                  disabled={submittingSuggestion}
+                  className="athena-btn-primary h-11 flex-1 disabled:opacity-50"
+                >
+                  {submittingSuggestion
+                    ? 'Submitting...'
+                    : isAdmin
+                      ? 'Catalog Volume'
+                      : 'Submit Suggestion'}
                 </button>
               </div>
             </form>
+          </aside>
+        </div>
+      )}
+
+      {/* My Entry Suggestions & Librarian Stage Messages Drawer */}
+      {showSuggestionsDrawer && (
+        <div
+          className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex justify-end"
+          onClick={() => setShowSuggestionsDrawer(false)}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="My Entry Suggestions"
+            onClick={(e) => e.stopPropagation()}
+            className="archival-drawer-enter flex h-full w-full max-w-lg flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
+              <div>
+                <span className="swiss-index">CURATED ARCHIVE · REQUEST LEDGER</span>
+                <h2 className="mt-1 font-serif text-xl text-[var(--ink-primary)]">
+                  My Entry Suggestions
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSuggestionsDrawer(false)}
+                aria-label="Close suggestions drawer"
+                className="flex h-7 w-7 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
+              >
+                <X strokeWidth={1.25} className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+              {mySuggestions.length === 0 ? (
+                <div className="border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/40 p-6 text-center">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                    No archive suggestions recorded yet.
+                  </p>
+                  <p className="mt-2 text-xs text-[var(--ink-secondary)]">
+                    Use <span className="font-mono">+ New Entry</span> to suggest a volume for
+                    Librarian review.
+                  </p>
+                </div>
+              ) : (
+                mySuggestions.map((sug) => {
+                  const meta = SUGGESTION_STATUS_META[sug.status];
+                  return (
+                    <div
+                      key={sug.id}
+                      className="border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="font-serif text-lg leading-snug text-[var(--ink-primary)]">
+                            {sug.title}
+                          </h3>
+                          <p className="text-xs text-[var(--ink-secondary)]">
+                            {sug.author}
+                            {sug.isbn ? ` · ISBN ${sug.isbn}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${meta.borderClass} ${meta.textClass}`}
+                        >
+                          {meta.label}
+                        </span>
+                      </div>
+
+                      {sug.messages.length > 0 && (
+                        <div className="mt-3 space-y-2 border-t border-[var(--hairline-rule)] pt-3">
+                          <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                            LIBRARIAN STAGE MESSAGES
+                          </p>
+                          {sug.messages.map((msg) => (
+                            <div
+                              key={msg.id}
+                              className="border-l-2 border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/50 px-3 py-2 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                                  {msg.stage.replace(/_/g, ' ')}
+                                </span>
+                                <span className="tabular-mono font-mono text-[9px] text-[var(--ink-secondary)]">
+                                  {new Date(msg.createdAt).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <p className="mt-1 leading-relaxed text-[var(--ink-primary)]">
+                                {msg.message}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </aside>
         </div>
       )}

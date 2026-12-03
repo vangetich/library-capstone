@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { Role } from '@prisma/client';
 import { adminController } from '../controllers/admin.controller';
+import { suggestionController } from '../controllers/suggestion.controller';
 import { authenticate, requireRole } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -33,5 +34,11 @@ router.patch('/users/:id/role', (req, res, next) =>
 router.get('/analytics', (req, res, next) => adminController.getAnalytics(req, res, next));
 router.get('/fines', (req, res, next) => adminController.getFines(req, res, next));
 router.patch('/fines/:id/settle', (req, res, next) => adminController.settleFine(req, res, next));
+
+// Curated Archive Book Suggestions (Librarian / Admin Review)
+router.get('/suggestions', (req, res, next) => suggestionController.listAllAdmin(req, res, next));
+router.patch('/suggestions/:id/status', (req, res, next) =>
+  suggestionController.updateStatusAdmin(req, res, next)
+);
 
 export default router;

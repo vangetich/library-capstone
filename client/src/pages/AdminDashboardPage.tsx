@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
-import { Book, Role, BorrowStatus, BookingStatus } from '../types';
+import { Book, BookSuggestion, Role, BorrowStatus, BookingStatus, SuggestionStatus } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Input, Select, Textarea, extractFieldErrors } from '../components/ui/FormControls';
 import {
@@ -96,6 +96,10 @@ export const AdminDashboardPage: React.FC = () => {
   const [coverage, setCoverage] = useState<MetadataCoverage | null>(null);
   const [analytics, setAnalytics] = useState<LibraryAnalyticsPayload | null>(null);
   const [finesData, setFinesData] = useState<AdminFinesPayload | null>(null);
+  const [suggestions, setSuggestions] = useState<BookSuggestion[]>([]);
+  const [suggestionFilter, setSuggestionFilter] = useState<'ALL' | SuggestionStatus>('ALL');
+  const [suggestionNoteById, setSuggestionNoteById] = useState<Record<string, string>>({});
+  const [processingSuggestionId, setProcessingSuggestionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [bookSearch, setBookSearch] = useState('');
@@ -144,16 +148,25 @@ export const AdminDashboardPage: React.FC = () => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [borrowsRes, booksRes, bookingsRes, usersRes, coverageRes, analyticsRes, finesRes] =
-        await Promise.all([
-          api.get('/borrows'),
-          api.get('/books'),
-          api.get('/bookings'),
-          api.get('/admin/users'),
-          api.get('/admin/books/coverage').catch(() => ({ data: { coverage: null } })),
-          api.get('/admin/analytics').catch(() => ({ data: null })),
-          api.get('/admin/fines').catch(() => ({ data: null })),
-        ]);
+      const [
+        borrowsRes,
+        booksRes,
+        bookingsRes,
+        usersRes,
+        coverageRes,
+        analyticsRes,
+        finesRes,
+        suggestionsRes,
+      ] = await Promise.all([
+        api.get('/borrows'),
+        api.get('/books'),
+        api.get('/bookings'),
+        api.get('/admin/users'),
+        api.get('/admin/books/coverage').catch(() => ({ data: { coverage: null } })),
+        api.get('/admin/analytics').catch(() => ({ data: null })),
+        api.get('/admin/fines').catch(() => ({ data: null })),
+        api.get('/admin/suggestions').catch(() => ({ data: { suggestions: [] } })),
+      ]);
       setBorrows(borrowsRes.data.requests);
       setBooks(booksRes.data.books);
       setBookings(bookingsRes.data.bookings);
@@ -161,6 +174,7 @@ export const AdminDashboardPage: React.FC = () => {
       setCoverage(coverageRes.data.coverage || null);
       setAnalytics(analyticsRes.data || null);
       setFinesData(finesRes.data || null);
+      setSuggestions(suggestionsRes.data.suggestions || []);
     } catch {
       toast.error('Failed to load admin data');
     } finally {
@@ -568,10 +582,43 @@ export const AdminDashboardPage: React.FC = () => {
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .slice(0, 6);
 
+  const handleSuggestionDecision = async (
+    suggestionId: string,
+    status: SuggestionStatus,
+    publishToCatalog = false
+  ) => {
+    setProcessingSuggestionId(suggestionId);
+    try {
+      const note = suggestionNoteById[suggestionId]?.trim();
+      const res = await api.patch(`/admin/suggestions/${suggestionId}/status`, {
+        status,
+        librarianNote: note || undefined,
+        publishToCatalog,
+      });
+      toast.success(res.data.stageMessage || `Updated suggestion to ${status}`);
+      setSuggestionNoteById((prev) => ({ ...prev, [suggestionId]: '' }));
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to update suggestion status');
+    } finally {
+      setProcessingSuggestionId(null);
+    }
+  };
+
+  const pendingSuggestionsCount = suggestions.filter(
+    (s) => s.status === 'PENDING' || s.status === 'UNDER_CONSIDERATION'
+  ).length;
+
+  const filteredSuggestions =
+    suggestionFilter === 'ALL'
+      ? suggestions
+      : suggestions.filter((s) => s.status === suggestionFilter);
+
   const adminBreadcrumb: Record<Tab, string> = {
     borrows: 'ADMIN / CIRCULATION',
     fines: 'ADMIN / OVERDUE & FINES',
     books: 'ADMIN / CATALOGING',
+    suggestions: 'ADMIN / ARCHIVE SUGGESTIONS',
     bookings: 'ADMIN / RESERVATIONS',
     users: 'ADMIN / MEMBERS',
     analytics: 'ADMIN / SYSTEM ANALYTICS',
@@ -604,6 +651,7 @@ export const AdminDashboardPage: React.FC = () => {
               activeLoans: activeLoansCount,
               overdueLoans: overdueCount,
               books: books.length,
+              pendingSuggestions: pendingSuggestionsCount,
               bookings: bookings.length,
               users: users.length,
               unpaidFines: finesData?.unpaidCount ?? 0,
@@ -1547,6 +1595,172 @@ export const AdminDashboardPage: React.FC = () => {
           {/* TAB 6: OVERDUE & FINE MANAGEMENT */}
           {activeTab === 'fines' && (
             <FinesLedgerPanel data={finesData} onSettleFine={handleSettleFine} />
+          )}
+
+          {/* TAB 7: CURATED ARCHIVE BOOK SUGGESTIONS */}
+          {activeTab === 'suggestions' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline-rule)] pb-4">
+                <div>
+                  <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                    CURATED ARCHIVE · LIBRARIAN REVIEW QUEUE
+                  </span>
+                  <h2 className="mt-1 font-serif text-2xl font-normal text-[var(--ink-primary)]">
+                    Reader Entry Suggestions
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      'ALL',
+                      'PENDING',
+                      'UNDER_CONSIDERATION',
+                      'UPDATING_SOON',
+                      'APPROVED',
+                      'DECLINED',
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setSuggestionFilter(st)}
+                      className={`border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+                        suggestionFilter === st
+                          ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--canvas-primary)]'
+                          : 'border-[var(--hairline-rule)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {st.replace(/_/g, ' ')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredSuggestions.length === 0 ? (
+                <div className="border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/40 py-12 text-center font-mono text-xs text-[var(--ink-secondary)]">
+                  No book entry suggestions in this stage.
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)]">
+                  {filteredSuggestions.map((sug) => {
+                    const isBusy = processingSuggestionId === sug.id;
+                    return (
+                      <div key={sug.id} className="space-y-4 py-5">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-serif text-xl text-[var(--ink-primary)]">
+                                {sug.title}
+                              </h3>
+                              <span className="border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
+                                {sug.status.replace(/_/g, ' ')}
+                              </span>
+                            </div>
+                            <p className="text-sm text-[var(--ink-secondary)]">
+                              by {sug.author}
+                              {sug.era ? ` · ${sug.era}` : ''}
+                              {sug.isbn ? ` · ISBN ${sug.isbn}` : ''}
+                              {` · ${sug.requestedCopies} requested`}
+                            </p>
+                            {sug.user && (
+                              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                                SUBMITTED BY {sug.user.name} ({sug.user.email}) ·{' '}
+                                {new Date(sug.createdAt).toLocaleDateString()}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {(sug.description || sug.justification) && (
+                          <div className="grid grid-cols-1 gap-3 border-l-2 border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/40 px-4 py-3 text-xs sm:grid-cols-2">
+                            {sug.description && (
+                              <div>
+                                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                                  EDITION / SYNOPSIS
+                                </p>
+                                <p className="mt-1 leading-relaxed text-[var(--ink-primary)]">
+                                  {sug.description}
+                                </p>
+                              </div>
+                            )}
+                            {sug.justification && (
+                              <div>
+                                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                                  ARCHIVAL MERIT / JUSTIFICATION
+                                </p>
+                                <p className="mt-1 leading-relaxed text-[var(--ink-primary)]">
+                                  {sug.justification}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                          <div className="flex-1">
+                            <FormField
+                              label="Message to Requester (Sent with Stage Update)"
+                              htmlFor={`sug-note-${sug.id}`}
+                            >
+                              <Input
+                                id={`sug-note-${sug.id}`}
+                                value={suggestionNoteById[sug.id] ?? ''}
+                                onChange={(e) =>
+                                  setSuggestionNoteById((prev) => ({
+                                    ...prev,
+                                    [sug.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Optional Librarian note on archival merit, timing, or edition..."
+                              />
+                            </FormField>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                handleSuggestionDecision(sug.id, 'UNDER_CONSIDERATION')
+                              }
+                              className="swiss-btn-ghost h-10 px-3 text-[10px]"
+                            >
+                              Under Consideration
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleSuggestionDecision(sug.id, 'UPDATING_SOON')}
+                              className="swiss-btn-ghost h-10 px-3 text-[10px]"
+                            >
+                              Updating Soon
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                handleSuggestionDecision(sug.id, 'APPROVED', true)
+                              }
+                              className="swiss-btn-primary h-10 px-3 text-[10px]"
+                            >
+                              Approve &amp; Catalog
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleSuggestionDecision(sug.id, 'DECLINED')}
+                              className="swiss-btn-destructive h-10 px-3 text-[10px]"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </>
       )}

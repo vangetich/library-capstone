@@ -50,3 +50,52 @@ export interface Review {
     name: string;
   };
 }
+
+export type SuggestionStatus =
+  | 'PENDING'
+  | 'UNDER_CONSIDERATION'
+  | 'UPDATING_SOON'
+  | 'APPROVED'
+  | 'DECLINED';
+
+export interface SuggestionMessage {
+  id: string;
+  suggestionId: string;
+  senderId?: string | null;
+  senderRole: string;
+  stage: SuggestionStatus;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface BookSuggestion {
+  id: string;
+  userId: string;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  title: string;
+  author: string;
+  isbn?: string | null;
+  category: string;
+  era?: string | null;
+  region?: string | null;
+  literaryTradition?: string | null;
+  description?: string | null;
+  justification?: string | null;
+  requestedCopies: number;
+  status: SuggestionStatus;
+  librarianNote?: string | null;
+  reviewedBy?: {
+    id: string;
+    name: string;
+  } | null;
+  reviewedAt?: string | null;
+  catalogedBookId?: string | null;
+  messages: SuggestionMessage[];
+  createdAt: string;
+  updatedAt: string;
+}

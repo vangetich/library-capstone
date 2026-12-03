@@ -2,7 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, X } from 'lucide-react';
 
-export type AdminTabKey = 'borrows' | 'books' | 'bookings' | 'users' | 'analytics' | 'fines';
+export type AdminTabKey =
+  | 'borrows'
+  | 'books'
+  | 'suggestions'
+  | 'bookings'
+  | 'users'
+  | 'analytics'
+  | 'fines';
 
 interface AdminRailProps {
   open: boolean;
@@ -14,6 +21,7 @@ interface AdminRailProps {
     activeLoans: number;
     overdueLoans: number;
     books: number;
+    pendingSuggestions: number;
     bookings: number;
     users: number;
     unpaidFines: number;
@@ -64,6 +72,12 @@ export const AdminRail: React.FC<AdminRailProps> = ({
           key: 'books',
           label: 'Catalog Inventory',
           count: counts.books,
+        },
+        {
+          key: 'suggestions',
+          label: 'Archive Suggestions',
+          count: counts.pendingSuggestions,
+          alert: counts.pendingSuggestions > 0,
         },
       ],
     },

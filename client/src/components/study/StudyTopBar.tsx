@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { PanelLeft, Plus, Search } from 'lucide-react';
+import { Inbox, PanelLeft, Plus, Search } from 'lucide-react';
 import { FOCUS_RING } from '../landing/types';
 
 interface StudyTopBarProps {
@@ -14,6 +14,8 @@ interface StudyTopBarProps {
   onToggleTheme: () => void;
   isAdmin: boolean;
   onAcquireClick: () => void;
+  suggestionUnreadCount?: number;
+  onOpenSuggestionsClick?: () => void;
 }
 
 export const StudyTopBar: React.FC<StudyTopBarProps> = ({
@@ -27,6 +29,8 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
   onToggleTheme,
   isAdmin,
   onAcquireClick,
+  suggestionUnreadCount = 0,
+  onOpenSuggestionsClick,
 }) => {
   return (
     <header className="z-30 flex h-12 shrink-0 items-center justify-between border-b border-stone-300/80 bg-canvas/95 px-3 backdrop-blur-md sm:px-4 dark:border-obsidian-border dark:bg-obsidian/95">
@@ -88,6 +92,24 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
         >
           {darkMode ? 'LIGHT' : 'DARK'}
         </button>
+
+        {onOpenSuggestionsClick && (
+          <button
+            type="button"
+            onClick={onOpenSuggestionsClick}
+            title="View submitted entry suggestions and Librarian messages"
+            aria-label="My Entry Suggestions"
+            className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 border border-stone-300/80 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink transition-colors duration-150 hover:border-ink dark:border-obsidian-border dark:text-[#F2EFE9] dark:hover:border-[#F2EFE9] ${FOCUS_RING}`}
+          >
+            <Inbox strokeWidth={1.25} className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">Suggestions</span>
+            {suggestionUnreadCount > 0 && (
+              <span className="tabular-mono inline-flex h-4 min-w-4 items-center justify-center bg-[var(--accent-ochre)] px-1 font-mono text-[9px] font-medium text-[var(--canvas-primary)]">
+                {suggestionUnreadCount}
+              </span>
+            )}
+          </button>
+        )}
 
         <button
           type="button"
