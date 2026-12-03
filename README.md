@@ -155,4 +155,15 @@ npm test
 
 ## Screenshots
 
-*(Add screenshots of the Catalog, Book Detail & Reviews, Study Space Booking, and Admin Dashboard inside `docs/` and link them here.)*
+### Landing Page & `04 / READING` Manifesto
+![AthenaLib Landing Page](docs/screenshots/01-landing.png)
+![AthenaLib 04 / READING Section](docs/screenshots/02-landing-reading.png)
+
+### Precision Study Workspace (`/app`)
+![AthenaLib Study Workspace](docs/screenshots/03-study-workspace.png)
+
+### Public Library Catalog (`/catalog` — 3,350 Volumes)
+![AthenaLib Catalog](docs/screenshots/04-catalog.png)
+
+### Admin Dashboard & Telemetry (`/admin`)
+![AthenaLib Admin Dashboard](docs/screenshots/05-admin-dashboard.png)

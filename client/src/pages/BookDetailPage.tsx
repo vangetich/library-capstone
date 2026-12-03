@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bookmark, BookmarkCheck, BookCheck, Star, BookOpen } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  BookCheck,
+  Star,
+  BookOpen,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book, Review } from '../types';
@@ -21,6 +30,11 @@ export const BookDetailPage: React.FC = () => {
   const [comment, setComment] = useState('');
   const [commentError, setCommentError] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
+  const [editRating, setEditRating] = useState(5);
+  const [editComment, setEditComment] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchBook = async () => {
     try {
@@ -110,6 +124,43 @@ export const BookDetailPage: React.FC = () => {
       toast.error(msg);
     } finally {
       setSubmittingReview(false);
+    }
+  };
+
+  const startEditReview = (rev: Review) => {
+    setEditingReviewId(rev.id);
+    setEditRating(rev.rating);
+    setEditComment(rev.comment);
+  };
+
+  const handleSaveEditReview = async (reviewId: string) => {
+    if (editComment.trim().length < 2) {
+      toast.error('Review must be at least 2 characters');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      await api.patch(`/reviews/${reviewId}`, {
+        rating: editRating,
+        comment: editComment.trim(),
+      });
+      toast.success('Review updated');
+      setEditingReviewId(null);
+      await fetchBook();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to update review');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    try {
+      await api.delete(`/reviews/${reviewId}`);
+      toast.success('Review deleted');
+      await fetchBook();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to delete review');
     }
   };
 
@@ -321,31 +372,114 @@ export const BookDetailPage: React.FC = () => {
               No reviews yet. Be the first to review this book!
             </div>
           ) : (
-            book.reviews.map((rev) => (
-              <div key={rev.id} className="athena-card p-5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-ink dark:text-[#F5F1EA]">
-                    {rev.user.name}
-                  </span>
-                  <div className="flex items-center gap-0.5">
-                    {[...Array(5)].map((_, idx) => (
-                      <Star
-                        key={idx}
-                        className={`h-4 w-4 ${
-                          idx < rev.rating
-                            ? 'fill-amber-500 text-amber-500'
-                            : 'text-stone-200 dark:text-stone-700'
-                        }`}
-                      />
-                    ))}
+            book.reviews.map((rev) => {
+              const isOwner = user?.id === rev.userId;
+              const canModerate = isOwner || user?.role === 'ADMIN';
+              const isEditing = editingReviewId === rev.id;
+
+              return (
+                <div key={rev.id} className="athena-card p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-medium text-[var(--ink-primary)]">{rev.user.name}</span>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-0.5">
+                        {[...Array(5)].map((_, idx) => (
+                          <Star
+                            key={idx}
+                            strokeWidth={1.25}
+                            className={`h-3.5 w-3.5 ${
+                              idx < (isEditing ? editRating : rev.rating)
+                                ? 'fill-accent text-accent'
+                                : 'text-[var(--hairline-rule)]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      {canModerate && !isEditing && (
+                        <div className="flex items-center gap-1.5">
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => startEditReview(rev)}
+                              className="swiss-btn-ghost h-7 w-7 p-0"
+                              title="Edit Review"
+                              aria-label="Edit review"
+                            >
+                              <Pencil strokeWidth={1.25} className="h-3 w-3" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteReview(rev.id)}
+                            className="swiss-btn-destructive h-7 w-7 p-0"
+                            title="Delete Review"
+                            aria-label="Delete review"
+                          >
+                            <Trash2 strokeWidth={1.25} className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
+
+                  {isEditing ? (
+                    <div className="mt-4 space-y-3 border-t border-[var(--hairline-rule)] pt-4">
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setEditRating(star)}
+                            className="p-0.5"
+                            aria-label={`Set rating to ${star} stars`}
+                          >
+                            <Star
+                              strokeWidth={1.25}
+                              className={`h-4 w-4 ${
+                                star <= editRating
+                                  ? 'fill-accent text-accent'
+                                  : 'text-[var(--hairline-rule)]'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                      <Textarea
+                        rows={3}
+                        value={editComment}
+                        onChange={(e) => setEditComment(e.target.value)}
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingReviewId(null)}
+                          className="swiss-btn-ghost h-8 px-3"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingEdit}
+                          onClick={() => handleSaveEditReview(rev.id)}
+                          className="athena-btn-primary h-8 px-4"
+                        >
+                          {savingEdit ? 'Saving...' : 'Save Review'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="mt-2 text-sm leading-relaxed text-[var(--ink-primary)]/90">
+                        {rev.comment}
+                      </p>
+                      <p className="tabular-mono mt-2 font-mono text-[10px] text-[var(--ink-secondary)]">
+                        {new Date(rev.createdAt).toLocaleDateString()}
+                      </p>
+                    </>
+                  )}
                 </div>
-                <p className="mt-2 text-sm text-ink/90 dark:text-stone-300">{rev.comment}</p>
-                <p className="mt-2 text-xs text-ink-muted/80 dark:text-stone-400">
-                  {new Date(rev.createdAt).toLocaleDateString()}
-                </p>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

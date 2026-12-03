@@ -14,7 +14,7 @@ test.describe('AthenaLib End-to-End Critical User Flows', () => {
     await page.getByRole('button', { name: 'Create Account' }).click();
 
     await expect(page).toHaveURL(/\/catalog/);
-    await expect(page.getByText('Test Student')).toBeVisible();
+    await expect(page.getByRole('banner').getByText('Test Student')).toBeVisible();
 
     // 2. Logout and log back in
     await logout(page);
@@ -32,8 +32,9 @@ test.describe('AthenaLib End-to-End Critical User Flows', () => {
   test('Flow 2: Add and Remove Book from Reading List', async ({ page }) => {
     await loginAs(page, 'user@library.com', 'User123!');
 
-    // Open "Dune" details page
-    await page.getByText('Dune').first().click();
+    // Open "Dune" details page via search (catalog now holds 3,350+ paginated volumes)
+    await page.getByPlaceholder('Search title, author, or ISBN...').fill('Frank Herbert');
+    await page.getByRole('heading', { name: 'Dune', exact: true }).click();
     await expect(page).toHaveURL(/\/books\//);
 
     // Add to Reading List
@@ -55,9 +56,20 @@ test.describe('AthenaLib End-to-End Critical User Flows', () => {
   });
 
   test('Flow 3: Borrow Request Workflow & Admin Approval', async ({ page }) => {
-    // 1. Member submits a borrow request
-    await loginAs(page, 'user@library.com', 'User123!');
-    await page.getByText('The Pragmatic Programmer').first().click();
+    // 1. Fresh member registers and submits a borrow request (keeps test idempotent)
+    const borrowerEmail = `borrower_${Date.now()}@library.com`;
+    const password = 'Password123!';
+    await page.goto('/register');
+    await page.getByLabel('Full Name').fill('Borrow Tester');
+    await page.getByLabel('Email Address').fill(borrowerEmail);
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Create Account' }).click();
+    await expect(page).toHaveURL(/\/catalog/);
+
+    await page
+      .getByPlaceholder('Search title, author, or ISBN...')
+      .fill('The Pragmatic Programmer');
+    await page.getByRole('link', { name: /The Pragmatic Programmer/i }).first().click();
     await page.getByRole('button', { name: 'Request Borrow' }).click();
 
     await expect(page).toHaveURL(/\/borrows/);
@@ -71,13 +83,16 @@ test.describe('AthenaLib End-to-End Critical User Flows', () => {
     await page.getByRole('link', { name: 'Admin Dashboard' }).click();
     await expect(page).toHaveURL(/\/admin/);
 
-    const pendingRow = page.locator('tr', { hasText: 'The Pragmatic Programmer' }).first();
+    const pendingRow = page
+      .locator('tr', { hasText: borrowerEmail })
+      .filter({ hasText: 'The Pragmatic Programmer' })
+      .first();
     await pendingRow.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText('Borrow request approved')).toBeVisible();
 
     // 3. Member verifies status updated to Approved and returns book
     await logout(page);
-    await loginAs(page, 'user@library.com', 'User123!');
+    await loginAs(page, borrowerEmail, password);
     await page.getByRole('link', { name: 'My Borrows' }).click();
 
     const approvedCard = page
@@ -86,7 +101,7 @@ test.describe('AthenaLib End-to-End Critical User Flows', () => {
       .first();
     await expect(approvedCard).toBeVisible();
 
-    // Return the book so test runs remain idempotent
+    // Return the book so inventory is restored
     await approvedCard.getByRole('button', { name: 'Mark Returned' }).click();
     await expect(page.getByText('Book marked as returned! Inventory updated.')).toBeVisible();
   });
@@ -131,19 +146,19 @@ test.describe('AthenaLib End-to-End Critical User Flows', () => {
     await page.getByRole('button', { name: 'Create Account' }).click();
 
     // Open Eloquent JavaScript
+    await page
+      .getByPlaceholder('Search title, author, or ISBN...')
+      .fill('Eloquent JavaScript (4th Edition)');
     await page.getByText('Eloquent JavaScript (4th Edition)').first().click();
 
     // Select 5 stars and submit review
+    const reviewText = `Excellent introduction to web development (${Date.now()}).`;
     await page.getByRole('button', { name: 'Rate 5 stars' }).click();
-    await page
-      .getByLabel('Your Review')
-      .fill('Excellent introduction to web development.');
+    await page.getByLabel('Your Review').fill(reviewText);
     await page.getByRole('button', { name: 'Submit Review' }).click();
 
     await expect(page.getByText('Review submitted!')).toBeVisible();
-    await expect(
-      page.getByText('Excellent introduction to web development.')
-    ).toBeVisible();
-    await expect(page.getByText('Avid Reader')).toBeVisible();
+    await expect(page.getByText(reviewText)).toBeVisible();
+    await expect(page.getByRole('main').getByText('Avid Reader').first()).toBeVisible();
   });
 });

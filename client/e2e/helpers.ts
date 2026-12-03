@@ -9,6 +9,6 @@ export async function loginAs(page: Page, email: string, password: string) {
 }
 
 export async function logout(page: Page) {
-  await page.getByRole('button', { name: /Logout/i }).click();
+  await page.getByRole('banner').getByRole('button', { name: /Logout/i }).click();
   await expect(page).toHaveURL(/\/login/);
 }

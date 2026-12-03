@@ -40,6 +40,12 @@ export const TopIndexBar: React.FC<TopIndexBarProps> = ({
             Manner
           </a>
           <a
+            href="#reading"
+            className={`text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}
+          >
+            Reading
+          </a>
+          <a
             href="#index"
             className={`text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}
           >

@@ -7,6 +7,7 @@ import {
   Check,
   X,
   Plus,
+  Pencil,
   Trash2,
   Shield,
 } from 'lucide-react';
@@ -46,6 +47,19 @@ export const AdminDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const [showAddBook, setShowAddBook] = useState(false);
+  const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [editBookErrors, setEditBookErrors] = useState<Record<string, string>>({});
+  const [savingEditBook, setSavingEditBook] = useState(false);
+  const [editBookForm, setEditBookForm] = useState({
+    title: '',
+    author: '',
+    isbn: '',
+    category: 'Programming',
+    description: '',
+    imageUrl: '',
+    totalCopies: 1,
+    availableCopies: 1,
+  });
   const [pendingDeleteBook, setPendingDeleteBook] = useState<Book | null>(null);
   const [pendingCancelBooking, setPendingCancelBooking] = useState<any | null>(null);
   const [bookErrors, setBookErrors] = useState<Record<string, string>>({});
@@ -137,6 +151,60 @@ export const AdminDashboardPage: React.FC = () => {
       await loadAll();
     } catch {
       toast.error('Failed to delete book');
+    }
+  };
+
+  const openEditBook = (book: Book) => {
+    setEditBookErrors({});
+    setEditBookForm({
+      title: book.title,
+      author: book.author,
+      isbn: book.isbn,
+      category: book.category,
+      description: book.description || '',
+      imageUrl: book.imageUrl || '',
+      totalCopies: book.totalCopies,
+      availableCopies: book.availableCopies,
+    });
+    setEditingBook(book);
+  };
+
+  const handleUpdateBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBook) return;
+    const errors: Record<string, string> = {};
+    if (!editBookForm.title.trim()) errors.title = 'Title is required.';
+    if (!editBookForm.author.trim()) errors.author = 'Author is required.';
+    if (editBookForm.isbn.trim().length < 4) errors.isbn = 'ISBN must be at least 4 characters.';
+    if (Number(editBookForm.totalCopies) < 1) errors.totalCopies = 'At least 1 copy is required.';
+    if (Number(editBookForm.availableCopies) < 0) errors.availableCopies = 'Cannot be negative.';
+    if (Object.keys(errors).length > 0) {
+      setEditBookErrors(errors);
+      return;
+    }
+
+    setSavingEditBook(true);
+    setEditBookErrors({});
+    try {
+      await api.patch(`/admin/books/${editingBook.id}`, {
+        title: editBookForm.title.trim(),
+        author: editBookForm.author.trim(),
+        isbn: editBookForm.isbn.trim(),
+        category: editBookForm.category,
+        description: editBookForm.description,
+        imageUrl: editBookForm.imageUrl.trim(),
+        totalCopies: Number(editBookForm.totalCopies),
+        availableCopies: Number(editBookForm.availableCopies),
+      });
+      toast.success('Book updated');
+      setEditingBook(null);
+      await loadAll();
+    } catch (err: any) {
+      const serverFields = extractFieldErrors(err);
+      if (Object.keys(serverFields).length > 0) setEditBookErrors(serverFields);
+      toast.error(err.response?.data?.message || 'Failed to update book');
+    } finally {
+      setSavingEditBook(false);
     }
   };
 
@@ -631,14 +699,24 @@ export const AdminDashboardPage: React.FC = () => {
                             {book.availableCopies} / {book.totalCopies}
                           </td>
                           <td className="px-5 py-3.5 text-right">
-                            <button
-                              onClick={() => setPendingDeleteBook(book)}
-                              className="swiss-btn-destructive h-8 w-8 p-0"
-                              title="Delete Book"
-                              aria-label={`Delete ${book.title}`}
-                            >
-                              <Trash2 strokeWidth={1.25} className="h-3.5 w-3.5" />
-                            </button>
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                onClick={() => openEditBook(book)}
+                                className="swiss-btn-ghost h-8 w-8 p-0"
+                                title="Edit Book"
+                                aria-label={`Edit ${book.title}`}
+                              >
+                                <Pencil strokeWidth={1.25} className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setPendingDeleteBook(book)}
+                                className="swiss-btn-destructive h-8 w-8 p-0"
+                                title="Delete Book"
+                                aria-label={`Delete ${book.title}`}
+                              >
+                                <Trash2 strokeWidth={1.25} className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -912,6 +990,182 @@ export const AdminDashboardPage: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Edit Book Slide-Over Drawer */}
+      {editingBook && (
+        <div
+          className="swiss-scrim fixed inset-0 z-50 flex justify-end"
+          onClick={() => setEditingBook(null)}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit Volume"
+            onClick={(e) => e.stopPropagation()}
+            className="athena-drawer-enter flex h-full w-full max-w-lg flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
+          >
+            <div className="mb-5 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                  Edit Volume · Catalog Record
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-normal leading-tight text-[var(--ink-primary)]">
+                  {editingBook.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingBook(null)}
+                aria-label="Close edit drawer"
+                className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
+              >
+                <X strokeWidth={1.25} className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleUpdateBook}
+              className="flex flex-1 flex-col justify-between overflow-y-auto"
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Book Title"
+                  htmlFor="editBookTitle"
+                  error={editBookErrors.title}
+                  className="sm:col-span-2"
+                >
+                  <Input
+                    id="editBookTitle"
+                    required
+                    value={editBookForm.title}
+                    hasError={Boolean(editBookErrors.title)}
+                    onChange={(e) => setEditBookForm({ ...editBookForm, title: e.target.value })}
+                  />
+                </FormField>
+
+                <FormField label="Author" htmlFor="editBookAuthor" error={editBookErrors.author}>
+                  <Input
+                    id="editBookAuthor"
+                    required
+                    value={editBookForm.author}
+                    hasError={Boolean(editBookErrors.author)}
+                    onChange={(e) => setEditBookForm({ ...editBookForm, author: e.target.value })}
+                  />
+                </FormField>
+
+                <FormField label="ISBN" htmlFor="editBookIsbn" error={editBookErrors.isbn}>
+                  <Input
+                    id="editBookIsbn"
+                    required
+                    value={editBookForm.isbn}
+                    hasError={Boolean(editBookErrors.isbn)}
+                    onChange={(e) => setEditBookForm({ ...editBookForm, isbn: e.target.value })}
+                  />
+                </FormField>
+
+                <FormField label="Category" htmlFor="editBookCategory" className="sm:col-span-2">
+                  <Select
+                    id="editBookCategory"
+                    value={editBookForm.category}
+                    onChange={(e) => setEditBookForm({ ...editBookForm, category: e.target.value })}
+                  >
+                    {!BOOK_CATEGORIES.includes(editBookForm.category) && (
+                      <option value={editBookForm.category}>{editBookForm.category}</option>
+                    )}
+                    {BOOK_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+
+                <FormField
+                  label="Total Copies"
+                  htmlFor="editTotalCopies"
+                  error={editBookErrors.totalCopies}
+                >
+                  <Input
+                    id="editTotalCopies"
+                    type="number"
+                    min={1}
+                    required
+                    value={editBookForm.totalCopies}
+                    hasError={Boolean(editBookErrors.totalCopies)}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, totalCopies: Number(e.target.value) })
+                    }
+                  />
+                </FormField>
+
+                <FormField
+                  label="Available Copies"
+                  htmlFor="editAvailableCopies"
+                  error={editBookErrors.availableCopies}
+                >
+                  <Input
+                    id="editAvailableCopies"
+                    type="number"
+                    min={0}
+                    required
+                    value={editBookForm.availableCopies}
+                    hasError={Boolean(editBookErrors.availableCopies)}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, availableCopies: Number(e.target.value) })
+                    }
+                  />
+                </FormField>
+
+                <FormField
+                  label="Cover Image URL"
+                  htmlFor="editImageUrl"
+                  className="sm:col-span-2"
+                >
+                  <Input
+                    id="editImageUrl"
+                    type="url"
+                    value={editBookForm.imageUrl}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, imageUrl: e.target.value })
+                    }
+                  />
+                </FormField>
+
+                <FormField
+                  label="Description"
+                  htmlFor="editDescription"
+                  className="sm:col-span-2"
+                >
+                  <Textarea
+                    id="editDescription"
+                    rows={3}
+                    value={editBookForm.description}
+                    onChange={(e) =>
+                      setEditBookForm({ ...editBookForm, description: e.target.value })
+                    }
+                  />
+                </FormField>
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditingBook(null)}
+                  className="swiss-btn-ghost h-10"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEditBook}
+                  className="athena-btn-primary h-10 px-6"
+                >
+                  {savingEditBook ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </aside>
         </div>
       )}
     </div>
