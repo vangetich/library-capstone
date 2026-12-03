@@ -12,6 +12,7 @@ import { ClosingEntryBand } from '../components/landing/ClosingEntryBand';
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const [books, setBooks] = useState<Book[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [exiting, setExiting] = useState(false);
   const [darkMode, setDarkMode] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
@@ -29,12 +30,15 @@ export const LandingPage: React.FC = () => {
 
   useEffect(() => {
     api
-      .get('/books')
-      .then((res) => setBooks(res.data.books || []))
+      .get('/books', { params: { page: 1, limit: 12 } })
+      .then((res) => {
+        setBooks(res.data.books || []);
+        setTotalCount(res.data.pagination?.total || (res.data.books || []).length);
+      })
       .catch(() => {});
   }, []);
 
-  const totalVolumes = books.length > 0 ? books.length : 478;
+  const totalVolumes = totalCount > 0 ? totalCount : books.length > 0 ? books.length : 3350;
 
   const enterApp = (target: string) => {
     setExiting(true);

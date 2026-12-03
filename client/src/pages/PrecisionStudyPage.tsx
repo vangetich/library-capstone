@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book } from '../types';
-import { MarginaliaNote, ReadingStatus } from '../types/classical';
+import { MarginaliaNote, ReadingStatus, StudyFolio } from '../types/classical';
 import { useAuth } from '../context/AuthContext';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
 import { StudyTopBar } from '../components/study/StudyTopBar';
@@ -26,6 +26,7 @@ const PAGE_SIZE = 30;
 const STATUS_KEY = 'athena_scholarly_statuses';
 const PROGRESS_KEY = 'athena_scholarly_progress';
 const MARGINALIA_KEY = 'athena_scholarly_marginalia';
+const FOLIOS_KEY = 'athena_scholarly_folios';
 const CUSTOM_BOOKS_KEY = 'athena_custom_catalog_entries';
 
 const ERA_STRIP: { key: string; label: string }[] = [
@@ -101,6 +102,16 @@ export const PrecisionStudyPage: React.FC = () => {
   const [marginaliaMap, setMarginaliaMap] = useState<Record<string, MarginaliaNote[]>>(() =>
     loadStoredMap<MarginaliaNote[]>(MARGINALIA_KEY)
   );
+  const [folios, setFolios] = useState<StudyFolio[]>(() => {
+    try {
+      const raw = localStorage.getItem(FOLIOS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [selectedFolioId, setSelectedFolioId] = useState<string | null>(null);
+  const progressTimersRef = useRef<Record<string, number>>({});
   const [customBooks, setCustomBooks] = useState<Book[]>(() => {
     try {
       const raw = localStorage.getItem(CUSTOM_BOOKS_KEY);
@@ -167,8 +178,19 @@ export const PrecisionStudyPage: React.FC = () => {
     if (!user) {
       setSavedBookIds(new Set());
       setOnDeskBookIds(new Set());
+      setStatusMap(loadStoredMap<ReadingStatus>(STATUS_KEY));
+      setProgressMap(loadStoredMap<string>(PROGRESS_KEY));
+      setMarginaliaMap(loadStoredMap<MarginaliaNote[]>(MARGINALIA_KEY));
+      try {
+        const raw = localStorage.getItem(FOLIOS_KEY);
+        setFolios(raw ? JSON.parse(raw) : []);
+      } catch {
+        setFolios([]);
+      }
+      setSelectedFolioId(null);
       return;
     }
+
     api
       .get('/reading-list')
       .then((res) =>
@@ -185,13 +207,23 @@ export const PrecisionStudyPage: React.FC = () => {
         setOnDeskBookIds(new Set<string>(active));
       })
       .catch(() => {});
+
+    api
+      .get('/study/snapshot')
+      .then((res) => {
+        setMarginaliaMap(res.data.marginaliaByBook || {});
+        setStatusMap((res.data.statusByBook || {}) as Record<string, ReadingStatus>);
+        setProgressMap(res.data.progressByBook || {});
+        setFolios(res.data.folios || []);
+      })
+      .catch(() => {});
   }, [user]);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const params: Record<string, string> = {};
+        const params: Record<string, string> = { limit: '200' };
         if (search.trim()) params.search = search.trim();
         if (selectedEra !== 'All') params.era = selectedEra;
         if (selectedRegion !== 'All') params.region = selectedRegion;
@@ -228,6 +260,36 @@ export const PrecisionStudyPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [search, selectedEra, selectedRegion, selectedTradition, bilingualOnly, sortBy]);
 
+  // Ensure any volumes assigned to the active folio are loaded even if beyond the initial slice
+  useEffect(() => {
+    if (!selectedFolioId) return;
+    const activeFolio = folios.find((f) => f.id === selectedFolioId);
+    if (!activeFolio || activeFolio.bookIds.length === 0) return;
+
+    const loadedIds = new Set(books.map((b) => b.id));
+    const missingIds = activeFolio.bookIds.filter(
+      (id) => !loadedIds.has(id) && !id.startsWith('local-')
+    );
+    if (missingIds.length === 0) return;
+
+    Promise.all(
+      missingIds.map((id) =>
+        api
+          .get(`/books/${id}`)
+          .then((res) => res.data.book as Book)
+          .catch(() => null)
+      )
+    ).then((fetched) => {
+      const valid = fetched.filter((b): b is Book => Boolean(b));
+      if (valid.length === 0) return;
+      setBooks((prev) => {
+        const existing = new Set(prev.map((b) => b.id));
+        const toAdd = valid.filter((b) => !existing.has(b.id));
+        return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+      });
+    });
+  }, [selectedFolioId, folios, books]);
+
   useEffect(() => {
     const next: Record<string, string> = {};
     if (search.trim()) next.q = search.trim();
@@ -247,20 +309,56 @@ export const PrecisionStudyPage: React.FC = () => {
   const handleStatusChange = (bookId: string, status: ReadingStatus) => {
     setStatusMap((prev) => {
       const next = { ...prev, [bookId]: status };
-      localStorage.setItem(STATUS_KEY, JSON.stringify(next));
+      if (!user) localStorage.setItem(STATUS_KEY, JSON.stringify(next));
       return next;
     });
+
+    if (user && !bookId.startsWith('local-')) {
+      api.put(`/study/state/${bookId}`, { status }).catch(() => {
+        toast.error('Failed to sync reading status');
+      });
+    }
   };
 
   const handleProgressChange = (bookId: string, progress: string) => {
     setProgressMap((prev) => {
       const next = { ...prev, [bookId]: progress };
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+      if (!user) localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
       return next;
     });
+
+    if (user && !bookId.startsWith('local-')) {
+      if (progressTimersRef.current[bookId]) {
+        window.clearTimeout(progressTimersRef.current[bookId]);
+      }
+      progressTimersRef.current[bookId] = window.setTimeout(() => {
+        api.put(`/study/state/${bookId}`, { readingProgress: progress }).catch(() => {
+          toast.error('Failed to sync reading progress');
+        });
+      }, 450);
+    }
   };
 
-  const handleAddMarginalia = (bookId: string, citation: string, note: string) => {
+  const handleAddMarginalia = async (bookId: string, citation: string, note: string) => {
+    if (user && !bookId.startsWith('local-')) {
+      try {
+        const res = await api.post('/study/marginalia', { bookId, citation, note });
+        const saved: MarginaliaNote = {
+          id: res.data.note.id,
+          citation: res.data.note.citation,
+          note: res.data.note.note,
+          createdAt: res.data.note.createdAt,
+        };
+        setMarginaliaMap((prev) => ({
+          ...prev,
+          [bookId]: [saved, ...(prev[bookId] || [])],
+        }));
+      } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to save marginalia');
+      }
+      return;
+    }
+
     const newEntry: MarginaliaNote = {
       id: `note-${Date.now()}`,
       citation,
@@ -274,13 +372,110 @@ export const PrecisionStudyPage: React.FC = () => {
     });
   };
 
-  const handleDeleteMarginalia = (bookId: string, noteId: string) => {
+  const handleDeleteMarginalia = async (bookId: string, noteId: string) => {
+    const previousList = marginaliaMap[bookId] || [];
     setMarginaliaMap((prev) => {
       const filtered = (prev[bookId] || []).filter((n) => n.id !== noteId);
       const next = { ...prev, [bookId]: filtered };
-      localStorage.setItem(MARGINALIA_KEY, JSON.stringify(next));
+      if (!user) localStorage.setItem(MARGINALIA_KEY, JSON.stringify(next));
       return next;
     });
+
+    if (user && !bookId.startsWith('local-') && !noteId.startsWith('note-')) {
+      try {
+        await api.delete(`/study/marginalia/${noteId}`);
+      } catch (err: any) {
+        setMarginaliaMap((prev) => ({ ...prev, [bookId]: previousList }));
+        toast.error(err.response?.data?.message || 'Failed to remove marginalia');
+      }
+    }
+  };
+
+  const handleCreateFolio = async (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+
+    if (user) {
+      try {
+        const res = await api.post('/study/folios', { name: clean });
+        setFolios((prev) => [...prev, res.data.folio]);
+        toast.success(`Folio "${clean}" created`);
+      } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to create folio');
+      }
+      return;
+    }
+
+    if (folios.some((f) => f.name.toLowerCase() === clean.toLowerCase())) {
+      toast.error('A folio with this name already exists');
+      return;
+    }
+    const localFolio: StudyFolio = {
+      id: `folio-${Date.now()}`,
+      name: clean,
+      bookIds: [],
+      createdAt: new Date().toISOString(),
+    };
+    setFolios((prev) => {
+      const next = [...prev, localFolio];
+      localStorage.setItem(FOLIOS_KEY, JSON.stringify(next));
+      return next;
+    });
+    toast.success(`Folio "${clean}" created (local preview)`);
+  };
+
+  const handleDeleteFolio = async (folioId: string) => {
+    const previous = folios;
+    setFolios((prev) => {
+      const next = prev.filter((f) => f.id !== folioId);
+      if (!user) localStorage.setItem(FOLIOS_KEY, JSON.stringify(next));
+      return next;
+    });
+    if (selectedFolioId === folioId) setSelectedFolioId(null);
+
+    if (user && !folioId.startsWith('folio-')) {
+      try {
+        await api.delete(`/study/folios/${folioId}`);
+        toast.success('Folio deleted');
+      } catch (err: any) {
+        setFolios(previous);
+        toast.error(err.response?.data?.message || 'Failed to delete folio');
+      }
+    }
+  };
+
+  const handleToggleBookFolio = async (folioId: string, bookId: string) => {
+    const target = folios.find((f) => f.id === folioId);
+    if (!target) return;
+    const isMember = target.bookIds.includes(bookId);
+
+    setFolios((prev) => {
+      const next = prev.map((f) => {
+        if (f.id !== folioId) return f;
+        const bookIds = isMember
+          ? f.bookIds.filter((id) => id !== bookId)
+          : [bookId, ...f.bookIds];
+        return { ...f, bookIds };
+      });
+      if (!user) localStorage.setItem(FOLIOS_KEY, JSON.stringify(next));
+      return next;
+    });
+
+    if (user && !folioId.startsWith('folio-') && !bookId.startsWith('local-')) {
+      try {
+        if (isMember) {
+          await api.delete(`/study/folios/${folioId}/books/${bookId}`);
+        } else {
+          await api.post(`/study/folios/${folioId}/books`, { bookId });
+        }
+      } catch (err: any) {
+        // Revert optimistic toggle
+        setFolios((prev) =>
+          prev.map((f) => (f.id === folioId ? target : f))
+        );
+        toast.error(err.response?.data?.message || 'Failed to update folio');
+      }
+    }
   };
 
   const handleSelectRailTradition = (key: TraditionFilterKey) => {
@@ -308,15 +503,22 @@ export const PrecisionStudyPage: React.FC = () => {
     }
   };
 
+  const activeFolio = useMemo(
+    () => (selectedFolioId ? folios.find((f) => f.id === selectedFolioId) || null : null),
+    [selectedFolioId, folios]
+  );
+
   const displayedBooks = useMemo(() => {
+    const folioSet = activeFolio ? new Set(activeFolio.bookIds) : null;
     return books.filter((b) => {
+      if (folioSet && !folioSet.has(b.id)) return false;
       if (readingState === 'CATALOGED') return b.availableCopies > 0;
       if (readingState === 'REFERENCE') return b.availableCopies === 0;
       if (readingState === 'ON_DESK') return getBookStatus(b) === 'On Desk';
       if (readingState === 'WISHLIST') return savedBookIds.has(b.id);
       return true;
     });
-  }, [books, readingState, onDeskBookIds, savedBookIds, statusMap]);
+  }, [books, readingState, onDeskBookIds, savedBookIds, statusMap, activeFolio]);
 
   const visibleBooks = displayedBooks.slice(0, visibleCount);
   const remaining = Math.max(0, displayedBooks.length - visibleBooks.length);
@@ -397,11 +599,14 @@ export const PrecisionStudyPage: React.FC = () => {
     setSelectedTradition('All');
     setRailTradition('ALL');
     setReadingState('ALL');
+    setSelectedFolioId(null);
     setBilingualOnly(false);
     setSortBy('default');
   };
 
   const activeBreadcrumb = (() => {
+    if (activeFolio)
+      return `INDEX / FOLIO: "${activeFolio.name.toUpperCase()}" (${displayedBooks.length})`;
     if (search.trim())
       return `INDEX / SEARCH: "${search.trim().toUpperCase()}" (${displayedBooks.length})`;
     if (selectedEra !== 'All')
@@ -415,6 +620,7 @@ export const PrecisionStudyPage: React.FC = () => {
 
   const hasFilters =
     Boolean(search.trim()) ||
+    Boolean(selectedFolioId) ||
     selectedEra !== 'All' ||
     selectedRegion !== 'All' ||
     selectedTradition !== 'All' ||
@@ -476,6 +682,11 @@ export const PrecisionStudyPage: React.FC = () => {
             onSelectTradition={handleSelectRailTradition}
             activeState={readingState}
             onSelectState={setReadingState}
+            folios={folios}
+            activeFolioId={selectedFolioId}
+            onSelectFolio={setSelectedFolioId}
+            onCreateFolio={handleCreateFolio}
+            onDeleteFolio={handleDeleteFolio}
             counts={{
               all: books.length,
               cataloged: books.filter((b) => b.availableCopies > 0).length,
@@ -860,6 +1071,10 @@ export const PrecisionStudyPage: React.FC = () => {
             marginalia={selectedBookId ? marginaliaMap[selectedBookId] || [] : []}
             onAddMarginalia={handleAddMarginalia}
             onDeleteMarginalia={handleDeleteMarginalia}
+            folios={folios}
+            onToggleBookFolio={handleToggleBookFolio}
+            onCreateFolio={handleCreateFolio}
+            isCloudSynced={Boolean(user)}
             onClose={() => setSelectedBookId(null)}
           />
         </div>

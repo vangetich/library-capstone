@@ -4,7 +4,7 @@ import { ArrowUpRight, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { Book, Review } from '../../types';
-import { MarginaliaNote, ReadingStatus } from '../../types/classical';
+import { MarginaliaNote, ReadingStatus, StudyFolio } from '../../types/classical';
 import { useAuth } from '../../context/AuthContext';
 import { FormField, Input, Textarea } from '../ui/FormControls';
 import { FOCUS_RING } from '../landing/types';
@@ -24,8 +24,12 @@ interface EditionInspectorProps {
   readingProgress: string;
   onProgressChange: (bookId: string, progress: string) => void;
   marginalia: MarginaliaNote[];
-  onAddMarginalia: (bookId: string, citation: string, note: string) => void;
-  onDeleteMarginalia: (bookId: string, noteId: string) => void;
+  onAddMarginalia: (bookId: string, citation: string, note: string) => Promise<void> | void;
+  onDeleteMarginalia: (bookId: string, noteId: string) => Promise<void> | void;
+  folios: StudyFolio[];
+  onToggleBookFolio: (folioId: string, bookId: string) => Promise<void> | void;
+  onCreateFolio: (name: string) => Promise<void> | void;
+  isCloudSynced: boolean;
   onClose: () => void;
 }
 
@@ -44,6 +48,10 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
   marginalia,
   onAddMarginalia,
   onDeleteMarginalia,
+  folios,
+  onToggleBookFolio,
+  onCreateFolio,
+  isCloudSynced,
   onClose,
 }) => {
   const { user } = useAuth();
@@ -57,6 +65,7 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
   // Marginalia quick-log state
   const [citation, setCitation] = useState('');
   const [reflection, setReflection] = useState('');
+  const [quickFolioName, setQuickFolioName] = useState('');
   const citationInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadBook = async (id: string) => {
@@ -318,9 +327,100 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
                 {isSaved ? 'Saved in List' : 'Save to List'}
               </button>
             </div>
+
+            {/* Personal Reading Folios Assignment */}
+            <div className="space-y-2.5 border-t border-stone-300/80 pt-4 dark:border-obsidian-border">
+              <div className="flex items-center justify-between">
+                <span className="swiss-index">PERSONAL FOLIOS</span>
+                <span className="tabular-mono text-[10px] text-ink-muted dark:text-[#9A958C]">
+                  {folios.filter((f) => f.bookIds.includes(book.id)).length} ASSIGNED
+                </span>
+              </div>
+
+              {folios.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {folios.map((folio) => {
+                    const assigned = folio.bookIds.includes(book.id);
+                    return (
+                      <button
+                        key={folio.id}
+                        type="button"
+                        onClick={() => {
+                          onToggleBookFolio(folio.id, book.id);
+                          triggerSavedFlash();
+                        }}
+                        className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-[11px] transition-colors ${FOCUS_RING} ${
+                          assigned
+                            ? 'border-accent bg-accent/10 font-medium text-accent dark:border-accent-dark dark:text-accent-dark'
+                            : 'border-stone-300/80 text-ink-muted hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9]'
+                        }`}
+                      >
+                        <span className="tabular-mono">{assigned ? '✓' : '+'}</span>
+                        <span>{folio.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!quickFolioName.trim()) return;
+                    await onCreateFolio(quickFolioName.trim());
+                    setQuickFolioName('');
+                    triggerSavedFlash();
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={quickFolioName}
+                    onChange={(e) => setQuickFolioName(e.target.value)}
+                    placeholder="Create first folio (e.g. Stoicism)"
+                    maxLength={80}
+                    className="min-w-0 flex-1 border border-stone-300/80 bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent dark:border-obsidian-border dark:bg-obsidian dark:text-[#F2EFE9] dark:focus:border-accent-dark"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!quickFolioName.trim()}
+                    className="swiss-btn-ghost h-8 px-3 text-[11px]"
+                  >
+                    + Add
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         ) : activeTab === 'MARGINALIA' ? (
           <div className="space-y-6">
+            {/* Cloud Sync Telemetry Bar */}
+            <div className="flex items-center justify-between border border-stone-300/80 px-3 py-2 dark:border-obsidian-border">
+              {isCloudSynced ? (
+                <>
+                  <span className="tabular-mono inline-flex items-center gap-1.5 text-[10px] text-[#2F5D46] dark:text-[#6BAF8D]">
+                    <span className="inline-block h-1.5 w-1.5 bg-[#2F5D46] dark:bg-[#6BAF8D]" />
+                    SYNCED TO ARCHIVE
+                  </span>
+                  <span className="tabular-mono text-[10px] text-ink-muted dark:text-[#9A958C]">
+                    POSTGRESQL
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="tabular-mono inline-flex items-center gap-1.5 text-[10px] text-ink-muted dark:text-[#9A958C]">
+                    <span className="inline-block h-1.5 w-1.5 border border-ink-muted dark:border-[#9A958C]" />
+                    LOCAL PREVIEW
+                  </span>
+                  <Link
+                    to="/login"
+                    className="swiss-index text-[10px] text-accent hover:text-ink dark:text-accent-dark dark:hover:text-[#F2EFE9]"
+                  >
+                    SIGN IN TO SYNC →
+                  </Link>
+                </>
+              )}
+            </div>
+
             {/* Passage-Anchored Quick-Log Form */}
             <form
               onSubmit={handleMarginaliaSubmit}

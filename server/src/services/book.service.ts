@@ -2,6 +2,16 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
 
+export type BookSortOption =
+  | 'default'
+  | 'title_asc'
+  | 'title_desc'
+  | 'author'
+  | 'year_asc'
+  | 'year_desc'
+  | 'callNumber'
+  | 'chronology';
+
 export interface BookFilters {
   search?: string;
   category?: string;
@@ -9,8 +19,14 @@ export interface BookFilters {
   region?: string;
   literaryTradition?: string;
   bilingualOnly?: boolean;
+  availableOnly?: boolean;
   translator?: string;
-  sort?: 'default' | 'callNumber' | 'chronology' | 'author';
+  sort?: BookSortOption;
+}
+
+export interface PaginatedBookFilters extends BookFilters {
+  page?: number;
+  limit?: number;
 }
 
 export class BookService {
@@ -60,36 +76,55 @@ export class BookService {
       where.bilingualFacingText = true;
     }
 
+    if (filters.availableOnly) {
+      where.availableCopies = { gt: 0 };
+    }
+
     if (filters.translator && filters.translator !== 'All') {
       where.translator = filters.translator;
     }
 
     if (filters.search && filters.search.trim() !== '') {
       const term = filters.search.trim();
-      where.OR = [
-        { title: { contains: term, mode: 'insensitive' } },
-        { originalTitle: { contains: term, mode: 'insensitive' } },
-        { author: { contains: term, mode: 'insensitive' } },
-        { isbn: { contains: term, mode: 'insensitive' } },
-        { callNumber: { contains: term, mode: 'insensitive' } },
-        { translator: { contains: term, mode: 'insensitive' } },
-      ];
+      const tokens = term.split(/\s+/).filter(Boolean);
+      const tokenFilter = (t: string): Prisma.BookWhereInput => ({
+        OR: [
+          { title: { contains: t, mode: 'insensitive' } },
+          { originalTitle: { contains: t, mode: 'insensitive' } },
+          { author: { contains: t, mode: 'insensitive' } },
+          { isbn: { contains: t, mode: 'insensitive' } },
+          { callNumber: { contains: t, mode: 'insensitive' } },
+          { translator: { contains: t, mode: 'insensitive' } },
+          { category: { contains: t, mode: 'insensitive' } },
+        ],
+      });
+
+      if (tokens.length === 1) {
+        where.OR = tokenFilter(tokens[0]).OR;
+      } else {
+        where.AND = tokens.map(tokenFilter);
+      }
     }
 
     return where;
   }
 
+  private buildOrderBy(sort?: BookSortOption): Prisma.BookOrderByWithRelationInput[] {
+    if (sort === 'title_asc') return [{ title: 'asc' }];
+    if (sort === 'title_desc') return [{ title: 'desc' }];
+    if (sort === 'year_asc') return [{ publicationYear: 'asc' }, { title: 'asc' }];
+    if (sort === 'year_desc') return [{ publicationYear: 'desc' }, { title: 'asc' }];
+    if (sort === 'callNumber') return [{ callNumber: 'asc' }, { isbn: 'asc' }];
+    if (sort === 'chronology') {
+      return [{ chronologySortKey: 'asc' }, { callNumber: 'asc' }, { createdAt: 'desc' }];
+    }
+    if (sort === 'author') return [{ author: 'asc' }, { title: 'asc' }];
+    return [{ createdAt: 'desc' }];
+  }
+
   async getAllBooks(filters: BookFilters = {}) {
     const where = this.buildWhere(filters);
-
-    let orderBy: Prisma.BookOrderByWithRelationInput[] = [{ createdAt: 'desc' }];
-    if (filters.sort === 'callNumber') {
-      orderBy = [{ callNumber: 'asc' }, { isbn: 'asc' }];
-    } else if (filters.sort === 'chronology') {
-      orderBy = [{ chronologySortKey: 'asc' }, { callNumber: 'asc' }, { createdAt: 'desc' }];
-    } else if (filters.sort === 'author') {
-      orderBy = [{ author: 'asc' }, { chronologySortKey: 'asc' }];
-    }
+    const orderBy = this.buildOrderBy(filters.sort);
 
     const books = await this.prisma.book.findMany({
       where,
@@ -100,6 +135,40 @@ export class BookService {
     });
 
     return books.map((book) => this.formatBookWithRating(book));
+  }
+
+  async getBooksPaginated(filters: PaginatedBookFilters = {}) {
+    const page = Math.max(1, Math.floor(filters.page || 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(filters.limit || 24)));
+    const skip = (page - 1) * limit;
+    const where = this.buildWhere(filters);
+    const orderBy = this.buildOrderBy(filters.sort);
+
+    const [books, total] = await Promise.all([
+      this.prisma.book.findMany({
+        where,
+        include: {
+          reviews: { select: { rating: true } },
+        },
+        orderBy,
+        skip,
+        take: limit,
+      }),
+      this.prisma.book.count({ where }),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return {
+      books: books.map((book) => this.formatBookWithRating(book)),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
+    };
   }
 
   async getCategories(): Promise<string[]> {

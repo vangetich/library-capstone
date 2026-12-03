@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, Plus, X } from 'lucide-react';
+import { StudyFolio } from '../../types/classical';
 
 export type TraditionFilterKey =
   | 'ALL'
@@ -18,6 +19,11 @@ interface ClassificationRailProps {
   onSelectTradition: (key: TraditionFilterKey) => void;
   activeState: ReadingStateKey;
   onSelectState: (key: ReadingStateKey) => void;
+  folios: StudyFolio[];
+  activeFolioId: string | null;
+  onSelectFolio: (folioId: string | null) => void;
+  onCreateFolio: (name: string) => Promise<void> | void;
+  onDeleteFolio: (folioId: string) => Promise<void> | void;
   counts: {
     all: number;
     cataloged: number;
@@ -44,10 +50,19 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
   onSelectTradition,
   activeState,
   onSelectState,
+  folios,
+  activeFolioId,
+  onSelectFolio,
+  onCreateFolio,
+  onDeleteFolio,
   counts,
   isAuthenticated,
   isAdmin,
 }) => {
+  const [showNewFolioForm, setShowNewFolioForm] = useState(false);
+  const [newFolioName, setNewFolioName] = useState('');
+  const [creatingFolio, setCreatingFolio] = useState(false);
+
   const stateItems: { key: ReadingStateKey; label: string; count?: number }[] = [
     { key: 'ALL', label: 'All States', count: counts.all },
     { key: 'CATALOGED', label: 'Cataloged', count: counts.cataloged },
@@ -60,6 +75,20 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
       : []),
   ];
 
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newFolioName.trim();
+    if (!trimmed) return;
+    setCreatingFolio(true);
+    try {
+      await onCreateFolio(trimmed);
+      setNewFolioName('');
+      setShowNewFolioForm(false);
+    } finally {
+      setCreatingFolio(false);
+    }
+  };
+
   const railContent = (
     <div className="flex h-full flex-col justify-between overflow-y-auto px-4 py-5">
       <div className="space-y-7">
@@ -68,12 +97,13 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
           <p className="swiss-index mb-2.5">01 / CLASSICAL TRADITION</p>
           <ul className="space-y-0.5">
             {TRADITION_ITEMS.map((item) => {
-              const active = activeTradition === item.key;
+              const active = activeTradition === item.key && !activeFolioId;
               return (
                 <li key={item.key}>
                   <button
                     type="button"
                     onClick={() => {
+                      onSelectFolio(null);
                       onSelectTradition(item.key);
                       onCloseMobile();
                     }}
@@ -126,7 +156,85 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
 
         {/* 03 / PERSONAL FOLIOS */}
         <div className="border-t border-stone-300/80 pt-5 dark:border-obsidian-border">
-          <p className="swiss-index mb-2.5">03 / PERSONAL FOLIOS</p>
+          <div className="mb-2.5 flex items-center justify-between">
+            <p className="swiss-index">03 / PERSONAL FOLIOS</p>
+            <button
+              type="button"
+              onClick={() => setShowNewFolioForm((prev) => !prev)}
+              aria-label="Create new reading folio"
+              className="swiss-index inline-flex items-center gap-0.5 text-[10px] text-accent hover:text-ink dark:text-accent-dark dark:hover:text-[#F2EFE9]"
+            >
+              <Plus strokeWidth={1.5} className="h-3 w-3" />
+              <span>{showNewFolioForm ? 'CLOSE' : 'NEW'}</span>
+            </button>
+          </div>
+
+          {showNewFolioForm && (
+            <form onSubmit={handleCreateSubmit} className="mb-3 space-y-2">
+              <input
+                type="text"
+                value={newFolioName}
+                onChange={(e) => setNewFolioName(e.target.value)}
+                placeholder="e.g. Stoic Ethics"
+                maxLength={80}
+                autoFocus
+                className="w-full border border-stone-300/80 bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent dark:border-obsidian-border dark:bg-obsidian dark:text-[#F2EFE9] dark:focus:border-accent-dark"
+              />
+              <button
+                type="submit"
+                disabled={creatingFolio || !newFolioName.trim()}
+                className="athena-btn-primary h-7 w-full text-[11px]"
+              >
+                {creatingFolio ? 'Creating...' : 'Create Folio'}
+              </button>
+            </form>
+          )}
+
+          {folios.length === 0 ? (
+            <p className="text-[11px] leading-relaxed text-ink-muted dark:text-[#9A958C]">
+              Curate thematic reading lists across editions.
+            </p>
+          ) : (
+            <ul className="space-y-0.5">
+              {folios.map((folio) => {
+                const active = activeFolioId === folio.id;
+                return (
+                  <li key={folio.id} className="group flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectFolio(active ? null : folio.id);
+                        onCloseMobile();
+                      }}
+                      className={`flex min-w-0 flex-1 items-center justify-between border-l-2 py-1.5 pl-2.5 text-left text-xs transition-colors duration-150 ${
+                        active
+                          ? 'border-accent font-semibold text-ink dark:border-accent-dark dark:text-[#F2EFE9]'
+                          : 'border-transparent text-ink-muted hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]'
+                      }`}
+                    >
+                      <span className="truncate pr-2">{folio.name}</span>
+                      <span className="tabular-mono shrink-0 text-[11px] text-ink-muted dark:text-[#9A958C]">
+                        {folio.bookIds.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteFolio(folio.id)}
+                      aria-label={`Delete folio ${folio.name}`}
+                      className="p-1 text-ink-muted opacity-0 transition-opacity hover:text-[#8C3B32] focus:opacity-100 group-hover:opacity-100 dark:text-[#9A958C] dark:hover:text-[#D97C72]"
+                    >
+                      <X strokeWidth={1.25} className="h-3 w-3" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* 04 / SCHOLARLY LEDGERS */}
+        <div className="border-t border-stone-300/80 pt-5 dark:border-obsidian-border">
+          <p className="swiss-index mb-2.5">04 / SCHOLARLY LEDGERS</p>
           <ul className="space-y-1.5 text-xs">
             <li>
               <Link

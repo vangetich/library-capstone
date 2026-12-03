@@ -8,6 +8,7 @@ import borrowRoutes from './routes/borrow.routes';
 import bookingRoutes from './routes/booking.routes';
 import reviewRoutes from './routes/review.routes';
 import adminRoutes from './routes/admin.routes';
+import studyRoutes from './routes/study.routes';
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/api/borrows', borrowRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/study', studyRoutes);
 
 // Global error handler (must be last)
 app.use(errorHandler);

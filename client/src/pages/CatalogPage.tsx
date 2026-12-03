@@ -1,6 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Bookmark, BookmarkCheck, RotateCcw, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book } from '../types';
@@ -12,12 +20,46 @@ interface FacetOption {
   count: number;
 }
 
+interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
 const PAGE_SIZE = 24;
+
+function buildPageWindow(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('ellipsis');
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
 
 export const CatalogPage: React.FC = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const gridTopRef = useRef<HTMLDivElement | null>(null);
+
   const [books, setBooks] = useState<Book[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+
   const [categories, setCategories] = useState<string[]>([]);
   const [eras, setEras] = useState<FacetOption[]>([]);
   const [regions, setRegions] = useState<FacetOption[]>([]);
@@ -36,11 +78,19 @@ export const CatalogPage: React.FC = () => {
   const [selectedTradition, setSelectedTradition] = useState(
     () => searchParams.get('literaryTradition') || 'All'
   );
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [selectedSort, setSelectedSort] = useState(() => searchParams.get('sort') || 'default');
+  const [availableOnly, setAvailableOnly] = useState(
+    () => searchParams.get('availableOnly') === 'true'
+  );
+  const [page, setPage] = useState(() => {
+    const raw = Number.parseInt(searchParams.get('page') || '1', 10);
+    return Number.isNaN(raw) || raw < 1 ? 1 : raw;
+  });
 
   const [savedBookIds, setSavedBookIds] = useState<Set<string>>(new Set());
   const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [fetchingPage, setFetchingPage] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -59,23 +109,49 @@ export const CatalogPage: React.FC = () => {
 
   useEffect(() => {
     const timer = setTimeout(async () => {
-      setLoading(true);
+      if (books.length === 0) {
+        setLoading(true);
+      } else {
+        setFetchingPage(true);
+      }
       try {
-        const params: Record<string, string> = {};
-        if (search.trim()) params.search = search.trim();
-        if (selectedCategory !== 'All') params.category = selectedCategory;
-        if (selectedEra !== 'All') params.era = selectedEra;
-        if (selectedRegion !== 'All') params.region = selectedRegion;
-        if (selectedTradition !== 'All') params.literaryTradition = selectedTradition;
+        const filterParams: Record<string, string> = {};
+        if (search.trim()) filterParams.search = search.trim();
+        if (selectedCategory !== 'All') filterParams.category = selectedCategory;
+        if (selectedEra !== 'All') filterParams.era = selectedEra;
+        if (selectedRegion !== 'All') filterParams.region = selectedRegion;
+        if (selectedTradition !== 'All') filterParams.literaryTradition = selectedTradition;
+        if (availableOnly) filterParams.availableOnly = 'true';
 
-        setSearchParams(params, { replace: true });
+        const urlParams: Record<string, string> = { ...filterParams };
+        if (selectedSort !== 'default') urlParams.sort = selectedSort;
+        if (page > 1) urlParams.page = String(page);
+        setSearchParams(urlParams, { replace: true });
+
+        const bookParams = {
+          ...filterParams,
+          ...(selectedSort !== 'default' ? { sort: selectedSort } : {}),
+          page: String(page),
+          limit: String(PAGE_SIZE),
+        };
 
         const [booksRes, filtersRes] = await Promise.all([
-          api.get('/books', { params }),
-          api.get('/books/filters', { params }),
+          api.get('/books', { params: bookParams }),
+          api.get('/books/filters', { params: filterParams }),
         ]);
 
-        setBooks(booksRes.data.books);
+        const nextBooks: Book[] = booksRes.data.books || [];
+        const nextPagination: PaginationMeta = booksRes.data.pagination || {
+          page,
+          limit: PAGE_SIZE,
+          total: nextBooks.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: page > 1,
+        };
+
+        setBooks(nextBooks);
+        setPagination(nextPagination);
         setCategories(filtersRes.data.categories || []);
         setEras(
           filtersRes.data.facets?.eras ||
@@ -89,16 +165,42 @@ export const CatalogPage: React.FC = () => {
           filtersRes.data.facets?.literaryTraditions ||
             (filtersRes.data.literaryTraditions || []).map((v: string) => ({ value: v, count: 0 }))
         );
-        setVisibleCount(PAGE_SIZE);
       } catch {
         toast.error('Failed to load catalog');
       } finally {
         setLoading(false);
+        setFetchingPage(false);
       }
-    }, 200);
+    }, 180);
 
     return () => clearTimeout(timer);
-  }, [search, selectedCategory, selectedEra, selectedRegion, selectedTradition, setSearchParams]);
+  }, [
+    search,
+    selectedCategory,
+    selectedEra,
+    selectedRegion,
+    selectedTradition,
+    selectedSort,
+    availableOnly,
+    page,
+    setSearchParams,
+  ]);
+
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    setPage(1);
+  };
+
+  const handleCategoryChange = (cat: string) => {
+    setSelectedCategory(cat);
+    setPage(1);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage < 1 || nextPage > pagination.totalPages || nextPage === page) return;
+    setPage(nextPage);
+    gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const toggleReadingList = async (bookId: string) => {
     if (!user) {
@@ -131,7 +233,9 @@ export const CatalogPage: React.FC = () => {
     selectedCategory !== 'All' ||
     selectedEra !== 'All' ||
     selectedRegion !== 'All' ||
-    selectedTradition !== 'All';
+    selectedTradition !== 'All' ||
+    availableOnly ||
+    selectedSort !== 'default';
 
   const resetAllFilters = () => {
     setSearch('');
@@ -139,77 +243,161 @@ export const CatalogPage: React.FC = () => {
     setSelectedEra('All');
     setSelectedRegion('All');
     setSelectedTradition('All');
+    setSelectedSort('default');
+    setAvailableOnly(false);
+    setPage(1);
   };
+
+  const activeChips: Array<{ label: string; onClear: () => void }> = [];
+  if (search.trim()) {
+    activeChips.push({ label: `Query: "${search.trim()}"`, onClear: () => handleSearchChange('') });
+  }
+  if (selectedCategory !== 'All') {
+    activeChips.push({
+      label: `Category: ${selectedCategory}`,
+      onClear: () => handleCategoryChange('All'),
+    });
+  }
+  if (selectedEra !== 'All') {
+    activeChips.push({
+      label: `Era: ${selectedEra}`,
+      onClear: () => {
+        setSelectedEra('All');
+        setPage(1);
+      },
+    });
+  }
+  if (selectedRegion !== 'All') {
+    activeChips.push({
+      label: `Region: ${selectedRegion}`,
+      onClear: () => {
+        setSelectedRegion('All');
+        setPage(1);
+      },
+    });
+  }
+  if (selectedTradition !== 'All') {
+    activeChips.push({
+      label: `Tradition: ${selectedTradition}`,
+      onClear: () => {
+        setSelectedTradition('All');
+        setPage(1);
+      },
+    });
+  }
+  if (availableOnly) {
+    activeChips.push({
+      label: 'On Shelf Only',
+      onClear: () => {
+        setAvailableOnly(false);
+        setPage(1);
+      },
+    });
+  }
 
   const hasRoadmapFilters =
     eras.length > 0 || regions.length > 0 || traditions.length > 0 || hasActiveFilters;
-  const visibleBooks = books.slice(0, visibleCount);
-  const remaining = Math.max(0, books.length - visibleBooks.length);
+
+  const rangeStart = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const rangeEnd = Math.min(pagination.total, pagination.page * pagination.limit);
+  const pageWindow = buildPageWindow(pagination.page, pagination.totalPages);
 
   return (
     <div className="space-y-6">
       {/* Editorial Header & Search */}
-      <div className="flex flex-col gap-5 border-b border-rule pb-6 md:flex-row md:items-end md:justify-between dark:border-obsidian-border">
+      <div className="flex flex-col gap-5 border-b border-[var(--hairline-rule)] pb-6 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="swiss-index text-accent dark:text-accent-dark">
-            CURATED ARCHIVE · {books.length > 0 ? `${books.length} VOLUMES` : 'INDEX'}
+            CURATED ARCHIVE ·{' '}
+            <span className="tabular-mono">
+              {pagination.total > 0 ? `${pagination.total.toLocaleString()} VOLUMES` : 'INDEX'}
+            </span>
           </p>
-          <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-ink sm:text-5xl dark:text-[#F2EFE9]">
+          <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)] sm:text-5xl">
             Library Catalog
           </h1>
-          <p className="mt-2 font-sans text-sm text-ink-muted dark:text-[#9A958C]">
-            Browse by era, region, and literary tradition across the full classical and modern
-            collection.
+          <p className="mt-2 font-sans text-sm text-[var(--ink-secondary)]">
+            Server-indexed search across classical editions, world history, philosophy, science, and
+            design.
           </p>
         </div>
 
-        <FormField
-          label="Search catalog"
-          htmlFor="catalogSearch"
-          srOnlyLabel
-          className="w-full md:w-80"
-        >
-          <Input
-            id="catalogSearch"
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search title, author, or ISBN..."
-            leftIcon={<Search strokeWidth={1.25} className="h-4 w-4" />}
-          />
-        </FormField>
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center md:w-auto">
+          <FormField
+            label="Search catalog"
+            htmlFor="catalogSearch"
+            srOnlyLabel
+            className="w-full sm:w-80"
+          >
+            <Input
+              id="catalogSearch"
+              type="text"
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Search title, author, or ISBN..."
+              leftIcon={<Search strokeWidth={1.25} className="h-4 w-4" />}
+            />
+          </FormField>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAvailableOnly((prev) => !prev);
+              setPage(1);
+            }}
+            aria-pressed={availableOnly}
+            className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 border px-3.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
+              availableOnly
+                ? 'border-[var(--accent-olive)] bg-[var(--accent-olive)] text-[var(--canvas-primary)]'
+                : 'border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <span
+              className={`inline-block h-1.5 w-1.5 ${
+                availableOnly
+                  ? 'bg-[var(--canvas-primary)]'
+                  : 'border border-[var(--ink-secondary)]'
+              }`}
+            />
+            On Shelf
+          </button>
+        </div>
       </div>
 
-      {/* Reading Roadmap Filters: Exposed 3-Column 1px Hairline Bar on Desktop + Collapsible Toggle on Mobile */}
+      {/* Reading Roadmap & Sort Bar: Exposed 4-Column 1px Hairline Bar on Desktop + Collapsible Toggle on Mobile */}
       {hasRoadmapFilters && (
-        <div className="border border-rule bg-surface/35 dark:border-obsidian-border dark:bg-obsidian-surface/60">
+        <div className="border border-[var(--hairline-rule)] bg-surface/35 dark:bg-obsidian-surface/60">
           {/* Mobile Collapsible Header */}
           <div className="flex items-center justify-between px-4 py-2.5 sm:hidden">
             <span className="swiss-index">
-              FILTERS {hasActiveFilters ? `(${books.length} MATCHING)` : ''}
+              FILTERS &amp; SORT{' '}
+              {hasActiveFilters ? `(${pagination.total.toLocaleString()} MATCHING)` : ''}
             </span>
             <button
               type="button"
               onClick={() => setMobileFiltersOpen((prev) => !prev)}
               aria-expanded={mobileFiltersOpen}
-              className="swiss-index border border-rule px-2.5 py-1 text-ink dark:border-obsidian-border dark:text-[#F2EFE9]"
+              className="swiss-index border border-[var(--hairline-rule)] px-2.5 py-1 text-[var(--ink-primary)]"
             >
               {mobileFiltersOpen ? 'HIDE' : 'FILTERS'}
             </button>
           </div>
 
-          {/* 3-Column Hairline Bar */}
+          {/* 4-Column Hairline Bar */}
           <div
             className={`${
               mobileFiltersOpen ? 'grid' : 'hidden'
-            } grid-cols-1 divide-y divide-rule border-t border-rule sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:border-t-0 dark:divide-obsidian-border dark:border-obsidian-border`}
+            } grid-cols-1 divide-y divide-[var(--hairline-rule)] border-t border-[var(--hairline-rule)] sm:grid sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:border-t-0 lg:grid-cols-4`}
           >
             <div className="p-3">
               <FormField label="Era" htmlFor="filterEra">
                 <Select
                   id="filterEra"
                   value={selectedEra}
-                  onChange={(e) => setSelectedEra(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedEra(e.target.value);
+                    setPage(1);
+                  }}
                 >
                   <option value="All">All Eras</option>
                   {eras.map((opt) => (
@@ -226,7 +414,10 @@ export const CatalogPage: React.FC = () => {
                 <Select
                   id="filterRegion"
                   value={selectedRegion}
-                  onChange={(e) => setSelectedRegion(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedRegion(e.target.value);
+                    setPage(1);
+                  }}
                 >
                   <option value="All">All Regions</option>
                   {regions.map((opt) => (
@@ -243,7 +434,10 @@ export const CatalogPage: React.FC = () => {
                 <Select
                   id="filterTradition"
                   value={selectedTradition}
-                  onChange={(e) => setSelectedTradition(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedTradition(e.target.value);
+                    setPage(1);
+                  }}
                 >
                   <option value="All">All Traditions</option>
                   {traditions.map((opt) => (
@@ -254,20 +448,51 @@ export const CatalogPage: React.FC = () => {
                 </Select>
               </FormField>
             </div>
+
+            <div className="p-3">
+              <FormField label="Sort Order" htmlFor="catalogSort">
+                <Select
+                  id="catalogSort"
+                  value={selectedSort}
+                  onChange={(e) => {
+                    setSelectedSort(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="default">Recently Cataloged</option>
+                  <option value="title_asc">Title (A → Z)</option>
+                  <option value="title_desc">Title (Z → A)</option>
+                  <option value="author">Author (A → Z)</option>
+                  <option value="year_asc">Publication Year (Oldest)</option>
+                  <option value="year_desc">Publication Year (Newest)</option>
+                </Select>
+              </FormField>
+            </div>
           </div>
 
+          {/* Active Filter Chips & Reset Strip */}
           {hasActiveFilters && (
-            <div className="flex items-center justify-between border-t border-rule px-4 py-2.5 text-xs dark:border-obsidian-border">
-              <span className="tabular-mono text-[11px] text-ink-muted dark:text-[#9A958C]">
-                {books.length} MATCHING VOLUME{books.length === 1 ? '' : 'S'}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline-rule)] px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={chip.onClear}
+                    className="inline-flex items-center gap-1.5 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-primary)] transition-colors hover:border-[var(--ink-primary)]"
+                  >
+                    <span>{chip.label}</span>
+                    <X strokeWidth={1.25} className="h-3 w-3 text-[var(--ink-secondary)]" />
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="swiss-index inline-flex items-center gap-1.5 text-accent transition-colors hover:text-ink dark:text-accent-dark dark:hover:text-[#F2EFE9]"
+                className="swiss-index inline-flex items-center gap-1.5 text-accent transition-colors hover:text-[var(--ink-primary)] dark:text-accent-dark"
               >
                 <RotateCcw strokeWidth={1.25} className="h-3 w-3" />
-                <span>Reset Filters</span>
+                <span>Reset All</span>
               </button>
             </div>
           )}
@@ -275,15 +500,18 @@ export const CatalogPage: React.FC = () => {
       )}
 
       {/* Category Tab Strip (Single-Row Horizontally Scrollable, 1px Attic Olive Active Underline) */}
-      <div className="flex gap-6 overflow-x-auto whitespace-nowrap border-b border-rule pb-0 dark:border-obsidian-border">
+      <div
+        ref={gridTopRef}
+        className="flex gap-6 overflow-x-auto whitespace-nowrap border-b border-[var(--hairline-rule)] pb-0"
+      >
         {['All', ...categories].map((cat) => (
           <button
             key={cat}
-            onClick={() => setSelectedCategory(cat)}
+            onClick={() => handleCategoryChange(cat)}
             className={`swiss-index shrink-0 pb-2.5 transition-colors ${
               selectedCategory === cat
-                ? 'border-b border-olive text-ink dark:border-accent-dark dark:text-[#F2EFE9]'
-                : 'border-b border-transparent text-ink-muted hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]'
+                ? 'border-b border-[var(--accent-olive)] text-[var(--ink-primary)]'
+                : 'border-b border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
             {cat}
@@ -291,27 +519,61 @@ export const CatalogPage: React.FC = () => {
         ))}
       </div>
 
+      {/* Results Telemetry & Subtle Fetch Progress Line */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+          <span className="tabular-mono">
+            {loading
+              ? 'QUERYING ARCHIVE...'
+              : `SHOWING ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()} OF ${pagination.total.toLocaleString()} VOLUMES`}
+          </span>
+          {!loading && pagination.totalPages > 1 && (
+            <span className="tabular-mono">
+              PAGE {pagination.page} / {pagination.totalPages}
+            </span>
+          )}
+        </div>
+        <div className="h-[1px] w-full overflow-hidden bg-transparent">
+          {fetchingPage && (
+            <div className="h-full w-full animate-pulse bg-[var(--accent-olive)]" />
+          )}
+        </div>
+      </div>
+
       {/* Exposed Hairline Catalog Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-4 dark:border-obsidian-border">
+        <div className="grid grid-cols-1 border-l border-t border-[var(--hairline-rule)] sm:grid-cols-2 lg:grid-cols-4">
           {[...Array(8)].map((_, i) => (
             <div
               key={i}
-              className="h-96 animate-pulse border-b border-r border-rule bg-surface/40 dark:border-obsidian-border dark:bg-obsidian-surface"
+              className="h-96 animate-pulse border-b border-r border-[var(--hairline-rule)] bg-surface/40 dark:bg-obsidian-surface"
             />
           ))}
         </div>
       ) : books.length === 0 ? (
-        <div className="border border-rule bg-surface/35 p-12 text-center dark:border-obsidian-border dark:bg-obsidian-surface/60">
-          <p className="swiss-index">NO VOLUMES FOUND</p>
-          <p className="mt-2 font-sans text-sm text-ink-muted dark:text-[#9A958C]">
-            Try adjusting your search query or roadmap filters.
+        <div className="border border-[var(--hairline-rule)] bg-surface/35 p-12 text-center dark:bg-obsidian-surface/60">
+          <p className="swiss-index">NO VOLUMES FOUND IN THIS LEDGER</p>
+          <p className="mt-2 font-sans text-sm text-[var(--ink-secondary)]">
+            Try adjusting your search query, availability filter, or taxonomy selection.
           </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="swiss-btn-ghost mt-5 h-10"
+            >
+              Reset All Filters
+            </button>
+          )}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-4 dark:border-obsidian-border">
-            {visibleBooks.map((book) => {
+          <div
+            className={`grid grid-cols-1 border-l border-t border-[var(--hairline-rule)] transition-opacity duration-150 sm:grid-cols-2 lg:grid-cols-4 ${
+              fetchingPage ? 'opacity-60' : 'opacity-100'
+            }`}
+          >
+            {books.map((book) => {
               const isAvailable = book.availableCopies > 0;
               const isSaved = savedBookIds.has(book.id);
               const showImage = Boolean(book.imageUrl) && !brokenImages.has(book.id);
@@ -325,17 +587,17 @@ export const CatalogPage: React.FC = () => {
                 <Link
                   key={book.id}
                   to={`/books/${book.id}`}
-                  className="group flex flex-col justify-between border-b border-r border-rule bg-canvas p-5 transition-colors duration-150 hover:bg-surface/60 dark:border-obsidian-border dark:bg-obsidian dark:hover:bg-white/[0.03]"
+                  className="group flex flex-col justify-between border-b border-r border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-5 transition-colors duration-150 hover:bg-surface/60 dark:hover:bg-white/[0.03]"
                 >
                   <div>
                     {/* Top Hairline Metadata Strip */}
-                    <div className="mb-4 flex items-center justify-between gap-2 border-b border-rule/80 pb-2.5 dark:border-obsidian-border">
-                      <span className="tabular-mono inline-flex items-center gap-1.5 text-[11px] font-medium text-ink dark:text-[#F2EFE9]">
+                    <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--hairline-rule)]/80 pb-2.5">
+                      <span className="tabular-mono inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-primary)]">
                         <span
                           className={`inline-block h-1.5 w-1.5 ${
                             isAvailable
-                              ? 'bg-olive dark:bg-olive-light'
-                              : 'border border-ink-muted dark:border-[#9A958C]'
+                              ? 'bg-[var(--accent-olive)]'
+                              : 'border border-[var(--ink-secondary)]'
                           }`}
                         />
                         {book.availableCopies} AVAIL.
@@ -350,7 +612,7 @@ export const CatalogPage: React.FC = () => {
                     </div>
 
                     {/* Sharp 0px Aspect-[2/3] Cover Plate or Warm Archival Plate */}
-                    <div className="mb-4 aspect-[2/3] w-full overflow-hidden border border-rule bg-surface dark:border-obsidian-border dark:bg-obsidian-surface">
+                    <div className="mb-4 aspect-[2/3] w-full overflow-hidden border border-[var(--hairline-rule)] bg-surface dark:bg-obsidian-surface">
                       {showImage ? (
                         <img
                           src={book.imageUrl}
@@ -359,14 +621,14 @@ export const CatalogPage: React.FC = () => {
                           onError={() =>
                             setBrokenImages((prev) => new Set(prev).add(book.id))
                           }
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
                       ) : (
                         <div className="flex h-full flex-col items-center justify-center p-5 text-center">
-                          <p className="line-clamp-3 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-ink dark:text-[#F2EFE9]">
+                          <p className="line-clamp-3 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
                             {book.title}
                           </p>
-                          <p className="mt-2 font-sans text-xs text-ink-muted dark:text-[#9A958C]">
+                          <p className="mt-2 font-sans text-xs text-[var(--ink-secondary)]">
                             {book.author}
                           </p>
                         </div>
@@ -374,17 +636,18 @@ export const CatalogPage: React.FC = () => {
                     </div>
 
                     {/* Quiet Bibliographic Title & Author */}
-                    <h2 className="line-clamp-2 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-ink transition-colors duration-150 group-hover:text-accent dark:text-[#F2EFE9] dark:group-hover:text-accent-dark">
+                    <h2 className="line-clamp-2 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)] transition-colors duration-150 group-hover:text-accent dark:group-hover:text-accent-dark">
                       {book.title}
                     </h2>
-                    <p className="mt-1 truncate font-sans text-xs text-ink-muted dark:text-[#9A958C]">
+                    <p className="mt-1 truncate font-sans text-xs text-[var(--ink-secondary)]">
                       {book.author}
+                      {book.publicationYear ? ` · ${book.publicationYear}` : ''}
                     </p>
                   </div>
 
                   {/* Single Hairline Footer Line + Bookmark + Subtle 2px Arrow Shift */}
-                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-rule pt-3 dark:border-obsidian-border">
-                    <span className="truncate font-sans text-[11px] text-ink-muted dark:text-[#9A958C]">
+                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--hairline-rule)] pt-3">
+                    <span className="truncate font-sans text-[11px] text-[var(--ink-secondary)]">
                       {footerLine}
                     </span>
 
@@ -401,7 +664,7 @@ export const CatalogPage: React.FC = () => {
                         className={`p-0.5 transition-colors ${
                           isSaved
                             ? 'text-accent dark:text-accent-dark'
-                            : 'text-ink-muted hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]'
+                            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                         }`}
                       >
                         {isSaved ? (
@@ -413,7 +676,7 @@ export const CatalogPage: React.FC = () => {
 
                       <ArrowRight
                         strokeWidth={1.25}
-                        className="h-3.5 w-3.5 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent dark:text-[#9A958C] dark:group-hover:text-accent-dark"
+                        className="h-3.5 w-3.5 text-[var(--ink-secondary)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent dark:group-hover:text-accent-dark"
                       />
                     </div>
                   </div>
@@ -422,16 +685,60 @@ export const CatalogPage: React.FC = () => {
             })}
           </div>
 
-          {remaining > 0 && (
-            <div className="flex justify-center pt-4">
+          {/* Swiss Archival Server-Side Pagination Bar */}
+          {pagination.totalPages > 1 && (
+            <nav
+              aria-label="Catalog pagination"
+              className="flex flex-col items-center justify-between gap-4 border-t border-[var(--hairline-rule)] pt-6 sm:flex-row"
+            >
               <button
                 type="button"
-                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="swiss-btn-ghost h-11 font-sans text-xs"
+                disabled={!pagination.hasPrevPage || fetchingPage}
+                onClick={() => handlePageChange(pagination.page - 1)}
+                className="swiss-btn-ghost h-10 gap-2 px-4 disabled:opacity-40"
               >
-                Load More Books ({remaining} remaining)
+                <ArrowLeft strokeWidth={1.25} className="h-3.5 w-3.5" />
+                <span>Previous</span>
               </button>
-            </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {pageWindow.map((entry, idx) =>
+                  entry === 'ellipsis' ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      className="px-2 font-mono text-xs text-[var(--ink-secondary)]"
+                    >
+                      ···
+                    </span>
+                  ) : (
+                    <button
+                      key={entry}
+                      type="button"
+                      disabled={fetchingPage}
+                      onClick={() => handlePageChange(entry)}
+                      aria-current={entry === pagination.page ? 'page' : undefined}
+                      className={`tabular-mono h-10 min-w-[40px] border px-2.5 font-mono text-xs transition-colors duration-150 ${
+                        entry === pagination.page
+                          ? 'border-[var(--accent-olive)] bg-[var(--ink-primary)] text-[var(--canvas-primary)]'
+                          : 'border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {entry}
+                    </button>
+                  )
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={!pagination.hasNextPage || fetchingPage}
+                onClick={() => handlePageChange(pagination.page + 1)}
+                className="swiss-btn-ghost h-10 gap-2 px-4 disabled:opacity-40"
+              >
+                <span>Next</span>
+                <ArrowRight strokeWidth={1.25} className="h-3.5 w-3.5" />
+              </button>
+            </nav>
           )}
         </>
       )}

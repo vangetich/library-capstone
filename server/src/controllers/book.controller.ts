@@ -1,5 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
-import { bookService } from '../services/book.service';
+import { bookService, BookSortOption } from '../services/book.service';
+
+const VALID_SORTS = new Set<BookSortOption>([
+  'default',
+  'title_asc',
+  'title_desc',
+  'author',
+  'year_asc',
+  'year_desc',
+  'callNumber',
+  'chronology',
+]);
 
 export class BookController {
   async getAll(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -13,13 +24,35 @@ export class BookController {
           ? req.query.literaryTradition
           : undefined;
       const bilingualOnly = req.query.bilingualOnly === 'true';
+      const availableOnly = req.query.availableOnly === 'true';
       const translator =
         typeof req.query.translator === 'string' ? req.query.translator : undefined;
       const sortRaw = typeof req.query.sort === 'string' ? req.query.sort : undefined;
       const sort =
-        sortRaw === 'callNumber' || sortRaw === 'chronology' || sortRaw === 'author'
-          ? sortRaw
+        sortRaw && VALID_SORTS.has(sortRaw as BookSortOption)
+          ? (sortRaw as BookSortOption)
           : undefined;
+
+      const hasPaginationParams = req.query.page !== undefined || req.query.limit !== undefined;
+      if (hasPaginationParams) {
+        const page = Number.parseInt(String(req.query.page || '1'), 10);
+        const limit = Number.parseInt(String(req.query.limit || '24'), 10);
+        const result = await bookService.getBooksPaginated({
+          search,
+          category,
+          era,
+          region,
+          literaryTradition,
+          bilingualOnly,
+          availableOnly,
+          translator,
+          sort,
+          page: Number.isNaN(page) ? 1 : page,
+          limit: Number.isNaN(limit) ? 24 : limit,
+        });
+        res.status(200).json(result);
+        return;
+      }
 
       const books = await bookService.getAllBooks({
         search,
@@ -28,10 +61,21 @@ export class BookController {
         region,
         literaryTradition,
         bilingualOnly,
+        availableOnly,
         translator,
         sort,
       });
-      res.status(200).json({ books });
+      res.status(200).json({
+        books,
+        pagination: {
+          page: 1,
+          limit: books.length,
+          total: books.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+      });
     } catch (error) {
       next(error);
     }
@@ -56,12 +100,14 @@ export class BookController {
         typeof req.query.literaryTradition === 'string'
           ? req.query.literaryTradition
           : undefined;
+      const availableOnly = req.query.availableOnly === 'true';
       const filters = await bookService.getRoadmapFilters({
         search,
         category,
         era,
         region,
         literaryTradition,
+        availableOnly,
       });
       res.status(200).json(filters);
     } catch (error) {

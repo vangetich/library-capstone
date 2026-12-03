@@ -35,6 +35,9 @@ model User {
   borrowRequests BorrowRequest[]
   bookings       Booking[]
   reviews        Review[]
+  marginalia     MarginaliaNote[]
+  scholarlyStates ScholarlyState[]
+  folios         Folio[]
 
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -69,6 +72,9 @@ model Book {
   readingLists        ReadingList[]
   borrowRequests      BorrowRequest[]
   reviews             Review[]
+  marginalia          MarginaliaNote[]
+  scholarlyStates     ScholarlyState[]
+  folioEntries        FolioBook[]
 
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -155,5 +161,74 @@ model Review {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, bookId])
+  @@index([bookId])
+}
+
+model MarginaliaNote {
+  id        String   @id @default(cuid())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  citation  String
+  note      String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, bookId])
+}
+
+model ScholarlyState {
+  id              String   @id @default(cuid())
+
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bookId          String
+  book            Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  status          String   @default("Shelved")
+  readingProgress String   @default("")
+
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, bookId])
+  @@index([userId])
+}
+
+model Folio {
+  id          String      @id @default(cuid())
+
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String?
+  books       FolioBook[]
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model FolioBook {
+  id      String   @id @default(cuid())
+
+  folioId String
+  folio   Folio    @relation(fields: [folioId], references: [id], onDelete: Cascade)
+
+  bookId  String
+  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  addedAt DateTime @default(now())
+
+  @@unique([folioId, bookId])
+  @@index([folioId])
   @@index([bookId])
 }

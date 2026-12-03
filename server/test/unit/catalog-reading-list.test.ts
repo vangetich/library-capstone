@@ -65,6 +65,51 @@ describe('BookService & ReadingListService (Unit Tests)', () => {
         statusCode: 404,
       });
     });
+
+    it('should paginate books server-side with multi-token search and availableOnly filter', async () => {
+      prismaMock.book.findMany.mockResolvedValue([
+        {
+          id: 'b2',
+          title: 'The Odyssey',
+          author: 'Homer',
+          isbn: 'ATH-0701',
+          category: 'Classics',
+          totalCopies: 3,
+          availableCopies: 2,
+          reviews: [{ rating: 5 }],
+        } as any,
+      ]);
+      prismaMock.book.count.mockResolvedValue(50);
+
+      const res = await bookService.getBooksPaginated({
+        search: 'Odyssey Homer',
+        availableOnly: true,
+        sort: 'title_asc',
+        page: 2,
+        limit: 24,
+      });
+
+      expect(prismaMock.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 24,
+          take: 24,
+          orderBy: [{ title: 'asc' }],
+          where: expect.objectContaining({
+            availableCopies: { gt: 0 },
+            AND: expect.any(Array),
+          }),
+        })
+      );
+      expect(res.books).toHaveLength(1);
+      expect(res.pagination).toEqual({
+        page: 2,
+        limit: 24,
+        total: 50,
+        totalPages: 3,
+        hasNextPage: true,
+        hasPrevPage: true,
+      });
+    });
   });
 
   describe('ReadingListService', () => {

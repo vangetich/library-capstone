@@ -31,6 +31,14 @@ export interface MarginaliaNote {
   createdAt: string;
 }
 
+export interface StudyFolio {
+  id: string;
+  name: string;
+  description?: string | null;
+  bookIds: string[];
+  createdAt: string;
+}
+
 export interface ClassicalWork {
   id: string;
   callNumber: string;

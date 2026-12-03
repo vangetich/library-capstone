@@ -6,8 +6,8 @@ A full-stack Library Management System built with React, TypeScript, Express, Pr
 
 ## Live Deployment & Demo Credentials
 
-- **Frontend (Vercel):** `https://your-app.vercel.app` *(replace with deployed URL)*
-- **Backend API Health Check (Render):** `https://your-api.onrender.com/api/health` *(replace with deployed URL)*
+- **Frontend (Vercel):** https://library-capstone-seven.vercel.app
+- **Backend API Health Check (Render):** https://athenalib-api.onrender.com/api/health
 - **Database:** PostgreSQL (Neon / PostgreSQL 16)
 
 ### Pre-Seeded Demo Accounts
