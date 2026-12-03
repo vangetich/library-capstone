@@ -9,7 +9,9 @@ export const ProtectedRoute: React.FC = () => {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-bronze border-t-transparent" />
+        <div className="animate-pulse border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-6 py-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+          Verifying Ledger Session...
+        </div>
       </div>
     );
   }
@@ -27,7 +29,9 @@ export const AdminRoute: React.FC = () => {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-bronze border-t-transparent" />
+        <div className="animate-pulse border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-6 py-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+          Verifying Ledger Session...
+        </div>
       </div>
     );
   }

@@ -8,6 +8,25 @@
     --font-serif: 'Instrument Serif';
     --font-sans: 'Inter';
     --font-mono: 'JetBrains Mono';
+    --canvas-primary: #F5F2EB;
+    --canvas-secondary: #EAE5DC;
+    --ink-primary: #181715;
+    --ink-secondary: #5E5A53;
+    --hairline-rule: #D4CEC2;
+    --accent-olive: #3F4D3A;
+    --oxblood: #7A2E2A;
+    --scrim: rgba(24, 23, 21, 0.45);
+  }
+
+  .dark {
+    --canvas-primary: #0F1115;
+    --canvas-secondary: #161920;
+    --ink-primary: #F2EFE9;
+    --ink-secondary: #9A958C;
+    --hairline-rule: #262A34;
+    --accent-olive: #6BAF8D;
+    --oxblood: #C96A63;
+    --scrim: rgba(8, 9, 12, 0.65);
   }
 
   html {
@@ -23,6 +42,15 @@
   h2,
   h3 {
     @apply font-serif tracking-tight;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 1px solid var(--accent-olive);
+    outline-offset: 2px;
   }
 }
 
@@ -48,19 +76,27 @@
   }
 
   .athena-card {
-    @apply rounded-[2px] border border-rule bg-canvas/95 transition-colors duration-150 dark:border-obsidian-border dark:bg-obsidian-surface/95;
+    @apply rounded-none border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] transition-colors duration-150;
   }
 
   .athena-input {
-    @apply w-full rounded-[2px] border border-rule bg-canvas px-3.5 py-2 text-sm text-ink transition-colors duration-150 placeholder:text-ink-muted/60 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent dark:border-obsidian-border dark:bg-obsidian dark:text-[#F2EFE9] dark:placeholder:text-stone-500 dark:focus:border-accent-dark dark:focus:ring-accent-dark;
+    @apply w-full rounded-none border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3.5 py-2 text-sm text-[var(--ink-primary)] transition-colors duration-150 placeholder:text-[var(--ink-secondary)]/60 focus:border-[var(--ink-primary)] focus:outline-none;
   }
 
   .athena-btn-primary {
-    @apply inline-flex items-center justify-center rounded-[2px] bg-accent px-5 py-2.5 text-sm font-medium tracking-[0.01em] text-canvas transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 dark:bg-accent-dark dark:text-obsidian dark:hover:bg-[#C9A77F];
+    @apply inline-flex items-center justify-center rounded-none bg-[var(--ink-primary)] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--canvas-primary)] transition-colors duration-150 hover:bg-[var(--accent-olive)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] disabled:opacity-50;
   }
 
   .swiss-btn-ghost {
-    @apply inline-flex items-center justify-center rounded-[2px] border border-rule bg-transparent px-5 py-2.5 text-sm font-medium tracking-[0.01em] text-ink transition-colors duration-150 hover:border-ink hover:bg-surface/60 dark:border-obsidian-border dark:text-[#F2EFE9] dark:hover:border-[#9A958C] dark:hover:bg-white/5;
+    @apply inline-flex items-center justify-center rounded-none border border-[var(--hairline-rule)] bg-transparent px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:bg-surface/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] dark:hover:bg-white/5;
+  }
+
+  .swiss-btn-destructive {
+    @apply inline-flex items-center justify-center rounded-none border border-[var(--hairline-rule)] bg-transparent px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--oxblood)] transition-colors duration-150 hover:border-[var(--oxblood)] hover:bg-[var(--oxblood)] hover:text-[var(--canvas-primary)] focus-visible:border-[var(--oxblood)] focus-visible:bg-[var(--oxblood)] focus-visible:text-[var(--canvas-primary)] focus-visible:outline-none disabled:opacity-50;
+  }
+
+  .swiss-scrim {
+    background-color: var(--scrim);
   }
 
   .swiss-index {
@@ -83,6 +119,10 @@
     animation: athenaDrawerEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  .swiss-modal-enter {
+    animation: swissModalEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   @keyframes athenaSettle {
     from {
       opacity: 0;
@@ -102,6 +142,17 @@
     to {
       opacity: 1;
       transform: translateX(0);
+    }
+  }
+
+  @keyframes swissModalEnter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
 

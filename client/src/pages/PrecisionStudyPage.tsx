@@ -885,7 +885,7 @@ export const PrecisionStudyPage: React.FC = () => {
       {/* + New Catalog Entry Slide-Over Drawer */}
       {showAcquireModal && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-[1px] dark:bg-black/60"
+          className="swiss-scrim fixed inset-0 z-50 flex justify-end"
           onClick={() => setShowAcquireModal(false)}
         >
           <aside
@@ -893,15 +893,15 @@ export const PrecisionStudyPage: React.FC = () => {
             aria-modal="true"
             aria-label="New Catalog Entry"
             onClick={(e) => e.stopPropagation()}
-            className="athena-drawer-enter flex h-full w-full max-w-md flex-col border-l border-stone-300/80 bg-canvas p-6 dark:border-obsidian-border dark:bg-obsidian"
+            className="athena-drawer-enter flex h-full w-full max-w-md flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
           >
-            <div className="mb-5 flex items-center justify-between border-b border-stone-300/80 pb-3 dark:border-obsidian-border">
+            <div className="mb-5 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
               <span className="swiss-index">+ NEW CATALOG ENTRY</span>
               <button
                 type="button"
                 onClick={() => setShowAcquireModal(false)}
                 aria-label="Close entry drawer"
-                className="flex h-7 w-7 items-center justify-center border border-stone-300/80 text-ink-muted hover:border-ink hover:text-ink dark:border-obsidian-border"
+                className="flex h-7 w-7 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
               >
                 <X strokeWidth={1.25} className="h-4 w-4" />
               </button>
@@ -972,9 +972,18 @@ export const PrecisionStudyPage: React.FC = () => {
                   />
                 </FormField>
               </div>
-              <button type="submit" className="athena-btn-primary mt-6 h-11 w-full">
-                Catalog Volume
-              </button>
+              <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowAcquireModal(false)}
+                  className="swiss-btn-ghost h-11"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="athena-btn-primary h-11 flex-1">
+                  Catalog Volume
+                </button>
+              </div>
             </form>
           </aside>
         </div>

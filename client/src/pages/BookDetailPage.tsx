@@ -115,8 +115,16 @@ export const BookDetailPage: React.FC = () => {
 
   if (loading || !book) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-bronze border-t-transparent" />
+      <div className="space-y-8">
+        <div className="h-4 w-32 animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
+        <div className="athena-card grid grid-cols-1 gap-8 p-6 md:grid-cols-3 md:p-8">
+          <div className="h-80 animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
+          <div className="space-y-4 md:col-span-2">
+            <div className="h-5 w-48 animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
+            <div className="h-10 w-3/4 animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
+            <div className="h-24 w-full animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -127,42 +135,41 @@ export const BookDetailPage: React.FC = () => {
     <div className="space-y-8">
       <Link
         to="/catalog"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-bronze-dark dark:text-stone-400 dark:hover:text-bronze-light"
+        className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft strokeWidth={1.25} className="h-3.5 w-3.5" />
         Back to Catalog
       </Link>
 
       {/* Main Book Card */}
       <div className="athena-card grid grid-cols-1 gap-8 p-6 md:grid-cols-3 md:p-8">
-        <div className="overflow-hidden rounded-xl bg-stone-100 dark:bg-obsidian">
+        <div className="overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
           {book.imageUrl ? (
             <img src={book.imageUrl} alt={book.title} className="h-80 w-full object-cover" />
           ) : (
-            <div className="flex h-80 items-center justify-center text-bronze/40">
-              <BookOpen className="h-16 w-16" />
+            <div className="flex h-80 items-center justify-center text-[var(--ink-secondary)]/40">
+              <BookOpen strokeWidth={1.25} className="h-12 w-12" />
             </div>
           )}
         </div>
 
         <div className="flex flex-col md:col-span-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-full bg-bronze/15 px-3 py-1 text-xs font-semibold text-bronze-dark dark:bg-bronze/20 dark:text-bronze-light">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="border border-[var(--hairline-rule)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
               {book.category}
             </span>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                isAvailable
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                  : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
-              }`}
-            >
+            <span className="inline-flex items-center gap-2 border border-[var(--hairline-rule)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+              <span
+                className={`h-1.5 w-1.5 ${
+                  isAvailable ? 'bg-[var(--accent-olive)]' : 'bg-[var(--oxblood)]'
+                }`}
+              />
               {isAvailable
                 ? `${book.availableCopies} of ${book.totalCopies} copies available`
                 : 'Currently Unavailable'}
             </span>
-            <span className="flex items-center gap-1 text-sm font-semibold text-amber-700 dark:text-amber-400">
-              <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
+            <span className="tabular-mono flex items-center gap-1.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+              <Star strokeWidth={1.25} className="h-3.5 w-3.5 fill-accent text-accent" />
               {book.averageRating
                 ? `${book.averageRating} (${book.reviewCount} reviews)`
                 : 'No ratings yet'}
@@ -178,26 +185,26 @@ export const BookDetailPage: React.FC = () => {
           <p className="mt-1 text-xs text-ink-muted/80 dark:text-stone-400">ISBN: {book.isbn}</p>
 
           {(book.era || book.region || book.literaryTradition) && (
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <div className="mt-3 flex flex-wrap gap-2">
               {book.era && (
-                <span className="rounded-lg border border-stonehair bg-parchment px-2.5 py-1 font-medium text-ink-muted dark:border-obsidian-border dark:bg-obsidian dark:text-stone-300">
+                <span className="border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                   Era: {book.era}
                 </span>
               )}
               {book.region && (
-                <span className="rounded-lg border border-stonehair bg-parchment px-2.5 py-1 font-medium text-ink-muted dark:border-obsidian-border dark:bg-obsidian dark:text-stone-300">
+                <span className="border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                   Region: {book.region}
                 </span>
               )}
               {book.literaryTradition && (
-                <span className="rounded-lg border border-stonehair bg-parchment px-2.5 py-1 font-medium text-ink-muted dark:border-obsidian-border dark:bg-obsidian dark:text-stone-300">
+                <span className="border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                   Tradition: {book.literaryTradition}
                 </span>
               )}
             </div>
           )}
 
-          <p className="mt-4 leading-relaxed text-ink/90 dark:text-stone-300">
+          <p className="mt-4 leading-relaxed text-[var(--ink-primary)]/90">
             {book.description || 'No description provided for this title.'}
           </p>
 
@@ -205,28 +212,28 @@ export const BookDetailPage: React.FC = () => {
             <button
               onClick={handleRequestBorrow}
               disabled={!isAvailable || requestingBorrow}
-              className="athena-btn-primary inline-flex h-11 items-center gap-2 rounded-xl px-5"
+              className="athena-btn-primary h-11 gap-2 px-5"
             >
-              <BookCheck className="h-4 w-4" />
+              <BookCheck strokeWidth={1.25} className="h-4 w-4" />
               {requestingBorrow ? 'Submitting...' : 'Request Borrow'}
             </button>
 
             <button
               onClick={handleToggleReadingList}
-              className={`inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors ${
+              className={`h-11 gap-2 px-4 ${
                 isSaved
-                  ? 'border-bronze/50 bg-bronze/10 text-bronze-dark dark:bg-bronze/20 dark:text-bronze-light'
-                  : 'border-stonehair bg-white/80 text-ink hover:border-bronze/50 dark:border-obsidian-border dark:bg-obsidian dark:text-stone-200 dark:hover:border-bronze/50'
+                  ? 'swiss-btn-ghost border-[var(--accent-olive)] text-[var(--accent-olive)]'
+                  : 'swiss-btn-ghost'
               }`}
             >
               {isSaved ? (
                 <>
-                  <BookmarkCheck className="h-4 w-4" />
+                  <BookmarkCheck strokeWidth={1.25} className="h-4 w-4" />
                   Saved in Reading List
                 </>
               ) : (
                 <>
-                  <Bookmark className="h-4 w-4" />
+                  <Bookmark strokeWidth={1.25} className="h-4 w-4" />
                   Add to Reading List
                 </>
               )}
@@ -239,33 +246,36 @@ export const BookDetailPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Submit Review Form */}
         <div className="athena-card p-6">
-          <h2 className="font-serif text-xl font-bold text-ink dark:text-[#F5F1EA]">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            01 / READER ANNOTATION
+          </p>
+          <h2 className="mt-1.5 font-serif text-2xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
             Write a Review
           </h2>
-          <form onSubmit={handleSubmitReview} className="mt-4 space-y-4">
+          <form onSubmit={handleSubmitReview} className="mt-5 space-y-4">
             <FormField label="Rating" helperText="Select 1 to 5 stars.">
-              {/* Matches exact h-11, rounded-xl, border, and focus rhythm of <Input /> */}
-              <div className="flex h-11 items-center justify-between rounded-xl border border-stonehair bg-white/90 px-3.5 shadow-sm backdrop-blur-sm transition-colors focus-within:border-bronze focus-within:ring-2 focus-within:ring-bronze/20 dark:border-obsidian-border dark:bg-obsidian dark:focus-within:border-bronze-light">
+              <div className="flex h-11 items-center justify-between border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3.5 transition-colors focus-within:border-[var(--ink-primary)]">
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
                       onClick={() => setRating(star)}
-                      className="rounded p-0.5 focus:outline-none focus:ring-2 focus:ring-bronze/30"
+                      className="p-0.5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--ink-primary)]"
                       aria-label={`Rate ${star} stars`}
                     >
                       <Star
-                        className={`h-5 w-5 transition-colors ${
+                        strokeWidth={1.25}
+                        className={`h-4 w-4 transition-colors ${
                           star <= rating
-                            ? 'fill-amber-500 text-amber-500'
-                            : 'text-stone-300 dark:text-stone-600'
+                            ? 'fill-accent text-accent'
+                            : 'text-[var(--hairline-rule)]'
                         }`}
                       />
                     </button>
                   ))}
                 </div>
-                <span className="text-xs font-semibold text-ink-muted dark:text-stone-400">
+                <span className="tabular-mono text-xs text-[var(--ink-secondary)]">
                   {rating} / 5
                 </span>
               </div>
@@ -294,7 +304,7 @@ export const BookDetailPage: React.FC = () => {
             <button
               type="submit"
               disabled={submittingReview}
-              className="athena-btn-primary h-11 w-full rounded-xl"
+              className="athena-btn-primary h-11 w-full"
             >
               {submittingReview ? 'Submitting...' : 'Submit Review'}
             </button>

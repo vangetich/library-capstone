@@ -117,18 +117,18 @@ export const AppNavbar: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-rule bg-canvas/90 backdrop-blur-md transition-colors duration-200 dark:border-obsidian-border dark:bg-obsidian/90">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-[var(--hairline-rule)] bg-[var(--canvas-primary)]/95 backdrop-blur-md transition-colors duration-200">
+        <div className="mx-auto flex h-12 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand */}
-          <Link to="/catalog" className="group flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-ink text-canvas transition-colors group-hover:border-accent group-hover:bg-accent dark:border-obsidian-border dark:bg-obsidian-surface dark:text-accent-dark">
-              <BookOpen strokeWidth={1.25} className="h-4 w-4" />
+          <Link to="/catalog" className="group flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--ink-primary)] text-[var(--canvas-primary)] transition-colors group-hover:border-[var(--accent-olive)] group-hover:bg-[var(--accent-olive)]">
+              <BookOpen strokeWidth={1.25} className="h-3.5 w-3.5" />
             </div>
-            <div className="flex flex-col leading-none">
-              <span className="font-serif text-xl font-medium leading-[1.12] tracking-[-0.015em] text-ink dark:text-[#F2EFE9]">
-                Athena<span className="text-accent dark:text-accent-dark">Lib</span>
+            <div className="flex items-baseline gap-2 leading-none">
+              <span className="font-serif text-xl font-medium leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
+                AthenaLib
               </span>
-              <span className="swiss-index text-[10px]">
+              <span className="swiss-index hidden text-[10px] sm:inline">
                 Archive &amp; Study
               </span>
             </div>
@@ -161,9 +161,9 @@ export const AppNavbar: React.FC = () => {
               to="/"
               aria-label="Go to landing page"
               title="Landing page"
-              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted transition-colors hover:border-ink hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9]"
+              className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
             >
-              <Home strokeWidth={1.25} className="h-4 w-4" />
+              <Home strokeWidth={1.25} className="h-3.5 w-3.5" />
             </Link>
 
             <button
@@ -171,35 +171,29 @@ export const AppNavbar: React.FC = () => {
               onClick={() => setDarkMode((prev) => !prev)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={darkMode ? 'Light parchment mode' : 'Obsidian dark mode'}
-              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted transition-colors hover:border-ink hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C] dark:hover:border-[#F2EFE9] dark:hover:text-[#F2EFE9]"
+              className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
             >
               {darkMode ? (
-                <Sun strokeWidth={1.25} className="h-4 w-4" />
+                <Sun strokeWidth={1.25} className="h-3.5 w-3.5" />
               ) : (
-                <Moon strokeWidth={1.25} className="h-4 w-4" />
+                <Moon strokeWidth={1.25} className="h-3.5 w-3.5" />
               )}
             </button>
 
             {user ? (
               <>
-                <div className="flex items-center gap-2 rounded-full border border-stonehair bg-white/80 px-3 py-1.5 text-xs font-medium text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-200">
-                  <UserIcon className="h-3.5 w-3.5 text-bronze dark:text-bronze-light" />
-                  <span>{user.name}</span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      isAdmin
-                        ? 'bg-bronze/20 text-bronze-dark dark:bg-bronze/25 dark:text-bronze-light'
-                        : 'bg-stone-200/80 text-ink-muted dark:bg-white/10 dark:text-stone-300'
-                    }`}
-                  >
+                <div className="flex h-8 items-center gap-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2.5 text-xs text-[var(--ink-primary)]">
+                  <UserIcon strokeWidth={1.25} className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                  <span className="font-sans">{user.name}</span>
+                  <span className="border-l border-[var(--hairline-rule)] pl-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                     {user.role}
                   </span>
                 </div>
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-1.5 rounded-lg border border-stonehair px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-obsidian-border dark:text-stone-300 dark:hover:border-rose-900 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
+                  className="swiss-btn-destructive h-8 gap-1.5 px-2.5"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut strokeWidth={1.25} className="h-3.5 w-3.5" />
                   Logout
                 </button>
               </>
@@ -207,13 +201,13 @@ export const AppNavbar: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Link
                   to="/login"
-                  className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-stone-200/60 hover:text-ink dark:text-stone-300 dark:hover:bg-white/5 dark:hover:text-[#F5F1EA]"
+                  className="swiss-btn-ghost h-8 px-3"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-parchment shadow-sm transition-colors hover:bg-bronze-dark dark:bg-bronze dark:text-obsidian dark:hover:bg-bronze-light"
+                  className="athena-btn-primary h-8 px-3.5"
                 >
                   Register
                 </Link>
@@ -227,7 +221,7 @@ export const AppNavbar: React.FC = () => {
               to="/"
               aria-label="Go to landing page"
               title="Landing page"
-              className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-rule bg-canvas text-ink-muted dark:border-obsidian-border dark:bg-obsidian-surface dark:text-[#9A958C]"
+              className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-secondary)]"
             >
               <Home strokeWidth={1.25} className="h-4 w-4" />
             </Link>
@@ -282,26 +276,26 @@ export const AppNavbar: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
-          className={`fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col border-l border-stonehair bg-[#FAF8F5]/95 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out dark:border-obsidian-border dark:bg-[#0F1115]/95 ${
+          className={`fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] transition-transform duration-150 ease-out ${
             drawerOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
-          <div className="flex h-16 items-center justify-between border-b border-stonehair px-5 dark:border-obsidian-border">
-            <span className="font-serif text-lg font-bold tracking-wide text-ink dark:text-[#F5F1EA]">
-              Athena<span className="text-bronze dark:text-bronze-light">Lib</span>
+          <div className="flex h-12 items-center justify-between border-b border-[var(--hairline-rule)] px-5">
+            <span className="font-serif text-lg font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+              AthenaLib
             </span>
             <button
               ref={closeButtonRef}
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Close navigation menu"
-              className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-stone-200/60 hover:text-ink dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-[#F5F1EA]"
+              className="flex h-7 w-7 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
             >
-              <X className="h-5 w-5" />
+              <X strokeWidth={1.25} className="h-4 w-4" />
             </button>
           </div>
 
-          <nav aria-label="Mobile primary navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          <nav aria-label="Mobile primary navigation" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
@@ -309,10 +303,10 @@ export const AppNavbar: React.FC = () => {
                 onClick={() => setDrawerOpen(false)}
                 className={({ isActive }) => {
                   const active = isRouteActive(item, isActive);
-                  return `flex items-center gap-3 rounded-lg border-l-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+                  return `flex items-center gap-3 border-l-2 px-3 py-2.5 text-sm font-medium transition-colors ${
                     active
-                      ? 'border-bronze bg-bronze/10 text-ink dark:border-bronze-light dark:bg-bronze/15 dark:text-[#F5F1EA]'
-                      : 'border-transparent text-ink-muted hover:bg-stone-200/50 hover:text-ink dark:text-stone-400 dark:hover:bg-white/5 dark:hover:text-[#F5F1EA]'
+                      ? 'border-[var(--accent-olive)] bg-surface/60 text-[var(--ink-primary)] dark:bg-white/[0.04]'
+                      : 'border-transparent text-[var(--ink-secondary)] hover:bg-surface/40 hover:text-[var(--ink-primary)] dark:hover:bg-white/[0.02]'
                   }`;
                 }}
               >
@@ -322,31 +316,25 @@ export const AppNavbar: React.FC = () => {
             ))}
           </nav>
 
-          <div className="border-t border-stonehair p-4 dark:border-obsidian-border">
+          <div className="border-t border-[var(--hairline-rule)] p-4">
             {user ? (
               <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl border border-stonehair bg-white/80 px-3 py-2 text-xs dark:border-obsidian-border dark:bg-obsidian-surface">
+                <div className="flex items-center justify-between border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3 py-2 text-xs">
                   <div className="flex items-center gap-2 truncate">
-                    <UserIcon className="h-3.5 w-3.5 shrink-0 text-bronze dark:text-bronze-light" />
-                    <span className="truncate font-medium text-ink dark:text-stone-200">
+                    <UserIcon strokeWidth={1.25} className="h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
+                    <span className="truncate font-medium text-[var(--ink-primary)]">
                       {user.name}
                     </span>
                   </div>
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      isAdmin
-                        ? 'bg-bronze/20 text-bronze-dark dark:bg-bronze/25 dark:text-bronze-light'
-                        : 'bg-stone-200/80 text-ink-muted dark:bg-white/10 dark:text-stone-300'
-                    }`}
-                  >
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                     {user.role}
                   </span>
                 </div>
                 <button
                   onClick={handleLogout}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                  className="swiss-btn-destructive h-9 w-full gap-2"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut strokeWidth={1.25} className="h-3.5 w-3.5" />
                   Logout ({user.name})
                 </button>
               </div>
@@ -355,14 +343,14 @@ export const AppNavbar: React.FC = () => {
                 <Link
                   to="/login"
                   onClick={() => setDrawerOpen(false)}
-                  className="rounded-lg border border-stonehair py-2 text-center text-sm font-medium text-ink transition-colors hover:border-bronze/50 dark:border-obsidian-border dark:text-[#F5F1EA]"
+                  className="swiss-btn-ghost h-9"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setDrawerOpen(false)}
-                  className="rounded-lg bg-ink py-2 text-center text-sm font-medium text-parchment transition-colors hover:bg-bronze-dark dark:bg-bronze dark:text-obsidian dark:hover:bg-bronze-light"
+                  className="athena-btn-primary h-9"
                 >
                   Register
                 </Link>

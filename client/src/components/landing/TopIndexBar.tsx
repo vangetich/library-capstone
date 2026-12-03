@@ -16,7 +16,7 @@ export const TopIndexBar: React.FC<TopIndexBarProps> = ({
 }) => {
   return (
     <header className="sticky top-0 z-30 border-b border-stone-300/80 bg-canvas/90 backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian/90">
-      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between px-6 lg:px-10">
+      <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between px-6 lg:px-10">
         <Link
           to="/"
           className={`flex items-center gap-2 text-sm font-medium tracking-tight text-ink dark:text-[#F2EFE9] ${FOCUS_RING}`}

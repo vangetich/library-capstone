@@ -109,12 +109,12 @@ export const CommandIndexModal: React.FC<CommandIndexModalProps> = ({
       aria-modal="true"
       aria-label="Command Index Search"
       onKeyDown={handleKeyDown}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-ink/35 px-4 pt-[14vh] backdrop-blur-[1px] dark:bg-black/65"
+      className="swiss-scrim fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh]"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[640px] border border-stone-300/80 bg-canvas dark:border-obsidian-border dark:bg-obsidian"
+        className="swiss-modal-enter w-full max-w-[640px] border border-[var(--hairline-rule)] bg-[var(--canvas-primary)]"
       >
         {/* Search Header */}
         <div className="relative flex h-12 items-center border-b border-stone-300/80 px-4 dark:border-obsidian-border">

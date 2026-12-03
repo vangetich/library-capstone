@@ -42,44 +42,49 @@ export const ReadingListPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">My Reading List</h1>
-        <p className="text-sm text-slate-500">
-          Books you have bookmarked for future reading ({items.length})
+    <div className="space-y-8">
+      <div className="border-b border-[var(--hairline-rule)] pb-5">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+          Saved Folios · <span className="tabular-mono">{items.length}</span> Volumes
+        </p>
+        <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
+          My Reading List
+        </h1>
+        <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+          Volumes bookmarked for future study and reference
         </p>
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-200" />
+        <div className="grid grid-cols-1 border-l border-t border-[var(--hairline-rule)] md:grid-cols-2">
+          {[...Array(4)].map((_, i) => (
+            <div
+              key={i}
+              className="h-32 animate-pulse border-b border-r border-[var(--hairline-rule)] bg-surface/40"
+            />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-          <Bookmark className="mx-auto h-10 w-10 text-slate-300" />
-          <h3 className="mt-3 text-base font-semibold text-slate-800">
-            Your reading list is empty
+        <div className="athena-card p-12 text-center">
+          <Bookmark strokeWidth={1.25} className="mx-auto h-8 w-8 text-[var(--ink-secondary)]/50" />
+          <h3 className="mt-3 font-serif text-2xl font-normal text-[var(--ink-primary)]">
+            No volumes bookmarked in your reading ledger
           </h3>
-          <p className="mt-1 text-sm text-slate-500">
-            Browse the catalog and bookmark books you want to read later.
+          <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+            Browse the catalog and bookmark titles you want to revisit later.
           </p>
-          <Link
-            to="/catalog"
-            className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
+          <Link to="/catalog" className="athena-btn-primary mt-5 h-10">
             Explore Catalog
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 border-l border-t border-[var(--hairline-rule)] bg-[var(--canvas-primary)] md:grid-cols-2">
           {items.map(({ id, book, createdAt }) => (
             <div
               key={id}
-              className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              className="flex items-center gap-4 border-b border-r border-[var(--hairline-rule)] p-5 transition-colors duration-150 hover:bg-surface/40"
             >
-              <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+              <div className="h-24 w-16 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
                 {book.imageUrl ? (
                   <img
                     src={book.imageUrl}
@@ -87,32 +92,35 @@ export const ReadingListPage: React.FC = () => {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full items-center justify-center text-slate-400">
-                    <BookOpen className="h-6 w-6" />
+                  <div className="flex h-full items-center justify-center text-[var(--ink-secondary)]/50">
+                    <BookOpen strokeWidth={1.25} className="h-5 w-5" />
                   </div>
                 )}
               </div>
 
               <div className="min-w-0 flex-1">
-                <span className="text-xs font-medium text-indigo-600">{book.category}</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                  {book.category}
+                </span>
                 <Link
                   to={`/books/${book.id}`}
-                  className="block truncate text-base font-bold text-slate-900 hover:text-indigo-600"
+                  className="mt-0.5 block truncate font-serif text-xl font-normal leading-snug tracking-[-0.01em] text-[var(--ink-primary)] hover:underline"
                 >
                   {book.title}
                 </Link>
-                <p className="text-xs text-slate-500">{book.author}</p>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="text-xs text-[var(--ink-secondary)]">{book.author}</p>
+                <p className="tabular-mono mt-1.5 font-mono text-[10px] text-[var(--ink-secondary)]/80">
                   Saved {new Date(createdAt).toLocaleDateString()}
                 </p>
               </div>
 
               <button
                 onClick={() => handleRemove(book.id)}
-                className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                className="swiss-btn-destructive h-8 w-8 p-0"
                 title="Remove from Reading List"
+                aria-label={`Remove ${book.title} from reading list`}
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 strokeWidth={1.25} className="h-3.5 w-3.5" />
               </button>
             </div>
           ))}

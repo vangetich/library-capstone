@@ -54,20 +54,20 @@ export const RegisterPage: React.FC = () => {
     <div className="mx-auto max-w-md pt-6">
       <div className="athena-card p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-bronze/30 bg-ink text-parchment dark:border-bronze/40 dark:bg-bronze/20 dark:text-bronze-light">
-            <BookOpen className="h-6 w-6" />
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-primary)]">
+            <BookOpen strokeWidth={1.25} className="h-5 w-5" />
           </div>
-          <h1 className="font-serif text-3xl font-bold text-ink dark:text-[#F5F1EA]">
+          <h1 className="font-serif text-3xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
             Create your account
           </h1>
-          <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
+          <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
             Join AthenaLib to borrow books and reserve study spaces
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="mb-4 flex items-center gap-2 border border-[var(--oxblood)] bg-[var(--canvas-primary)] p-3 font-mono text-[11px] text-[var(--oxblood)]">
+            <AlertCircle strokeWidth={1.25} className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -128,17 +128,17 @@ export const RegisterPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="athena-btn-primary h-11 w-full rounded-xl"
+            className="athena-btn-primary h-11 w-full"
           >
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-ink-muted dark:text-stone-400">
+        <p className="mt-6 text-center text-sm text-[var(--ink-secondary)]">
           Already have an account?{' '}
           <Link
             to="/login"
-            className="font-semibold text-bronze-dark hover:text-bronze dark:text-bronze-light"
+            className="font-medium text-[var(--ink-primary)] underline decoration-[var(--hairline-rule)] underline-offset-4 hover:decoration-[var(--ink-primary)]"
           >
             Sign in
           </Link>

@@ -125,24 +125,27 @@ export const BookingsPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Booking Form */}
         <div className="athena-card p-6 lg:col-span-2">
-          <h2 className="font-serif text-xl font-bold text-ink dark:text-[#F5F1EA]">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            01 / SPACE &amp; SCHEDULE
+          </p>
+          <h2 className="mt-1.5 font-serif text-2xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
             New Space Reservation
           </h2>
 
           {conflictError && (
             <div
               role="alert"
-              className="mt-4 flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+              className="mt-4 flex items-center gap-2.5 border border-[var(--oxblood)] bg-[var(--canvas-primary)] px-3.5 py-2.5 font-mono text-[11px] text-[var(--oxblood)]"
             >
-              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+              <AlertCircle strokeWidth={1.25} className="h-4 w-4 shrink-0" />
               <span>{conflictError}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-6">
             {/* Room Selection Grid */}
             <FormField label="Select Space">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-0 border-l border-t border-[var(--hairline-rule)] sm:grid-cols-2">
                 {ROOMS.map((room) => (
                   <button
                     key={room.name}
@@ -151,31 +154,37 @@ export const BookingsPage: React.FC = () => {
                       setRoomName(room.name);
                       setConflictError('');
                     }}
-                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                    className={`flex items-start gap-3 border-b border-r border-[var(--hairline-rule)] p-3.5 text-left transition-colors duration-150 ${
                       roomName === room.name
-                        ? 'border-bronze bg-bronze/10 ring-1 ring-bronze dark:border-bronze-light dark:bg-bronze/15 dark:ring-bronze-light'
-                        : 'border-stonehair bg-white/70 hover:border-bronze/40 dark:border-obsidian-border dark:bg-obsidian/70 dark:hover:border-bronze/40'
+                        ? 'bg-surface/70 text-[var(--ink-primary)] dark:bg-white/[0.06]'
+                        : 'bg-[var(--canvas-primary)] hover:bg-surface/40 dark:hover:bg-white/[0.02]'
                     }`}
                   >
                     <DoorOpen
-                      className={`mt-0.5 h-5 w-5 shrink-0 ${
+                      strokeWidth={1.25}
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
                         roomName === room.name
-                          ? 'text-bronze-dark dark:text-bronze-light'
-                          : 'text-ink-muted dark:text-stone-400'
+                          ? 'text-[var(--accent-olive)]'
+                          : 'text-[var(--ink-secondary)]'
                       }`}
                     />
-                    <div>
-                      <p className="text-sm font-semibold text-ink dark:text-[#F5F1EA]">
-                        {room.name}
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-[var(--ink-primary)]">{room.name}</p>
+                        {roomName === room.name && (
+                          <span className="h-1.5 w-1.5 bg-[var(--accent-olive)]" />
+                        )}
+                      </div>
+                      <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+                        {room.capacity}
                       </p>
-                      <p className="text-xs text-ink-muted dark:text-stone-400">{room.capacity}</p>
                     </div>
                   </button>
                 ))}
               </div>
             </FormField>
 
-            {/* Standardized Date & Time Inputs (uniform h-11, rounded-xl, border, ring) */}
+            {/* Standardized Date & Time Inputs */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField label="Date" htmlFor="bookingDate" helperText="Local reservation day.">
                 <Input
@@ -226,41 +235,46 @@ export const BookingsPage: React.FC = () => {
               </FormField>
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="athena-btn-primary h-11 w-full rounded-xl sm:w-auto sm:px-6"
-            >
-              {submitting ? 'Checking Availability...' : 'Confirm Reservation'}
-            </button>
+            <div className="border-t border-[var(--hairline-rule)] pt-4">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="athena-btn-primary h-11 w-full sm:w-auto sm:px-6"
+              >
+                {submitting ? 'Checking Availability...' : 'Confirm Reservation'}
+              </button>
+            </div>
           </form>
         </div>
 
         {/* Occupied Slots Preview for Selected Room & Date */}
         <div className="athena-card p-6">
-          <h3 className="font-serif text-lg font-bold text-ink dark:text-[#F5F1EA]">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            02 / AVAILABILITY
+          </p>
+          <h3 className="mt-1.5 font-serif text-xl font-normal leading-[1.12] text-[var(--ink-primary)]">
             Occupied Slots
           </h3>
-          <p className="mt-0.5 text-xs text-ink-muted dark:text-stone-400">
-            {roomName} on {new Date(`${bookingDate}T00:00:00`).toLocaleDateString()}
+          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-secondary)]">
+            {roomName} · {new Date(`${bookingDate}T00:00:00`).toLocaleDateString()}
           </p>
 
           <div className="mt-4 space-y-2.5">
             {roomSchedule.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 p-4 text-center text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+              <div className="border border-dashed border-[var(--accent-olive)]/50 bg-[var(--canvas-primary)] p-4 text-center font-mono text-[11px] text-[var(--accent-olive)]">
                 All time slots are currently open for this room and date.
               </div>
             ) : (
               roomSchedule.map((slot) => (
                 <div
                   key={slot.id}
-                  className="flex items-center justify-between rounded-xl border border-bronze/30 bg-bronze/10 px-3.5 py-2.5 text-xs dark:border-bronze/40 dark:bg-bronze/15"
+                  className="flex items-center justify-between border border-[var(--hairline-rule)] bg-surface/40 px-3.5 py-2.5 text-xs"
                 >
-                  <span className="flex items-center gap-1.5 font-semibold text-ink dark:text-[#F5F1EA]">
-                    <Clock className="h-3.5 w-3.5 text-bronze dark:text-bronze-light" />
+                  <span className="tabular-mono flex items-center gap-1.5 text-[var(--ink-primary)]">
+                    <Clock strokeWidth={1.25} className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                     {formatTime(slot.startTime)} – {formatTime(slot.endTime)}
                   </span>
-                  <span className="rounded bg-bronze/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-bronze-dark dark:text-bronze-light">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                     Reserved
                   </span>
                 </div>
@@ -272,14 +286,14 @@ export const BookingsPage: React.FC = () => {
 
       {/* User's Booking History */}
       <div className="space-y-4">
-        <h2 className="font-serif text-xl font-bold text-ink dark:text-[#F5F1EA]">
-          My Reservations ({myBookings.length})
+        <h2 className="font-serif text-2xl font-normal leading-[1.12] text-[var(--ink-primary)]">
+          My Reservations (<span className="tabular-mono">{myBookings.length}</span>)
         </h2>
 
         {loading ? (
-          <div className="h-24 animate-pulse rounded-2xl bg-stone-200/70 dark:bg-obsidian-surface" />
+          <div className="h-24 animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
         ) : myBookings.length === 0 ? (
-          <div className="athena-card p-8 text-center text-sm text-ink-muted dark:text-stone-400">
+          <div className="athena-card p-8 text-center text-sm text-[var(--ink-secondary)]">
             You haven&apos;t reserved any study rooms yet.
           </div>
         ) : (
@@ -287,26 +301,20 @@ export const BookingsPage: React.FC = () => {
             {myBookings.map((b) => (
               <div key={b.id} className="athena-card flex items-center justify-between p-4">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-ink dark:text-[#F5F1EA]">{b.roomName}</span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        b.status === 'CONFIRMED'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                          : 'bg-stone-200/80 text-ink-muted dark:bg-white/10 dark:text-stone-400'
-                      }`}
-                    >
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-medium text-[var(--ink-primary)]">{b.roomName}</span>
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                       {b.status === 'CONFIRMED' ? (
-                        <CheckCircle2 className="h-3 w-3" />
+                        <CheckCircle2 strokeWidth={1.25} className="h-3 w-3 text-[var(--accent-olive)]" />
                       ) : (
-                        <XCircle className="h-3 w-3" />
+                        <XCircle strokeWidth={1.25} className="h-3 w-3 text-[var(--ink-secondary)]" />
                       )}
                       {b.status}
                     </span>
                   </div>
 
-                  <p className="flex items-center gap-1.5 text-xs text-ink-muted dark:text-stone-400">
-                    <Calendar className="h-3.5 w-3.5 text-bronze dark:text-bronze-light" />
+                  <p className="tabular-mono flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+                    <Calendar strokeWidth={1.25} className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                     {new Date(b.bookingDate).toLocaleDateString()} • {formatTime(b.startTime)} –{' '}
                     {formatTime(b.endTime)}
                   </p>
@@ -315,7 +323,7 @@ export const BookingsPage: React.FC = () => {
                 {b.status === 'CONFIRMED' && (
                   <button
                     onClick={() => handleCancel(b.id)}
-                    className="rounded-lg border border-stonehair px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-obsidian-border dark:text-stone-300 dark:hover:border-rose-900 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
+                    className="swiss-btn-destructive h-8 px-3"
                   >
                     Cancel
                   </button>

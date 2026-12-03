@@ -46,6 +46,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const [showAddBook, setShowAddBook] = useState(false);
+  const [pendingDeleteBook, setPendingDeleteBook] = useState<Book | null>(null);
+  const [pendingCancelBooking, setPendingCancelBooking] = useState<any | null>(null);
   const [bookErrors, setBookErrors] = useState<Record<string, string>>({});
   const [newBook, setNewBook] = useState({
     title: '',
@@ -159,36 +161,125 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const pendingCount = borrows.filter((b) => b.status === 'PENDING').length;
+  const activeLoansCount = borrows.filter((b) => b.status === 'APPROVED').length;
+  const overdueCount = borrows.filter(
+    (b) => b.status === 'APPROVED' && b.dueDate && new Date(b.dueDate) < new Date()
+  ).length;
+  const totalAvailableCopies = books.reduce((sum, b) => sum + (b.availableCopies ?? 0), 0);
+  const confirmedBookingsCount = bookings.filter((b) => b.status === 'CONFIRMED').length;
+
+  const recentAuditEvents = [
+    ...borrows.map((req) => ({
+      id: `borrow-${req.id}`,
+      timestamp: req.requestDate || req.createdAt,
+      message: `${req.user?.name || 'Member'} — ${req.book?.title || 'Volume'} (${req.status.toLowerCase()})`,
+      tone:
+        req.status === 'APPROVED'
+          ? 'olive'
+          : req.status === 'PENDING'
+          ? 'ochre'
+          : req.status === 'REJECTED'
+          ? 'oxblood'
+          : 'neutral',
+    })),
+    ...bookings.map((b) => ({
+      id: `booking-${b.id}`,
+      timestamp: b.bookingDate || b.startTime,
+      message: `${b.user?.name || 'Reader'} reserved ${b.roomName}`,
+      tone: b.status === 'CONFIRMED' ? 'olive' : 'neutral',
+    })),
+  ]
+    .filter((ev) => ev.timestamp)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 6);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
-      <div className="border-b border-stonehair/80 pb-5 dark:border-obsidian-border">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-bronze dark:text-bronze-light">
-          Administration
+      <div className="border-b border-[var(--hairline-rule)] pb-5">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+          Administration · Ledger Control
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-bold text-ink dark:text-[#F5F1EA]">
+        <h1 className="mt-1.5 font-serif text-4xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
           Admin Dashboard
         </h1>
-        <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
+        <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
           Manage borrow approvals, catalog inventory, study room reservations, and user roles
         </p>
       </div>
 
+      {/* Exposed-Grid Metric Strip */}
+      <section
+        aria-label="Operational Telemetry"
+        className="grid grid-cols-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] divide-y divide-[var(--hairline-rule)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+      >
+        <div className="p-5">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            TOTAL VOLUMES
+          </p>
+          <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
+            {loading ? '—' : books.length}
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+            <span className="tabular-mono">{totalAvailableCopies}</span> copies available on shelf
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            ACTIVE LOANS
+          </p>
+          <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
+            {loading ? '—' : activeLoansCount}
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+            <span className="tabular-mono">{pendingCount}</span> pending review
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            OVERDUE ITEMS
+          </p>
+          <p
+            className={`tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] ${
+              overdueCount > 0 ? 'text-[var(--oxblood)]' : 'text-[var(--ink-primary)]'
+            }`}
+          >
+            {loading ? '—' : overdueCount}
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+            {overdueCount === 0 ? 'All circulating loans current' : 'Requires return follow-up'}
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+            REGISTERED READERS
+          </p>
+          <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
+            {loading ? '—' : users.length}
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
+            <span className="tabular-mono">{confirmedBookingsCount}</span> active study reservations
+          </p>
+        </div>
+      </section>
+
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-stonehair pb-3 dark:border-obsidian-border">
+      <div className="flex flex-wrap gap-6 border-b border-[var(--hairline-rule)]">
         <button
           onClick={() => setActiveTab('borrows')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
             activeTab === 'borrows'
-              ? 'bg-ink text-parchment dark:bg-bronze dark:text-obsidian'
-              : 'border border-stonehair bg-white/80 text-ink-muted hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:text-[#F5F1EA]'
+              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
+              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          <Clock className="h-4 w-4" />
+          <Clock strokeWidth={1.25} className="h-3.5 w-3.5" />
           Borrow Requests
           {pendingCount > 0 && (
-            <span className="rounded-full bg-bronze px-2 py-0.5 text-xs font-bold text-parchment dark:bg-obsidian dark:text-bronze-light">
+            <span className="tabular-mono border border-[var(--hairline-rule)] px-1.5 py-0.5 text-[10px] text-[var(--ink-primary)]">
               {pendingCount}
             </span>
           )}
@@ -196,88 +287,97 @@ export const AdminDashboardPage: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('books')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
             activeTab === 'books'
-              ? 'bg-ink text-parchment dark:bg-bronze dark:text-obsidian'
-              : 'border border-stonehair bg-white/80 text-ink-muted hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:text-[#F5F1EA]'
+              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
+              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          <BookOpen className="h-4 w-4" />
-          Books ({books.length})
+          <BookOpen strokeWidth={1.25} className="h-3.5 w-3.5" />
+          Books (<span className="tabular-mono">{books.length}</span>)
         </button>
 
         <button
           onClick={() => setActiveTab('bookings')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
             activeTab === 'bookings'
-              ? 'bg-ink text-parchment dark:bg-bronze dark:text-obsidian'
-              : 'border border-stonehair bg-white/80 text-ink-muted hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:text-[#F5F1EA]'
+              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
+              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          <Calendar className="h-4 w-4" />
-          Bookings ({bookings.length})
+          <Calendar strokeWidth={1.25} className="h-3.5 w-3.5" />
+          Bookings (<span className="tabular-mono">{bookings.length}</span>)
         </button>
 
         <button
           onClick={() => setActiveTab('users')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
             activeTab === 'users'
-              ? 'bg-ink text-parchment dark:bg-bronze dark:text-obsidian'
-              : 'border border-stonehair bg-white/80 text-ink-muted hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:text-[#F5F1EA]'
+              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
+              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          <Users className="h-4 w-4" />
-          Users ({users.length})
+          <Users strokeWidth={1.25} className="h-3.5 w-3.5" />
+          Users (<span className="tabular-mono">{users.length}</span>)
         </button>
       </div>
 
       {loading ? (
-        <div className="h-64 animate-pulse rounded-2xl bg-stone-200/70 dark:bg-obsidian-surface" />
+        <div className="divide-y divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] bg-[var(--canvas-primary)]">
+          <div className="h-11 bg-surface/40" />
+          {[...Array(4)].map((_, idx) => (
+            <div key={idx} className="h-14 animate-pulse bg-surface/20" />
+          ))}
+        </div>
       ) : (
         <>
           {/* TAB 1: BORROW MANAGEMENT */}
           {activeTab === 'borrows' && (
             <div className="athena-card overflow-hidden">
-              <div className="overflow-x-auto">
+              {borrows.length === 0 ? (
+                <div className="p-10 text-center font-mono text-xs text-[var(--ink-secondary)]">
+                  No borrow requests recorded in this ledger.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-stonehair bg-parchment/80 text-xs uppercase tracking-wider text-ink-muted dark:border-obsidian-border dark:bg-obsidian/80 dark:text-stone-400">
+                  <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     <tr>
-                      <th className="px-5 py-3.5">Member</th>
-                      <th className="px-5 py-3.5">Book</th>
-                      <th className="px-5 py-3.5">Stock</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
+                      <th className="px-5 py-3.5 font-medium">Member</th>
+                      <th className="px-5 py-3.5 font-medium">Book</th>
+                      <th className="px-5 py-3.5 font-medium">Stock</th>
+                      <th className="px-5 py-3.5 font-medium">Status</th>
+                      <th className="px-5 py-3.5 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stonehair/70 dark:divide-obsidian-border">
+                  <tbody className="divide-y divide-[var(--hairline-rule)]">
                     {borrows.map((req) => (
-                      <tr key={req.id} className="hover:bg-parchment/50 dark:hover:bg-white/[0.02]">
+                      <tr key={req.id} className="transition-colors duration-150 hover:bg-surface/40">
                         <td className="px-5 py-4">
-                          <p className="font-semibold text-ink dark:text-[#F5F1EA]">
-                            {req.user.name}
-                          </p>
-                          <p className="text-xs text-ink-muted dark:text-stone-400">
+                          <p className="font-medium text-[var(--ink-primary)]">{req.user.name}</p>
+                          <p className="font-mono text-[11px] text-[var(--ink-secondary)]">
                             {req.user.email}
                           </p>
                         </td>
-                        <td className="px-5 py-4 font-medium text-ink dark:text-stone-200">
+                        <td className="px-5 py-4 font-serif text-lg leading-snug text-[var(--ink-primary)]">
                           {req.book.title}
                         </td>
-                        <td className="px-5 py-4 text-xs text-ink-muted dark:text-stone-400">
+                        <td className="tabular-mono px-5 py-4 text-xs text-[var(--ink-secondary)]">
                           {req.book.availableCopies} / {req.book.totalCopies}
                         </td>
                         <td className="px-5 py-4">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              req.status === ('PENDING' as BorrowStatus)
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                                : req.status === 'APPROVED'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                                : req.status === 'REJECTED'
-                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
-                                : 'bg-stone-200/80 text-ink-muted dark:bg-white/10 dark:text-stone-300'
-                            }`}
-                          >
+                          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                            <span
+                              className={`h-1.5 w-1.5 ${
+                                req.status === ('PENDING' as BorrowStatus)
+                                  ? 'bg-accent'
+                                  : req.status === 'APPROVED'
+                                  ? 'bg-[var(--accent-olive)]'
+                                  : req.status === 'REJECTED'
+                                  ? 'bg-[var(--oxblood)]'
+                                  : 'border border-[var(--ink-secondary)]'
+                              }`}
+                            />
                             {req.status}
                           </span>
                         </td>
@@ -286,21 +386,21 @@ export const AdminDashboardPage: React.FC = () => {
                             <div className="inline-flex gap-2">
                               <button
                                 onClick={() => handleBorrowDecision(req.id, 'approve')}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                                className="athena-btn-primary h-8 gap-1.5 px-3"
                               >
-                                <Check className="h-3.5 w-3.5" />
+                                <Check strokeWidth={1.25} className="h-3.5 w-3.5" />
                                 Approve
                               </button>
                               <button
                                 onClick={() => handleBorrowDecision(req.id, 'reject')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+                                className="swiss-btn-destructive h-8 gap-1.5 px-3"
                               >
-                                <X className="h-3.5 w-3.5" />
+                                <X strokeWidth={1.25} className="h-3.5 w-3.5" />
                                 Reject
                               </button>
                             </div>
                           ) : (
-                            <span className="text-xs text-ink-muted/70 dark:text-stone-500">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]/70">
                               Processed
                             </span>
                           )}
@@ -309,19 +409,24 @@ export const AdminDashboardPage: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* TAB 2: BOOK MANAGEMENT */}
           {activeTab === 'books' && (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div className="flex justify-end">
                 <button
                   onClick={() => setShowAddBook(!showAddBook)}
-                  className="athena-btn-primary inline-flex h-10 items-center gap-2 rounded-xl"
+                  className={showAddBook ? 'swiss-btn-ghost h-10 gap-2' : 'athena-btn-primary h-10 gap-2'}
                 >
-                  <Plus className="h-4 w-4" />
+                  {showAddBook ? (
+                    <X strokeWidth={1.25} className="h-3.5 w-3.5" />
+                  ) : (
+                    <Plus strokeWidth={1.25} className="h-3.5 w-3.5" />
+                  )}
                   {showAddBook ? 'Close Form' : 'Add New Book'}
                 </button>
               </div>
@@ -329,158 +434,210 @@ export const AdminDashboardPage: React.FC = () => {
               {showAddBook && (
                 <form
                   onSubmit={handleCreateBook}
-                  className="athena-card grid grid-cols-1 gap-4 p-6 sm:grid-cols-2"
+                  className="athena-card swiss-modal-enter divide-y divide-[var(--hairline-rule)]"
                 >
-                  <FormField label="Book Title" htmlFor="bookTitle" error={bookErrors.title}>
-                    <Input
-                      id="bookTitle"
-                      required
-                      placeholder="e.g. Clean Architecture"
-                      value={newBook.title}
-                      hasError={Boolean(bookErrors.title)}
-                      onChange={(e) => {
-                        setNewBook({ ...newBook, title: e.target.value });
-                        setBookErrors((prev) => ({ ...prev, title: '' }));
-                      }}
-                    />
-                  </FormField>
+                  {/* 01 / BIBLIOGRAPHIC */}
+                  <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
+                    <div className="md:col-span-4">
+                      <div className="md:sticky md:top-20">
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                          01 / BIBLIOGRAPHIC
+                        </p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                          Canonical title, primary author attribution, and standard ISBN identifier.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-8">
+                      <FormField
+                        label="Book Title"
+                        htmlFor="bookTitle"
+                        error={bookErrors.title}
+                        className="sm:col-span-2"
+                      >
+                        <Input
+                          id="bookTitle"
+                          required
+                          placeholder="e.g. Clean Architecture"
+                          value={newBook.title}
+                          hasError={Boolean(bookErrors.title)}
+                          onChange={(e) => {
+                            setNewBook({ ...newBook, title: e.target.value });
+                            setBookErrors((prev) => ({ ...prev, title: '' }));
+                          }}
+                        />
+                      </FormField>
 
-                  <FormField label="Author" htmlFor="bookAuthor" error={bookErrors.author}>
-                    <Input
-                      id="bookAuthor"
-                      required
-                      placeholder="e.g. Robert C. Martin"
-                      value={newBook.author}
-                      hasError={Boolean(bookErrors.author)}
-                      onChange={(e) => {
-                        setNewBook({ ...newBook, author: e.target.value });
-                        setBookErrors((prev) => ({ ...prev, author: '' }));
-                      }}
-                    />
-                  </FormField>
+                      <FormField label="Author" htmlFor="bookAuthor" error={bookErrors.author}>
+                        <Input
+                          id="bookAuthor"
+                          required
+                          placeholder="e.g. Robert C. Martin"
+                          value={newBook.author}
+                          hasError={Boolean(bookErrors.author)}
+                          onChange={(e) => {
+                            setNewBook({ ...newBook, author: e.target.value });
+                            setBookErrors((prev) => ({ ...prev, author: '' }));
+                          }}
+                        />
+                      </FormField>
 
-                  <FormField
-                    label="ISBN"
-                    htmlFor="bookIsbn"
-                    helperText="Unique ISBN-10 or ISBN-13 identifier."
-                    error={bookErrors.isbn}
-                  >
-                    <Input
-                      id="bookIsbn"
-                      required
-                      placeholder="978-0132350884"
-                      value={newBook.isbn}
-                      hasError={Boolean(bookErrors.isbn)}
-                      onChange={(e) => {
-                        setNewBook({ ...newBook, isbn: e.target.value });
-                        setBookErrors((prev) => ({ ...prev, isbn: '' }));
-                      }}
-                    />
-                  </FormField>
+                      <FormField
+                        label="ISBN"
+                        htmlFor="bookIsbn"
+                        helperText="Unique ISBN-10 or ISBN-13 identifier."
+                        error={bookErrors.isbn}
+                      >
+                        <Input
+                          id="bookIsbn"
+                          required
+                          placeholder="978-0132350884"
+                          value={newBook.isbn}
+                          hasError={Boolean(bookErrors.isbn)}
+                          onChange={(e) => {
+                            setNewBook({ ...newBook, isbn: e.target.value });
+                            setBookErrors((prev) => ({ ...prev, isbn: '' }));
+                          }}
+                        />
+                      </FormField>
+                    </div>
+                  </div>
 
-                  <FormField label="Category" htmlFor="bookCategory">
-                    <Select
-                      id="bookCategory"
-                      value={newBook.category}
-                      onChange={(e) => setNewBook({ ...newBook, category: e.target.value })}
+                  {/* 02 / TAXONOMY & ERA */}
+                  <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
+                    <div className="md:col-span-4">
+                      <div className="md:sticky md:top-20">
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                          02 / TAXONOMY &amp; COPIES
+                        </p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                          Shelf classification and initial circulating copy count.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-8">
+                      <FormField label="Category" htmlFor="bookCategory">
+                        <Select
+                          id="bookCategory"
+                          value={newBook.category}
+                          onChange={(e) => setNewBook({ ...newBook, category: e.target.value })}
+                        >
+                          {BOOK_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </Select>
+                      </FormField>
+
+                      <FormField
+                        label="Total Copies"
+                        htmlFor="bookCopies"
+                        error={bookErrors.totalCopies}
+                      >
+                        <Input
+                          id="bookCopies"
+                          type="number"
+                          min={1}
+                          required
+                          value={newBook.totalCopies}
+                          hasError={Boolean(bookErrors.totalCopies)}
+                          onChange={(e) =>
+                            setNewBook({ ...newBook, totalCopies: Number(e.target.value) })
+                          }
+                        />
+                      </FormField>
+                    </div>
+                  </div>
+
+                  {/* 03 / COPIES & PROVENANCE */}
+                  <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
+                    <div className="md:col-span-4">
+                      <div className="md:sticky md:top-20">
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                          03 / COVER &amp; SYNOPSIS
+                        </p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                          Optional cover plate URL and archival synopsis for the catalog card.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:col-span-8">
+                      <FormField
+                        label="Cover Image URL"
+                        htmlFor="bookImageUrl"
+                        helperText="Optional HTTPS image URL."
+                      >
+                        <Input
+                          id="bookImageUrl"
+                          type="url"
+                          placeholder="https://images.unsplash.com/..."
+                          value={newBook.imageUrl}
+                          onChange={(e) => setNewBook({ ...newBook, imageUrl: e.target.value })}
+                        />
+                      </FormField>
+
+                      <FormField label="Description" htmlFor="bookDescription">
+                        <Textarea
+                          id="bookDescription"
+                          rows={3}
+                          placeholder="Brief synopsis of the book..."
+                          value={newBook.description}
+                          onChange={(e) => setNewBook({ ...newBook, description: e.target.value })}
+                        />
+                      </FormField>
+                    </div>
+                  </div>
+
+                  {/* Action Hierarchy */}
+                  <div className="flex flex-wrap items-center justify-end gap-3 bg-surface/30 px-6 py-4">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddBook(false)}
+                      className="swiss-btn-ghost h-10"
                     >
-                      {BOOK_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-
-                  <FormField
-                    label="Total Copies"
-                    htmlFor="bookCopies"
-                    error={bookErrors.totalCopies}
-                  >
-                    <Input
-                      id="bookCopies"
-                      type="number"
-                      min={1}
-                      required
-                      value={newBook.totalCopies}
-                      hasError={Boolean(bookErrors.totalCopies)}
-                      onChange={(e) =>
-                        setNewBook({ ...newBook, totalCopies: Number(e.target.value) })
-                      }
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Cover Image URL"
-                    htmlFor="bookImageUrl"
-                    helperText="Optional HTTPS image URL."
-                  >
-                    <Input
-                      id="bookImageUrl"
-                      type="url"
-                      placeholder="https://images.unsplash.com/..."
-                      value={newBook.imageUrl}
-                      onChange={(e) => setNewBook({ ...newBook, imageUrl: e.target.value })}
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Description"
-                    htmlFor="bookDescription"
-                    className="sm:col-span-2"
-                  >
-                    <Textarea
-                      id="bookDescription"
-                      rows={3}
-                      placeholder="Brief synopsis of the book..."
-                      value={newBook.description}
-                      onChange={(e) => setNewBook({ ...newBook, description: e.target.value })}
-                    />
-                  </FormField>
-
-                  <button
-                    type="submit"
-                    className="athena-btn-primary h-11 rounded-xl sm:col-span-2"
-                  >
-                    Save Book to Catalog
-                  </button>
+                      Cancel
+                    </button>
+                    <button type="submit" className="athena-btn-primary h-10">
+                      Save Book to Catalog
+                    </button>
+                  </div>
                 </form>
               )}
 
               <div className="athena-card overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-stonehair bg-parchment/80 text-xs uppercase tracking-wider text-ink-muted dark:border-obsidian-border dark:bg-obsidian/80 dark:text-stone-400">
+                    <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                       <tr>
-                        <th className="px-5 py-3.5">Title</th>
-                        <th className="px-5 py-3.5">Author</th>
-                        <th className="px-5 py-3.5">Category</th>
-                        <th className="px-5 py-3.5">Available / Total</th>
-                        <th className="px-5 py-3.5 text-right">Actions</th>
+                        <th className="px-5 py-3.5 font-medium">Title</th>
+                        <th className="px-5 py-3.5 font-medium">Author</th>
+                        <th className="px-5 py-3.5 font-medium">Category</th>
+                        <th className="px-5 py-3.5 font-medium">Available / Total</th>
+                        <th className="px-5 py-3.5 text-right font-medium">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stonehair/70 dark:divide-obsidian-border">
+                    <tbody className="divide-y divide-[var(--hairline-rule)]">
                       {books.map((book) => (
-                        <tr key={book.id}>
-                          <td className="px-5 py-3.5 font-semibold text-ink dark:text-[#F5F1EA]">
+                        <tr key={book.id} className="transition-colors duration-150 hover:bg-surface/40">
+                          <td className="px-5 py-3.5 font-serif text-lg leading-snug text-[var(--ink-primary)]">
                             {book.title}
                           </td>
-                          <td className="px-5 py-3.5 text-ink-muted dark:text-stone-400">
-                            {book.author}
-                          </td>
-                          <td className="px-5 py-3.5 text-xs font-medium text-bronze dark:text-bronze-light">
+                          <td className="px-5 py-3.5 text-[var(--ink-secondary)]">{book.author}</td>
+                          <td className="px-5 py-3.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
                             {book.category}
                           </td>
-                          <td className="px-5 py-3.5 font-medium text-ink dark:text-stone-200">
+                          <td className="tabular-mono px-5 py-3.5 text-xs text-[var(--ink-primary)]">
                             {book.availableCopies} / {book.totalCopies}
                           </td>
                           <td className="px-5 py-3.5 text-right">
                             <button
-                              onClick={() => handleDeleteBook(book.id)}
-                              className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-stone-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
+                              onClick={() => setPendingDeleteBook(book)}
+                              className="swiss-btn-destructive h-8 w-8 p-0"
                               title="Delete Book"
+                              aria-label={`Delete ${book.title}`}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 strokeWidth={1.25} className="h-3.5 w-3.5" />
                             </button>
                           </td>
                         </tr>
@@ -497,25 +654,23 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="athena-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-stonehair bg-parchment/80 text-xs uppercase tracking-wider text-ink-muted dark:border-obsidian-border dark:bg-obsidian/80 dark:text-stone-400">
+                  <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     <tr>
-                      <th className="px-5 py-3.5">Room</th>
-                      <th className="px-5 py-3.5">Reserved By</th>
-                      <th className="px-5 py-3.5">Date &amp; Time</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
+                      <th className="px-5 py-3.5 font-medium">Room</th>
+                      <th className="px-5 py-3.5 font-medium">Reserved By</th>
+                      <th className="px-5 py-3.5 font-medium">Date &amp; Time</th>
+                      <th className="px-5 py-3.5 font-medium">Status</th>
+                      <th className="px-5 py-3.5 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stonehair/70 dark:divide-obsidian-border">
+                  <tbody className="divide-y divide-[var(--hairline-rule)]">
                     {bookings.map((b) => (
-                      <tr key={b.id}>
-                        <td className="px-5 py-3.5 font-semibold text-ink dark:text-[#F5F1EA]">
+                      <tr key={b.id} className="transition-colors duration-150 hover:bg-surface/40">
+                        <td className="px-5 py-3.5 font-medium text-[var(--ink-primary)]">
                           {b.roomName}
                         </td>
-                        <td className="px-5 py-3.5 text-ink-muted dark:text-stone-400">
-                          {b.user?.name}
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-ink-muted dark:text-stone-400">
+                        <td className="px-5 py-3.5 text-[var(--ink-secondary)]">{b.user?.name}</td>
+                        <td className="tabular-mono px-5 py-3.5 text-xs text-[var(--ink-secondary)]">
                           {new Date(b.bookingDate).toLocaleDateString()} (
                           {new Date(b.startTime).toLocaleTimeString([], {
                             hour: '2-digit',
@@ -529,21 +684,22 @@ export const AdminDashboardPage: React.FC = () => {
                           )
                         </td>
                         <td className="px-5 py-3.5">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              b.status === ('CONFIRMED' as BookingStatus)
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                                : 'bg-stone-200/80 text-ink-muted dark:bg-white/10 dark:text-stone-400'
-                            }`}
-                          >
+                          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                            <span
+                              className={`h-1.5 w-1.5 ${
+                                b.status === ('CONFIRMED' as BookingStatus)
+                                  ? 'bg-[var(--accent-olive)]'
+                                  : 'border border-[var(--ink-secondary)]'
+                              }`}
+                            />
                             {b.status}
                           </span>
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           {b.status === 'CONFIRMED' && (
                             <button
-                              onClick={() => handleCancelBooking(b.id)}
-                              className="rounded-lg border border-stonehair px-3 py-1 text-xs font-medium text-ink-muted hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-obsidian-border dark:text-stone-300 dark:hover:border-rose-900 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
+                              onClick={() => setPendingCancelBooking(b)}
+                              className="swiss-btn-destructive h-8 px-3"
                             >
                               Cancel
                             </button>
@@ -562,32 +718,26 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="athena-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-stonehair bg-parchment/80 text-xs uppercase tracking-wider text-ink-muted dark:border-obsidian-border dark:bg-obsidian/80 dark:text-stone-400">
+                  <thead className="border-b border-[var(--hairline-rule)] bg-surface/40 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     <tr>
-                      <th className="px-5 py-3.5">Name</th>
-                      <th className="px-5 py-3.5">Email</th>
-                      <th className="px-5 py-3.5">Role</th>
-                      <th className="px-5 py-3.5 text-right">Role Control</th>
+                      <th className="px-5 py-3.5 font-medium">Name</th>
+                      <th className="px-5 py-3.5 font-medium">Email</th>
+                      <th className="px-5 py-3.5 font-medium">Role</th>
+                      <th className="px-5 py-3.5 text-right font-medium">Role Control</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stonehair/70 dark:divide-obsidian-border">
+                  <tbody className="divide-y divide-[var(--hairline-rule)]">
                     {users.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-5 py-3.5 font-semibold text-ink dark:text-[#F5F1EA]">
+                      <tr key={u.id} className="transition-colors duration-150 hover:bg-surface/40">
+                        <td className="px-5 py-3.5 font-medium text-[var(--ink-primary)]">
                           {u.name}
                         </td>
-                        <td className="px-5 py-3.5 text-ink-muted dark:text-stone-400">
+                        <td className="px-5 py-3.5 font-mono text-xs text-[var(--ink-secondary)]">
                           {u.email}
                         </td>
                         <td className="px-5 py-3.5">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              u.role === 'ADMIN'
-                                ? 'bg-bronze/20 text-bronze-dark dark:bg-bronze/25 dark:text-bronze-light'
-                                : 'bg-stone-200/80 text-ink-muted dark:bg-white/10 dark:text-stone-300'
-                            }`}
-                          >
-                            <Shield className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-primary)]">
+                            <Shield strokeWidth={1.25} className="h-3 w-3 text-[var(--ink-secondary)]" />
                             {u.role}
                           </span>
                         </td>
@@ -609,7 +759,7 @@ export const AdminDashboardPage: React.FC = () => {
                               </Select>
                             </FormField>
                           ) : (
-                            <span className="text-xs text-ink-muted/70 dark:text-stone-500">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]/70">
                               Current Session
                             </span>
                           )}
@@ -622,6 +772,147 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
         </>
+      )}
+
+      {/* Archival Activity & Audit Stream */}
+      {!loading && (
+        <section aria-label="Archival Activity Stream" className="athena-card">
+          <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-5 py-3.5">
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+              ARCHIVAL ACTIVITY &amp; AUDIT STREAM
+            </span>
+            <span className="tabular-mono font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+              {recentAuditEvents.length} RECENT ENTRIES
+            </span>
+          </div>
+          {recentAuditEvents.length === 0 ? (
+            <div className="p-8 text-center font-mono text-xs text-[var(--ink-secondary)]">
+              No circulation or reservation activity recorded in this ledger.
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--hairline-rule)]">
+              {recentAuditEvents.map((ev) => (
+                <li
+                  key={ev.id}
+                  className="flex items-center justify-between gap-4 px-5 py-3 text-sm transition-colors duration-150 hover:bg-surface/30"
+                >
+                  <div className="flex min-w-0 items-center gap-4">
+                    <span className="tabular-mono w-24 shrink-0 font-mono text-[11px] text-[var(--ink-secondary)]">
+                      {new Date(ev.timestamp).toLocaleDateString()}
+                    </span>
+                    <span className="truncate font-sans text-sm text-[var(--ink-primary)]">
+                      {ev.message}
+                    </span>
+                  </div>
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 ${
+                      ev.tone === 'olive'
+                        ? 'bg-[var(--accent-olive)]'
+                        : ev.tone === 'ochre'
+                        ? 'bg-accent'
+                        : ev.tone === 'oxblood'
+                        ? 'bg-[var(--oxblood)]'
+                        : 'border border-[var(--ink-secondary)]'
+                    }`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Destructive Confirmation: Remove Volume */}
+      {pendingDeleteBook && (
+        <div
+          className="swiss-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+          onClick={() => setPendingDeleteBook(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Remove Volume"
+            onClick={(e) => e.stopPropagation()}
+            className="swiss-modal-enter w-full max-w-md border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
+          >
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--oxblood)]">
+              Destructive Action · Catalog Inventory
+            </p>
+            <h2 className="mt-2 font-serif text-2xl font-normal leading-[1.15] text-[var(--ink-primary)]">
+              Remove Volume
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+              Permanently remove <span className="text-[var(--ink-primary)]">{pendingDeleteBook.title}</span> by{' '}
+              {pendingDeleteBook.author} from the AthenaLib catalog?
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteBook(null)}
+                className="swiss-btn-ghost h-10"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = pendingDeleteBook.id;
+                  setPendingDeleteBook(null);
+                  await handleDeleteBook(id);
+                }}
+                className="swiss-btn-destructive h-10 px-5"
+              >
+                Remove Volume
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Destructive Confirmation: Revoke Reservation */}
+      {pendingCancelBooking && (
+        <div
+          className="swiss-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+          onClick={() => setPendingCancelBooking(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Revoke Reservation"
+            onClick={(e) => e.stopPropagation()}
+            className="swiss-modal-enter w-full max-w-md border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
+          >
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--oxblood)]">
+              Destructive Action · Study Space
+            </p>
+            <h2 className="mt-2 font-serif text-2xl font-normal leading-[1.15] text-[var(--ink-primary)]">
+              Revoke Reservation
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+              Cancel the reservation for <span className="text-[var(--ink-primary)]">{pendingCancelBooking.roomName}</span>?
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
+              <button
+                type="button"
+                onClick={() => setPendingCancelBooking(null)}
+                className="swiss-btn-ghost h-10"
+              >
+                Keep
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = pendingCancelBooking.id;
+                  setPendingCancelBooking(null);
+                  await handleCancelBooking(id);
+                }}
+                className="swiss-btn-destructive h-10 px-5"
+              >
+                Revoke Reservation
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

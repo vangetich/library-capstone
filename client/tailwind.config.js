@@ -13,6 +13,10 @@ export default {
           DEFAULT: '#3F4D3A',
           light: '#6BAF8D',
         },
+        oxblood: {
+          DEFAULT: '#7A2E2A',
+          dark: '#C96A63',
+        },
         accent: {
           DEFAULT: '#8C6239',
           hover: '#734F2C',

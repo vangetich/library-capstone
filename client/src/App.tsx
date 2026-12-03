@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, ToastBar } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { ProtectedRoute, AdminRoute } from './components/ProtectedRoute';
@@ -19,7 +19,54 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Toaster position="top-right" />
+        <Toaster
+          position="bottom-right"
+          gutter={10}
+          toastOptions={{
+            duration: 3500,
+            style: {
+              borderRadius: '0px',
+              background: 'var(--canvas-secondary)',
+              color: 'var(--ink-primary)',
+              border: '1px solid var(--hairline-rule)',
+              boxShadow: 'none',
+              padding: '10px 14px',
+              fontSize: '13px',
+            },
+          }}
+        >
+          {(t) => {
+            const accentColor =
+              t.type === 'error'
+                ? 'var(--oxblood)'
+                : t.type === 'success'
+                ? 'var(--accent-olive)'
+                : '#8C6239';
+            const label =
+              t.type === 'error' ? 'ERROR' : t.type === 'success' ? 'RECORDED' : 'NOTICE';
+            return (
+              <ToastBar
+                toast={t}
+                style={{
+                  ...t.style,
+                  borderLeft: `2px solid ${accentColor}`,
+                }}
+              >
+                {({ message }) => (
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="font-mono text-[10px] font-medium uppercase tracking-[0.12em]"
+                      style={{ color: accentColor }}
+                    >
+                      {label}
+                    </span>
+                    <span className="font-sans text-xs text-[var(--ink-primary)]">{message}</span>
+                  </div>
+                )}
+              </ToastBar>
+            );
+          }}
+        </Toaster>
         <Routes>
           {/* Editorial Swiss Archival Landing Page & Precision Study App Shell */}
           <Route path="/" element={<LandingPage />} />

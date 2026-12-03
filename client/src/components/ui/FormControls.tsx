@@ -2,13 +2,13 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 
 const CONTROL_BASE =
-  'w-full rounded-none border bg-canvas/95 px-3.5 text-sm text-ink transition-colors duration-150 placeholder:text-ink-muted/60 focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-obsidian dark:text-[#F2EFE9] dark:placeholder:text-stone-500 dark:[color-scheme:dark]';
+  'w-full rounded-none border bg-[var(--canvas-primary)] px-3.5 text-sm text-[var(--ink-primary)] transition-colors duration-150 placeholder:text-[var(--ink-secondary)]/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:[color-scheme:dark]';
 
 const CONTROL_VALID =
-  'border-stone-300/80 focus:border-accent focus:ring-accent dark:border-obsidian-border dark:focus:border-accent-dark dark:focus:ring-accent-dark';
+  'border-[var(--hairline-rule)] focus:border-[var(--ink-primary)]';
 
 const CONTROL_ERROR =
-  'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-700 dark:focus:border-rose-500';
+  'border-[var(--oxblood)] focus:border-[var(--oxblood)]';
 
 /**
  * Extracts inline field-level error messages from Express/Zod validation responses
@@ -52,7 +52,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         className={
           srOnlyLabel
             ? 'sr-only'
-            : 'block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-[#9A958C]'
+            : 'block font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]'
         }
         style={srOnlyLabel ? undefined : { fontVariantNumeric: 'tabular-nums' }}
       >
@@ -60,9 +60,9 @@ export const FormField: React.FC<FormFieldProps> = ({
       </label>
       {children}
       {error ? (
-        <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>
+        <p className="font-mono text-[11px] leading-snug text-[var(--oxblood)]">{error}</p>
       ) : helperText ? (
-        <p className="text-xs text-ink-muted/80 dark:text-stone-400">{helperText}</p>
+        <p className="text-xs text-[var(--ink-secondary)]/85">{helperText}</p>
       ) : null}
     </div>
   );
@@ -78,7 +78,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     if (leftIcon) {
       return (
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-bronze/80 dark:text-bronze-light/70">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-secondary)]">
             {leftIcon}
           </span>
           <input
@@ -121,7 +121,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         >
           {children}
         </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted dark:text-stone-400" />
+        <ChevronDown
+          strokeWidth={1.25}
+          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-secondary)]"
+        />
       </div>
     );
   }
