@@ -1165,7 +1165,7 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
 
                   {/* Action Hierarchy */}
-                  <div className="flex flex-wrap items-center justify-end gap-3 bg-surface/30 px-6 py-4">
+                  <div className="flex flex-wrap items-center justify-end gap-3 bg-[var(--canvas-secondary)] px-6 py-4">
                     <button
                       type="button"
                       onClick={() => setShowAddBook(false)}
@@ -1596,8 +1596,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Archival Activity & Audit Stream */}
       {!loading && (
-        <section aria-label="Archival Activity Stream" className="athena-card">
-          <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-5 py-3.5">
+        <section aria-label="Archival Activity Stream" className="border-y border-[var(--hairline-rule)]">
+          <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] py-3.5">
             <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
               ARCHIVAL ACTIVITY &amp; AUDIT STREAM
             </span>
@@ -1606,7 +1606,7 @@ export const AdminDashboardPage: React.FC = () => {
             </span>
           </div>
           {recentAuditEvents.length === 0 ? (
-            <div className="p-8 text-center font-mono text-xs text-[var(--ink-secondary)]">
+            <div className="py-8 text-center font-mono text-xs text-[var(--ink-secondary)]">
               No circulation or reservation activity recorded in this ledger.
             </div>
           ) : (
@@ -1614,7 +1614,7 @@ export const AdminDashboardPage: React.FC = () => {
               {recentAuditEvents.map((ev) => (
                 <li
                   key={ev.id}
-                  className="flex items-center justify-between gap-4 px-5 py-3 text-sm transition-colors duration-150 hover:bg-surface/30"
+                  className="flex items-center justify-between gap-4 py-3 text-sm transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
                 >
                   <div className="flex min-w-0 items-center gap-4">
                     <span className="tabular-mono w-24 shrink-0 font-mono text-[11px] text-[var(--ink-secondary)]">
@@ -1629,7 +1629,7 @@ export const AdminDashboardPage: React.FC = () => {
                       ev.tone === 'olive'
                         ? 'bg-[var(--accent-olive)]'
                         : ev.tone === 'ochre'
-                        ? 'bg-accent'
+                        ? 'bg-[var(--accent-ochre)]'
                         : ev.tone === 'oxblood'
                         ? 'bg-[var(--oxblood)]'
                         : 'border border-[var(--ink-secondary)]'
@@ -1745,12 +1745,12 @@ export const AdminDashboardPage: React.FC = () => {
             aria-modal="true"
             aria-label="Edit Volume"
             onClick={(e) => e.stopPropagation()}
-            className="athena-drawer-enter flex h-full w-full max-w-lg flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
+            className="athena-drawer-enter flex h-full w-full max-w-2xl flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)]"
           >
-            <div className="mb-5 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-6 py-4">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                  Edit Volume · Catalog Record
+                  EDIT VOLUME · CATALOG RECORD
                 </p>
                 <h2 className="mt-1 font-serif text-2xl font-normal leading-tight text-[var(--ink-primary)]">
                   {editingBook.title}
@@ -1760,7 +1760,7 @@ export const AdminDashboardPage: React.FC = () => {
                 type="button"
                 onClick={() => setEditingBook(null)}
                 aria-label="Close edit drawer"
-                className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
+                className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
               >
                 <X strokeWidth={1.25} className="h-4 w-4" />
               </button>
@@ -1770,194 +1770,247 @@ export const AdminDashboardPage: React.FC = () => {
               onSubmit={handleUpdateBook}
               className="flex flex-1 flex-col justify-between overflow-y-auto"
             >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex items-center justify-between border border-[var(--hairline-rule)] bg-surface/30 px-3.5 py-2.5 sm:col-span-2">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    OPEN LIBRARY &amp; GOOGLE BOOKS ENRICHMENT
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleLookupEditBook}
-                    disabled={lookingUpEdit}
-                    className="swiss-btn-ghost h-7 gap-1.5 px-2.5 text-[10px]"
-                  >
-                    <Sparkles strokeWidth={1.25} className="h-3 w-3" />
-                    {lookingUpEdit ? 'Fetching...' : 'Auto-Enrich Fields'}
-                  </button>
+              <div className="divide-y divide-[var(--hairline-rule)]">
+                {/* 01 / BIBLIOGRAPHIC */}
+                <div className="grid grid-cols-1 gap-5 p-6 md:grid-cols-12">
+                  <div className="md:col-span-4">
+                    <div className="md:sticky md:top-4 space-y-2.5">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                        01 / BIBLIOGRAPHIC
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        Core title, attribution, ISBN-13, and Open Library enrichment.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleLookupEditBook}
+                        disabled={lookingUpEdit}
+                        className="swiss-btn-ghost h-8 gap-1.5 px-2.5 text-[10px]"
+                      >
+                        <Sparkles strokeWidth={1.25} className="h-3 w-3" />
+                        {lookingUpEdit ? 'Fetching...' : 'Auto-Enrich Fields'}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-8">
+                    <FormField
+                      label="Book Title"
+                      htmlFor="editBookTitle"
+                      error={editBookErrors.title}
+                      className="sm:col-span-2"
+                    >
+                      <Input
+                        id="editBookTitle"
+                        required
+                        value={editBookForm.title}
+                        hasError={Boolean(editBookErrors.title)}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, title: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField label="Author" htmlFor="editBookAuthor" error={editBookErrors.author}>
+                      <Input
+                        id="editBookAuthor"
+                        required
+                        value={editBookForm.author}
+                        hasError={Boolean(editBookErrors.author)}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, author: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField label="ISBN" htmlFor="editBookIsbn" error={editBookErrors.isbn}>
+                      <Input
+                        id="editBookIsbn"
+                        required
+                        value={editBookForm.isbn}
+                        hasError={Boolean(editBookErrors.isbn)}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, isbn: e.target.value })
+                        }
+                      />
+                    </FormField>
+                  </div>
                 </div>
 
-                <FormField
-                  label="Book Title"
-                  htmlFor="editBookTitle"
-                  error={editBookErrors.title}
-                  className="sm:col-span-2"
-                >
-                  <Input
-                    id="editBookTitle"
-                    required
-                    value={editBookForm.title}
-                    hasError={Boolean(editBookErrors.title)}
-                    onChange={(e) => setEditBookForm({ ...editBookForm, title: e.target.value })}
-                  />
-                </FormField>
-
-                <FormField label="Author" htmlFor="editBookAuthor" error={editBookErrors.author}>
-                  <Input
-                    id="editBookAuthor"
-                    required
-                    value={editBookForm.author}
-                    hasError={Boolean(editBookErrors.author)}
-                    onChange={(e) => setEditBookForm({ ...editBookForm, author: e.target.value })}
-                  />
-                </FormField>
-
-                <FormField label="ISBN" htmlFor="editBookIsbn" error={editBookErrors.isbn}>
-                  <Input
-                    id="editBookIsbn"
-                    required
-                    value={editBookForm.isbn}
-                    hasError={Boolean(editBookErrors.isbn)}
-                    onChange={(e) => setEditBookForm({ ...editBookForm, isbn: e.target.value })}
-                  />
-                </FormField>
-
-                <FormField label="Category" htmlFor="editBookCategory" className="sm:col-span-2">
-                  <Select
-                    id="editBookCategory"
-                    value={editBookForm.category}
-                    onChange={(e) => setEditBookForm({ ...editBookForm, category: e.target.value })}
-                  >
-                    {!BOOK_CATEGORIES.includes(editBookForm.category) && (
-                      <option value={editBookForm.category}>{editBookForm.category}</option>
-                    )}
-                    {BOOK_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-
-                <FormField
-                  label="Total Copies"
-                  htmlFor="editTotalCopies"
-                  error={editBookErrors.totalCopies}
-                >
-                  <Input
-                    id="editTotalCopies"
-                    type="number"
-                    min={1}
-                    required
-                    value={editBookForm.totalCopies}
-                    hasError={Boolean(editBookErrors.totalCopies)}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, totalCopies: Number(e.target.value) })
-                    }
-                  />
-                </FormField>
-
-                <FormField
-                  label="Available Copies"
-                  htmlFor="editAvailableCopies"
-                  error={editBookErrors.availableCopies}
-                >
-                  <Input
-                    id="editAvailableCopies"
-                    type="number"
-                    min={0}
-                    required
-                    value={editBookForm.availableCopies}
-                    hasError={Boolean(editBookErrors.availableCopies)}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, availableCopies: Number(e.target.value) })
-                    }
-                  />
-                </FormField>
-
-                <FormField label="Publisher" htmlFor="editPublisher">
-                  <Input
-                    id="editPublisher"
-                    placeholder="e.g. Penguin Classics"
-                    value={editBookForm.publisher}
-                    onChange={(e) => setEditBookForm({ ...editBookForm, publisher: e.target.value })}
-                  />
-                </FormField>
-
-                <FormField label="Edition Year" htmlFor="editPublicationYear">
-                  <Input
-                    id="editPublicationYear"
-                    type="number"
-                    min={1}
-                    max={2100}
-                    placeholder="e.g. 2006"
-                    value={editBookForm.publicationYear}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, publicationYear: e.target.value })
-                    }
-                  />
-                </FormField>
-
-                <FormField label="Translator" htmlFor="editTranslator">
-                  <Input
-                    id="editTranslator"
-                    value={editBookForm.translator}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, translator: e.target.value })
-                    }
-                  />
-                </FormField>
-
-                <FormField label="Call Number" htmlFor="editCallNumber">
-                  <Input
-                    id="editCallNumber"
-                    value={editBookForm.callNumber}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, callNumber: e.target.value })
-                    }
-                  />
-                </FormField>
-
-                <FormField
-                  label="Cover Image URL"
-                  htmlFor="editImageUrl"
-                  className="sm:col-span-2"
-                >
-                  <div className="flex items-center gap-3">
-                    {editBookForm.imageUrl && (
-                      <img
-                        src={editBookForm.imageUrl}
-                        alt="Cover preview"
-                        className="h-11 w-8 shrink-0 border border-[var(--hairline-rule)] object-cover"
-                      />
-                    )}
-                    <Input
-                      id="editImageUrl"
-                      type="url"
-                      value={editBookForm.imageUrl}
-                      onChange={(e) =>
-                        setEditBookForm({ ...editBookForm, imageUrl: e.target.value })
-                      }
-                    />
+                {/* 02 / TAXONOMY & COPIES */}
+                <div className="grid grid-cols-1 gap-5 p-6 md:grid-cols-12">
+                  <div className="md:col-span-4">
+                    <div className="md:sticky md:top-4 space-y-2">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                        02 / TAXONOMY &amp; COPIES
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        Subject classification, call number, and live stack counts.
+                      </p>
+                    </div>
                   </div>
-                </FormField>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-8">
+                    <FormField label="Category" htmlFor="editBookCategory">
+                      <Select
+                        id="editBookCategory"
+                        value={editBookForm.category}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, category: e.target.value })
+                        }
+                      >
+                        {!BOOK_CATEGORIES.includes(editBookForm.category) && (
+                          <option value={editBookForm.category}>{editBookForm.category}</option>
+                        )}
+                        {BOOK_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
 
-                <FormField
-                  label="Description"
-                  htmlFor="editDescription"
-                  className="sm:col-span-2"
-                >
-                  <Textarea
-                    id="editDescription"
-                    rows={3}
-                    value={editBookForm.description}
-                    onChange={(e) =>
-                      setEditBookForm({ ...editBookForm, description: e.target.value })
-                    }
-                  />
-                </FormField>
+                    <FormField label="Call Number" htmlFor="editCallNumber">
+                      <Input
+                        id="editCallNumber"
+                        value={editBookForm.callNumber}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, callNumber: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Total Copies"
+                      htmlFor="editTotalCopies"
+                      error={editBookErrors.totalCopies}
+                    >
+                      <Input
+                        id="editTotalCopies"
+                        type="number"
+                        min={1}
+                        required
+                        value={editBookForm.totalCopies}
+                        hasError={Boolean(editBookErrors.totalCopies)}
+                        onChange={(e) =>
+                          setEditBookForm({
+                            ...editBookForm,
+                            totalCopies: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Available Copies"
+                      htmlFor="editAvailableCopies"
+                      error={editBookErrors.availableCopies}
+                    >
+                      <Input
+                        id="editAvailableCopies"
+                        type="number"
+                        min={0}
+                        required
+                        value={editBookForm.availableCopies}
+                        hasError={Boolean(editBookErrors.availableCopies)}
+                        onChange={(e) =>
+                          setEditBookForm({
+                            ...editBookForm,
+                            availableCopies: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </FormField>
+                  </div>
+                </div>
+
+                {/* 03 / COVER & PROVENANCE */}
+                <div className="grid grid-cols-1 gap-5 p-6 md:grid-cols-12">
+                  <div className="md:col-span-4">
+                    <div className="md:sticky md:top-4 space-y-2.5">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                        03 / COVER &amp; PROVENANCE
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        Publisher imprint, edition year, cover plate, and archival synopsis.
+                      </p>
+                      {editBookForm.imageUrl && (
+                        <img
+                          src={editBookForm.imageUrl}
+                          alt="Cover preview"
+                          className="h-28 w-20 border border-[var(--hairline-rule)] object-cover"
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-8">
+                    <FormField label="Publisher" htmlFor="editPublisher">
+                      <Input
+                        id="editPublisher"
+                        placeholder="e.g. Penguin Classics"
+                        value={editBookForm.publisher}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, publisher: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField label="Edition Year" htmlFor="editPublicationYear">
+                      <Input
+                        id="editPublicationYear"
+                        type="number"
+                        min={1}
+                        max={2100}
+                        placeholder="e.g. 2006"
+                        value={editBookForm.publicationYear}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, publicationYear: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField label="Translator" htmlFor="editTranslator" className="sm:col-span-2">
+                      <Input
+                        id="editTranslator"
+                        value={editBookForm.translator}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, translator: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Cover Image URL"
+                      htmlFor="editImageUrl"
+                      className="sm:col-span-2"
+                    >
+                      <Input
+                        id="editImageUrl"
+                        type="url"
+                        value={editBookForm.imageUrl}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, imageUrl: e.target.value })
+                        }
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Description"
+                      htmlFor="editDescription"
+                      className="sm:col-span-2"
+                    >
+                      <Textarea
+                        id="editDescription"
+                        rows={3}
+                        value={editBookForm.description}
+                        onChange={(e) =>
+                          setEditBookForm({ ...editBookForm, description: e.target.value })
+                        }
+                      />
+                    </FormField>
+                  </div>
+                </div>
               </div>
 
-              <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
+              <div className="flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] bg-[var(--canvas-secondary)] px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setEditingBook(null)}
