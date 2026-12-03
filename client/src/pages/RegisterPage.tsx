@@ -40,7 +40,7 @@ export const RegisterPage: React.FC = () => {
     try {
       await register(name, email, password);
       toast.success('Account created!');
-      navigate('/catalog');
+      navigate('/catalog', { replace: true });
     } catch (err: any) {
       const serverFields = extractFieldErrors(err);
       if (Object.keys(serverFields).length > 0) setFieldErrors(serverFields);

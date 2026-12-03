@@ -9,6 +9,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshSession: () => Promise<boolean>;
   isAdmin: boolean;
 }
 
@@ -69,6 +70,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  const refreshSession = async (): Promise<boolean> => {
+    const storedToken = localStorage.getItem('library_token');
+    if (!storedToken) {
+      logout();
+      return false;
+    }
+
+    try {
+      const res = await api.get('/auth/me');
+      setUser(res.data.user);
+      setToken(storedToken);
+      localStorage.setItem('library_user', JSON.stringify(res.data.user));
+      window.dispatchEvent(new CustomEvent('athena:session-refreshed'));
+      return true;
+    } catch {
+      logout();
+      return false;
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -78,6 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         logout,
+        refreshSession,
         isAdmin: user?.role === 'ADMIN',
       }}
     >

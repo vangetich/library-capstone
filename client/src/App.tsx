@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster, ToastBar } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
+import { SessionGuardProvider } from './context/SessionGuardContext';
 import { Layout } from './components/Layout';
 import { ProtectedRoute, AdminRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
@@ -27,6 +28,7 @@ export const App: React.FC = () => {
           gutter={10}
           toastOptions={{
             duration: 3500,
+            className: 'archival-toast-enter',
             style: {
               borderRadius: '0px',
               background: 'var(--canvas-secondary)',
@@ -70,37 +72,39 @@ export const App: React.FC = () => {
             );
           }}
         </Toaster>
-        <Routes>
-          {/* Editorial Swiss Archival Landing Page & Precision Study App Shell */}
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/app" element={<PrecisionStudyPage />} />
+        <SessionGuardProvider>
+          <Routes>
+            {/* Editorial Swiss Archival Landing Page & Precision Study App Shell */}
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/app" element={<PrecisionStudyPage />} />
 
-          {/* Admin-Only Routes (Dedicated Swiss Archival Admin Shell) */}
-          <Route element={<AdminRoute />}>
-            <Route path="/admin" element={<AdminDashboardPage />} />
-          </Route>
-
-          <Route element={<Layout />}>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-
-            {/* Public Catalog Routes */}
-            <Route path="/catalog" element={<CatalogPage />} />
-            <Route path="/books" element={<Navigate to="/catalog" replace />} />
-            <Route path="/books/:id" element={<BookDetailPage />} />
-            <Route path="/assistant" element={<AssistantPage />} />
-
-            {/* Authenticated Member Routes */}
-            <Route element={<ProtectedRoute />}>
-              <Route path="/scholar" element={<ScholarHubPage />} />
-              <Route path="/reading-list" element={<ReadingListPage />} />
-              <Route path="/reading-lists" element={<Navigate to="/reading-list" replace />} />
-              <Route path="/borrows" element={<MyBorrowsPage />} />
-              <Route path="/bookings" element={<BookingsPage />} />
-              <Route path="/groups" element={<StudyGroupsPage />} />
+            {/* Admin-Only Routes (Dedicated Swiss Archival Admin Shell) */}
+            <Route element={<AdminRoute />}>
+              <Route path="/admin" element={<AdminDashboardPage />} />
             </Route>
-          </Route>
-        </Routes>
+
+            <Route element={<Layout />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+
+              {/* Public Catalog Routes */}
+              <Route path="/catalog" element={<CatalogPage />} />
+              <Route path="/books" element={<Navigate to="/catalog" replace />} />
+              <Route path="/books/:id" element={<BookDetailPage />} />
+              <Route path="/assistant" element={<AssistantPage />} />
+
+              {/* Authenticated Member Routes */}
+              <Route element={<ProtectedRoute />}>
+                <Route path="/scholar" element={<ScholarHubPage />} />
+                <Route path="/reading-list" element={<ReadingListPage />} />
+                <Route path="/reading-lists" element={<Navigate to="/reading-list" replace />} />
+                <Route path="/borrows" element={<MyBorrowsPage />} />
+                <Route path="/bookings" element={<BookingsPage />} />
+                <Route path="/groups" element={<StudyGroupsPage />} />
+              </Route>
+            </Route>
+          </Routes>
+        </SessionGuardProvider>
       </BrowserRouter>
     </AuthProvider>
   );

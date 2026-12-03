@@ -17,9 +17,12 @@ import {
   Users,
   Sparkles,
   User as UserIcon,
+  RefreshCw,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useSessionGuard } from '../context/SessionGuardContext';
 
 interface DueAlert {
   id: string;
@@ -54,9 +57,11 @@ interface NavItem {
 }
 
 export const AppNavbar: React.FC = () => {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, refreshSession } = useAuth();
+  const { beginIntentionalLogout } = useSessionGuard();
   const navigate = useNavigate();
   const location = useLocation();
+  const [refreshingSession, setRefreshingSession] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -147,8 +152,22 @@ export const AppNavbar: React.FC = () => {
 
   const handleLogout = () => {
     setDrawerOpen(false);
-    logout();
-    navigate('/login');
+    beginIntentionalLogout('/login');
+  };
+
+  const handleSessionRefresh = async () => {
+    if (refreshingSession) return;
+    setRefreshingSession(true);
+    try {
+      const ok = await refreshSession();
+      if (ok) {
+        toast.success('Session verified & refreshed');
+      } else {
+        toast.error('Session expired — please sign in again');
+      }
+    } finally {
+      setRefreshingSession(false);
+    }
   };
 
   const navItems: NavItem[] = [
@@ -397,7 +416,22 @@ export const AppNavbar: React.FC = () => {
                   </span>
                 </Link>
                 <button
+                  type="button"
+                  onClick={handleSessionRefresh}
+                  disabled={refreshingSession}
+                  aria-label="Session Refresh"
+                  title="Refresh active session without reloading the browser"
+                  className="inline-flex h-8 items-center gap-1.5 border border-[var(--hairline-rule)] px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-olive)] hover:text-[var(--accent-olive)] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    strokeWidth={1.25}
+                    className={`h-3 w-3 ${refreshingSession ? 'animate-spin' : ''}`}
+                  />
+                  <span className="hidden xl:inline">Refresh Session</span>
+                </button>
+                <button
                   onClick={handleLogout}
+                  data-session-guard-bypass="true"
                   className="swiss-btn-destructive h-8 gap-1.5 px-2.5"
                 >
                   <LogOut strokeWidth={1.25} className="h-3.5 w-3.5" />
@@ -538,7 +572,20 @@ export const AppNavbar: React.FC = () => {
                   </span>
                 </div>
                 <button
+                  type="button"
+                  onClick={handleSessionRefresh}
+                  disabled={refreshingSession}
+                  className="swiss-btn-ghost h-9 w-full gap-2"
+                >
+                  <RefreshCw
+                    strokeWidth={1.25}
+                    className={`h-3.5 w-3.5 ${refreshingSession ? 'animate-spin' : ''}`}
+                  />
+                  Refresh Session
+                </button>
+                <button
                   onClick={handleLogout}
+                  data-session-guard-bypass="true"
                   className="swiss-btn-destructive h-9 w-full gap-2"
                 >
                   <LogOut strokeWidth={1.25} className="h-3.5 w-3.5" />

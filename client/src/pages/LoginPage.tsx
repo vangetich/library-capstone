@@ -33,7 +33,7 @@ export const LoginPage: React.FC = () => {
     try {
       await login(email, password);
       toast.success('Welcome back!');
-      navigate('/catalog');
+      navigate('/catalog', { replace: true });
     } catch (err: any) {
       const serverFields = extractFieldErrors(err);
       if (Object.keys(serverFields).length > 0) setFieldErrors(serverFields);

@@ -1155,7 +1155,7 @@ export const PrecisionStudyPage: React.FC = () => {
       {/* + New Catalog Entry Slide-Over Drawer */}
       {showAcquireModal && (
         <div
-          className="swiss-scrim fixed inset-0 z-50 flex justify-end"
+          className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex justify-end"
           onClick={() => setShowAcquireModal(false)}
         >
           <aside
@@ -1163,7 +1163,7 @@ export const PrecisionStudyPage: React.FC = () => {
             aria-modal="true"
             aria-label="New Catalog Entry"
             onClick={(e) => e.stopPropagation()}
-            className="athena-drawer-enter flex h-full w-full max-w-md flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
+            className="archival-drawer-enter flex h-full w-full max-w-md flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
           >
             <div className="mb-5 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
               <span className="swiss-index">+ NEW CATALOG ENTRY</span>

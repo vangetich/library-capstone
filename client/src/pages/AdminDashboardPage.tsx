@@ -26,6 +26,7 @@ import {
 } from '../components/admin/LibraryAnalyticsPanel';
 import { FinesLedgerPanel, AdminFinesPayload } from '../components/admin/FinesLedgerPanel';
 import { AdminTopBar } from '../components/admin/AdminTopBar';
+import { AdminSecondaryNav } from '../components/admin/AdminSecondaryNav';
 import { AdminRail, AdminTabKey } from '../components/admin/AdminRail';
 import { ArchivalMetricStrip } from '../components/admin/ArchivalMetricStrip';
 import {
@@ -169,6 +170,11 @@ export const AdminDashboardPage: React.FC = () => {
 
   useEffect(() => {
     loadAll();
+    const onSessionRefreshed = () => {
+      loadAll();
+    };
+    window.addEventListener('athena:session-refreshed', onSessionRefreshed);
+    return () => window.removeEventListener('athena:session-refreshed', onSessionRefreshed);
   }, []);
 
   useEffect(() => {
@@ -584,6 +590,8 @@ export const AdminDashboardPage: React.FC = () => {
           onToggleTheme={() => setDarkMode((prev) => !prev)}
           userName={currentUser?.name}
         />
+
+        <AdminSecondaryNav />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <AdminRail
@@ -1594,7 +1602,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Destructive Confirmation: Remove Volume */}
       {pendingDeleteBook && (
         <div
-          className="swiss-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setPendingDeleteBook(null)}
         >
           <div
@@ -1641,7 +1649,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Destructive Confirmation: Revoke Reservation */}
       {pendingCancelBooking && (
         <div
-          className="swiss-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setPendingCancelBooking(null)}
         >
           <div
@@ -1686,7 +1694,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Edit Book Slide-Over Drawer */}
       {editingBook && (
         <div
-          className="swiss-scrim fixed inset-0 z-50 flex justify-end"
+          className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex justify-end"
           onClick={() => setEditingBook(null)}
         >
           <aside
@@ -1694,7 +1702,7 @@ export const AdminDashboardPage: React.FC = () => {
             aria-modal="true"
             aria-label="Edit Volume"
             onClick={(e) => e.stopPropagation()}
-            className="athena-drawer-enter flex h-full w-full max-w-2xl flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)]"
+            className="archival-drawer-enter flex h-full w-full max-w-2xl flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)]"
           >
             <div className="flex items-center justify-between border-b border-[var(--hairline-rule)] px-6 py-4">
               <div>

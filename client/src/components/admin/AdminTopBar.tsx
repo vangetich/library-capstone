@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, PanelLeft } from 'lucide-react';
+import { ArrowRight, PanelLeft, RefreshCw } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useAuth } from '../../context/AuthContext';
 
 interface AdminTopBarProps {
   breadcrumb: string;
@@ -19,6 +21,24 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
   onToggleTheme,
   userName,
 }) => {
+  const { refreshSession } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleSessionRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const ok = await refreshSession();
+      if (ok) {
+        toast.success('Session verified & refreshed');
+      } else {
+        toast.error('Session expired — please sign in again');
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <header className="z-30 flex h-12 shrink-0 items-center justify-between border-b border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3 sm:px-5">
       {/* Left: Rail toggle + Wordmark + Monospace Breadcrumb */}
@@ -48,8 +68,23 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
         </span>
       </div>
 
-      {/* Right: Return to Reading Room + VELLUM / NOCTURNE Toggle + Session */}
+      {/* Right: Session Refresh + Return to Reading Room + VELLUM / NOCTURNE Toggle + Session */}
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleSessionRefresh}
+          disabled={refreshing}
+          aria-label="Session Refresh"
+          title="Refresh active session without reloading the browser"
+          className="inline-flex h-8 items-center gap-1.5 border border-[var(--hairline-rule)] px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--accent-olive)] hover:text-[var(--accent-olive)] disabled:opacity-50"
+        >
+          <RefreshCw
+            strokeWidth={1.25}
+            className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`}
+          />
+          <span className="hidden md:inline">Refresh Session</span>
+        </button>
+
         <Link
           to="/app"
           className="inline-flex h-8 items-center gap-1.5 border border-[var(--hairline-rule)] px-3 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--accent-olive)] hover:text-[var(--accent-olive)]"
