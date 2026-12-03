@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { Book } from '../types';
-import { AthenaBackdrop } from '../components/AthenaBackdrop';
 import { TopIndexBar } from '../components/landing/TopIndexBar';
 import { HeroThreshold } from '../components/landing/HeroThreshold';
 import { ExposedGridIndex } from '../components/landing/ExposedGridIndex';
@@ -53,8 +52,6 @@ export const LandingPage: React.FC = () => {
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
-      <AthenaBackdrop />
-
       <div className="athena-content-layer">
         <TopIndexBar
           darkMode={darkMode}
