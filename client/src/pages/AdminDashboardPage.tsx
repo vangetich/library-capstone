@@ -25,8 +25,7 @@ import {
   LibraryAnalyticsPayload,
 } from '../components/admin/LibraryAnalyticsPanel';
 import { FinesLedgerPanel, AdminFinesPayload } from '../components/admin/FinesLedgerPanel';
-import { AdminTopBar } from '../components/admin/AdminTopBar';
-import { AdminSecondaryNav } from '../components/admin/AdminSecondaryNav';
+import { Navbar } from '../components/navigation/Navbar';
 import { AdminRail, AdminTabKey } from '../components/admin/AdminRail';
 import { ArchivalMetricStrip } from '../components/admin/ArchivalMetricStrip';
 import {
@@ -629,16 +628,14 @@ export const AdminDashboardPage: React.FC = () => {
       <AthenaBackdrop />
 
       <div className="relative z-10 flex h-full flex-col overflow-hidden">
-        <AdminTopBar
+        <Navbar
+          variant="admin"
           breadcrumb={adminBreadcrumb[activeTab]}
           railOpen={railOpen}
           onToggleRail={() => setRailOpen((prev) => !prev)}
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((prev) => !prev)}
-          userName={currentUser?.name}
         />
-
-        <AdminSecondaryNav />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <AdminRail

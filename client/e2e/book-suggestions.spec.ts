@@ -10,6 +10,7 @@ test.describe('Curated Archive Book Suggestions (+ New Entry Workflow)', () => {
     // 1. Member logs in and opens Reading Room (/app)
     await loginAs(page, 'user@library.com', 'User123!');
     await page.goto('/app');
+    await expect(page.getByRole('button', { name: 'My Entry Suggestions' })).toBeVisible();
 
     // Click + New Entry
     await page.getByRole('button', { name: /New Entry/i }).click();
