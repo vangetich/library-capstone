@@ -43,6 +43,7 @@ test.describe('Curated Archive Book Suggestions (+ New Entry Workflow)', () => {
     await expect(page).toHaveURL(/\/admin/);
 
     await page.getByRole('button', { name: /Archive Suggestions/i }).click();
+    await expect(page.getByText('Reader Entry Suggestions')).toBeVisible({ timeout: 25000 });
     await expect(page.getByText(uniqueTitle)).toBeVisible();
 
     // Stage 1: Under Consideration with Librarian note
@@ -51,14 +52,14 @@ test.describe('Curated Archive Book Suggestions (+ New Entry Workflow)', () => {
       .getByLabel('Message to Requester (Sent with Stage Update)')
       .fill('Checking Loeb Classical Library edition availability.');
     await card.getByRole('button', { name: 'Under Consideration' }).click();
-    await expect(page.getByText(/Under Consideration:/i).first()).toBeVisible();
+    await expect(card).toContainText('UNDER CONSIDERATION');
 
     // Stage 2: Updating Soon with Librarian note
     await card
       .getByLabel('Message to Requester (Sent with Stage Update)')
       .fill('Acquisition order placed for next week.');
     await card.getByRole('button', { name: 'Updating Soon' }).click();
-    await expect(page.getByText(/Shall Be Updated Soon:/i).first()).toBeVisible();
+    await expect(card).toContainText('UPDATING SOON');
 
     // 3. Member signs back in and sees unread Librarian stage messages in /app
     await page.goto('/catalog');

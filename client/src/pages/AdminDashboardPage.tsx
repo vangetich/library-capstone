@@ -596,7 +596,18 @@ export const AdminDashboardPage: React.FC = () => {
       });
       toast.success(res.data.stageMessage || `Updated suggestion to ${status}`);
       setSuggestionNoteById((prev) => ({ ...prev, [suggestionId]: '' }));
-      await loadAll();
+      if (res.data.suggestion) {
+        setSuggestions((prev) =>
+          prev.map((s) => (s.id === suggestionId ? res.data.suggestion : s))
+        );
+      }
+      if (publishToCatalog && res.data.catalogedBook) {
+        setBooks((prev) =>
+          prev.some((b) => b.id === res.data.catalogedBook.id)
+            ? prev
+            : [res.data.catalogedBook, ...prev]
+        );
+      }
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to update suggestion status');
     } finally {
