@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { Book } from '../types';
 import { TopIndexBar } from '../components/landing/TopIndexBar';
+import {
+  AthenaSunAmbientCanvas,
+  AthenaSunAmbientHandle,
+} from '../components/landing/hero/AthenaSunAmbientCanvas';
 import { HeroThreshold } from '../components/landing/HeroThreshold';
 import { ExposedGridIndex } from '../components/landing/ExposedGridIndex';
 import { ManifestoGrid } from '../components/landing/ManifestoGrid';
@@ -10,6 +14,7 @@ import { ClosingEntryBand } from '../components/landing/ClosingEntryBand';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+  const ambientRef = useRef<AthenaSunAmbientHandle>(null);
   const [books, setBooks] = useState<Book[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [exiting, setExiting] = useState(false);
@@ -52,7 +57,21 @@ export const LandingPage: React.FC = () => {
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
-      <div className="athena-content-layer">
+      <AthenaSunAmbientCanvas
+        ref={ambientRef}
+        config={{
+          shimmerColor: '#C96A4B',
+          baseOpacity: 0.22,
+          waveDuration: 3.4,
+          enableClickTrigger: true,
+          enableScrollTrigger: true,
+          scrollStepPx: 420,
+          triggerCooldownMs: 900,
+          ignoreInteractiveTargets: true,
+        }}
+      />
+
+      <div className="athena-content-layer relative z-10">
         <TopIndexBar
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((prev) => !prev)}

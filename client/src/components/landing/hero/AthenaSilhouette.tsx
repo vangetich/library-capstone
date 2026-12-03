@@ -1,120 +1,159 @@
-import { forwardRef } from 'react';
+import React from 'react';
 
-export interface AthenaSilhouetteProps {
+interface AthenaSilhouetteProps {
   className?: string;
   strokeColor?: string;
+  shimmerColor?: string;
+  opacity?: number;
 }
 
-export const AthenaSilhouette = forwardRef<SVGGElement, AthenaSilhouetteProps>(
-  function AthenaSilhouette(
-    { className = '', strokeColor = '#B86B52' },
-    spearRef
-  ) {
-    return (
-      <svg
-        viewBox="0 0 360 520"
-        fill="none"
-        aria-hidden="true"
-        className={`pointer-events-none select-none ${className}`}
+export const AthenaSilhouette: React.FC<AthenaSilhouetteProps> = ({
+  className = '',
+  strokeColor = '#B86B52',
+  shimmerColor = '#C96A4B',
+  opacity = 0.24,
+}) => {
+  return (
+    <svg
+      viewBox="0 0 260 370"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      style={{ opacity }}
+      aria-hidden="true"
+    >
+      {/* Ground impact ripple at spear base (hidden until thud) */}
+      <ellipse
+        id="spear-base-ripple"
+        cx="66"
+        cy="346"
+        rx="28"
+        ry="5.5"
+        stroke={shimmerColor}
+        strokeWidth="1.25"
+        opacity="0"
+        vectorEffect="non-scaling-stroke"
+      />
+
+      {/* Independently animated vertical spear */}
+      <g
+        id="athena-spear"
+        stroke={strokeColor}
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
-        <g
-          stroke={strokeColor}
-          strokeWidth="1.25"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {/* Athena Figure: Corinthian helmet, classical profile, peplos drapery & guiding arm */}
-          <g id="athena-figure">
-            {/* Corinthian helmet crest, bowl & brow visor */}
-            <path
-              d="M 226 66 C 248 56, 272 68, 278 96 C 266 90, 256 92, 248 100"
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              d="M 248 100 C 246 82, 224 72, 206 82 C 194 89, 190 104, 194 118 L 184 124 L 194 130 C 196 144, 208 154, 224 154 L 236 168"
-              vectorEffect="non-scaling-stroke"
-            />
-            {/* Cheek guard & classical neck contour */}
-            <path
-              d="M 214 116 L 208 134 M 212 154 L 204 176"
-              vectorEffect="non-scaling-stroke"
-            />
+        {/* Leaf-shaped classical spearhead */}
+        <path
+          d="M 66 20 C 61 36, 61 48, 66 58 C 71 48, 71 36, 66 20 Z"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Collar & long vertical shaft */}
+        <line x1="63" y1="62" x2="69" y2="62" vectorEffect="non-scaling-stroke" />
+        <line x1="66" y1="58" x2="66" y2="334" vectorEffect="non-scaling-stroke" />
+        {/* Butt-spike (sauroter) */}
+        <path
+          d="M 64 334 L 66 346 L 68 334"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Hidden collision target along the upper-mid shaft */}
+        <circle id="spear-contact-point" cx="66" cy="142" r="1" fill="none" stroke="none" />
+      </g>
 
-            {/* Draped Peplos / Columnar Silhouette */}
-            <path
-              d="M 204 176 C 228 178, 248 188, 260 212 L 284 316 L 272 496 M 204 176 L 184 218 L 176 336 L 186 496"
-              vectorEffect="non-scaling-stroke"
-            />
-            {/* Minimal vertical chiton folds */}
-            <path
-              d="M 218 228 L 210 496 M 242 238 L 248 496"
-              vectorEffect="non-scaling-stroke"
-            />
+      {/* Static minimalist classical Athena silhouette */}
+      <g
+        id="athena-figure"
+        stroke={strokeColor}
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {/* Corinthian helmet plume & sweeping crest */}
+        <path
+          d="M 134 52 C 144 36, 174 36, 190 54 C 204 70, 206 96, 198 118"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 142 54 C 154 44, 174 46, 185 60 C 194 73, 195 92, 190 108"
+          strokeOpacity="0.55"
+          vectorEffect="non-scaling-stroke"
+        />
 
-            {/* Extended forearm reaching forward to hold the spear shaft */}
-            <path
-              d="M 192 204 L 146 238 L 116 228"
-              vectorEffect="non-scaling-stroke"
-            />
+        {/* Helmet bowl, brow guard, & classical profile facing left */}
+        <path
+          d="M 132 76 C 132 58, 152 50, 168 58 C 178 64, 180 78, 174 92"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 132 76 L 122 80 L 130 84 L 126 92 L 133 95 L 133 102 C 138 106, 146 106, 152 103"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Neck & collar */}
+        <path
+          d="M 152 103 L 154 118 M 168 95 L 171 116"
+          vectorEffect="non-scaling-stroke"
+        />
 
-            {/* Ground horizon / plinth anchor */}
-            <line
-              x1="72"
-              y1="496"
-              x2="316"
-              y2="496"
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
+        {/* Extended arm & minimal hand poised along the spear */}
+        <path
+          d="M 148 122 C 122 132, 96 154, 72 162"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 136 144 C 114 156, 92 166, 72 170"
+          vectorEffect="non-scaling-stroke"
+        />
 
-          {/* Isolated Spear Group for independent lift, strike & contact animations */}
-          <g id="athena-spear" ref={spearRef}>
-            {/* Spearhead Tip */}
-            <path
-              d="M 116 30 L 122 64 L 116 58 L 110 64 Z"
-              vectorEffect="non-scaling-stroke"
-            />
+        {/* Subtle circular shield arc behind her shoulder */}
+        <path
+          d="M 188 128 C 220 144, 232 186, 218 228 C 211 248, 198 262, 184 270"
+          strokeOpacity="0.65"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 192 140 C 214 154, 222 188, 210 222"
+          strokeOpacity="0.35"
+          vectorEffect="non-scaling-stroke"
+        />
 
-            {/* Vertical Spear Shaft */}
-            <line
-              x1="116"
-              y1="58"
-              x2="116"
-              y2="476"
-              vectorEffect="non-scaling-stroke"
-            />
+        {/* Flowing classical peplos / drapery contours */}
+        <path
+          d="M 148 122 C 162 114, 182 118, 188 134 C 194 156, 188 186, 180 214 C 184 256, 188 302, 194 346"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 136 144 C 128 176, 124 206, 128 232 C 122 272, 118 310, 112 346"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Waist cinch & delicate vertical garment folds */}
+        <path
+          d="M 132 192 C 148 198, 166 198, 182 192"
+          strokeOpacity="0.65"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 146 202 C 144 252, 140 300, 136 346"
+          strokeOpacity="0.55"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 164 200 C 166 248, 170 298, 174 346"
+          strokeOpacity="0.55"
+          vectorEffect="non-scaling-stroke"
+        />
 
-            {/* Butt-Spike (Sauroter) */}
-            <path
-              d="M 113 476 L 116 496 L 119 476 Z"
-              vectorEffect="non-scaling-stroke"
-            />
-
-            {/* Upper-mid shaft wave contact anchor */}
-            <circle
-              id="spear-contact-point"
-              cx="116"
-              cy="184"
-              r="2"
-              stroke="none"
-              fill="none"
-            />
-
-            {/* Ground impact ripple anchor */}
-            <ellipse
-              id="spear-base-ripple"
-              cx="116"
-              cy="496"
-              rx="18"
-              ry="5"
-              opacity="0"
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-        </g>
-      </svg>
-    );
-  }
-);
+        {/* Subtle grounding line */}
+        <line
+          x1="44"
+          y1="346"
+          x2="212"
+          y2="346"
+          strokeOpacity="0.35"
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
+    </svg>
+  );
+};
 
 export default AthenaSilhouette;

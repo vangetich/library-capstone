@@ -1,68 +1,54 @@
 import React from 'react';
 
-export interface SunSilhouetteProps {
+interface SunSilhouetteProps {
   className?: string;
   strokeColor?: string;
+  opacity?: number;
 }
-
-const SOLAR_RAYS: Array<{ angleDeg: number; inner: number; outer: number }> = [
-  { angleDeg: 10, inner: 108, outer: 184 },
-  { angleDeg: 22, inner: 108, outer: 142 },
-  { angleDeg: 35, inner: 108, outer: 204 },
-  { angleDeg: 47, inner: 108, outer: 148 },
-  { angleDeg: 58, inner: 108, outer: 196 },
-  { angleDeg: 70, inner: 108, outer: 140 },
-  { angleDeg: 81, inner: 108, outer: 178 },
-];
 
 export const SunSilhouette: React.FC<SunSilhouetteProps> = ({
   className = '',
   strokeColor = '#B86B52',
+  opacity = 0.22,
 }) => {
   return (
     <svg
-      viewBox="0 0 280 280"
+      viewBox="0 0 240 240"
       fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      style={{ opacity }}
       aria-hidden="true"
-      className={`pointer-events-none select-none opacity-20 ${className}`}
     >
+      {/* Hidden anchor for exact ResizeObserver wave origin measurement */}
+      <circle id="sun-origin-point" cx="24" cy="24" r="1" fill="none" stroke="none" />
+
       <g
+        id="sun-geometry"
         stroke={strokeColor}
         strokeWidth="1.25"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {/* Inner quarter-sun core arc */}
+        {/* Inner & outer delicate sun rim arcs */}
         <path
-          d="M 56 0 A 56 56 0 0 1 0 56"
+          d="M 24 106 A 82 82 0 0 0 106 24"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 24 88 A 64 64 0 0 0 88 24"
+          strokeOpacity="0.5"
           vectorEffect="non-scaling-stroke"
         />
 
-        {/* Primary quarter-to-half solar horizon arc */}
-        <path
-          d="M 92 0 A 92 92 0 0 1 0 92"
-          vectorEffect="non-scaling-stroke"
-        />
-
-        {/* Sparse alternating long & short geometric rays toward bottom-right */}
-        {SOLAR_RAYS.map(({ angleDeg, inner, outer }) => {
-          const rad = (angleDeg * Math.PI) / 180;
-          const x1 = (Math.cos(rad) * inner).toFixed(2);
-          const y1 = (Math.sin(rad) * inner).toFixed(2);
-          const x2 = (Math.cos(rad) * outer).toFixed(2);
-          const y2 = (Math.sin(rad) * outer).toFixed(2);
-
-          return (
-            <line
-              key={angleDeg}
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              vectorEffect="non-scaling-stroke"
-            />
-          );
-        })}
+        {/* Sparse alternating classical rays radiating toward bottom-right */}
+        <line x1="122" y1="28" x2="178" y2="30" vectorEffect="non-scaling-stroke" />
+        <line x1="118" y1="50" x2="152" y2="59" strokeOpacity="0.7" vectorEffect="non-scaling-stroke" />
+        <line x1="108" y1="72" x2="174" y2="108" vectorEffect="non-scaling-stroke" />
+        <line x1="94" y1="94" x2="188" y2="188" vectorEffect="non-scaling-stroke" />
+        <line x1="72" y1="108" x2="108" y2="174" vectorEffect="non-scaling-stroke" />
+        <line x1="50" y1="118" x2="59" y2="152" strokeOpacity="0.7" vectorEffect="non-scaling-stroke" />
+        <line x1="28" y1="122" x2="30" y2="178" vectorEffect="non-scaling-stroke" />
       </g>
     </svg>
   );
