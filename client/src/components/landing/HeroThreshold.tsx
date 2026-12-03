@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { Book } from '../../types';
 import { FormField, Input } from '../ui/FormControls';
+import { AthenaAwakensBackdrop } from './AthenaAwakensBackdrop';
 import { FOCUS_RING } from './types';
 
 const PRESET_QUERIES = ['Homer', 'Seneca', 'Thucydides', 'Marcus Aurelius'];
@@ -39,8 +40,9 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
   };
 
   return (
-    <section className="athena-settle py-16 lg:py-28">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-stone-300/80 dark:lg:divide-obsidian-border">
+    <section className="athena-settle relative overflow-hidden py-16 lg:py-28">
+      <AthenaAwakensBackdrop />
+      <div className="relative z-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-stone-300/80 dark:lg:divide-obsidian-border">
         {/* Left Column (7 cols): Swiss Title-Page Frontispiece */}
         <div className="flex flex-col justify-between space-y-8 lg:col-span-7 lg:pr-12">
           <div className="space-y-6">
