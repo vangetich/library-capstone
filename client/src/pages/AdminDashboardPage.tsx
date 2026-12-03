@@ -618,10 +618,13 @@ export const AdminDashboardPage: React.FC = () => {
               </section>
 
       {loading ? (
-        <div className="divide-y divide-[var(--hairline-rule)] border border-[var(--hairline-rule)] bg-[var(--canvas-primary)]">
-          <div className="h-11 bg-surface/40" />
+        <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)]">
+          <div className="h-10 bg-[var(--canvas-secondary)]/50" />
           {[...Array(4)].map((_, idx) => (
-            <div key={idx} className="h-14 animate-pulse bg-surface/20" />
+            <div key={idx} className="flex h-14 items-center justify-between gap-4 py-3">
+              <div className="h-3 w-48 animate-pulse bg-[var(--canvas-secondary)]" />
+              <div className="h-3 w-24 animate-pulse bg-[var(--canvas-secondary)]" />
+            </div>
           ))}
         </div>
       ) : (

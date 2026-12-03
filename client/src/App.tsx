@@ -44,7 +44,7 @@ export const App: React.FC = () => {
                 ? 'var(--oxblood)'
                 : t.type === 'success'
                 ? 'var(--accent-olive)'
-                : '#8C6239';
+                : 'var(--accent-ochre)';
             const label =
               t.type === 'error' ? 'ERROR' : t.type === 'success' ? 'RECORDED' : 'NOTICE';
             return (

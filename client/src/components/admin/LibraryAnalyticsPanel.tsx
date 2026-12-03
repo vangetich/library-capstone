@@ -196,7 +196,7 @@ export const LibraryAnalyticsPanel: React.FC<LibraryAnalyticsPanelProps> = ({
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyTrend} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="2 2" stroke="var(--hairline-rule)" vertical={false} />
+                <CartesianGrid stroke="var(--hairline-rule)" strokeWidth={1} vertical={false} />
                 <XAxis
                   dataKey="month"
                   tick={{ fontSize: 10, fill: 'var(--ink-secondary)', fontFamily: 'JetBrains Mono' }}
@@ -217,8 +217,8 @@ export const LibraryAnalyticsPanel: React.FC<LibraryAnalyticsPanelProps> = ({
                     textTransform: 'uppercase',
                   }}
                 />
-                <Bar dataKey="borrows" name="Borrows" fill="#4A5D4E" radius={0} />
-                <Bar dataKey="returns" name="Returns" fill="#8C6239" radius={0} />
+                <Bar dataKey="borrows" name="Borrows" fill="var(--accent-olive)" radius={0} />
+                <Bar dataKey="returns" name="Returns" fill="var(--accent-ochre)" radius={0} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -243,7 +243,7 @@ export const LibraryAnalyticsPanel: React.FC<LibraryAnalyticsPanelProps> = ({
                 layout="vertical"
                 margin={{ top: 4, right: 16, left: 20, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="2 2" stroke="var(--hairline-rule)" horizontal={false} />
+                <CartesianGrid stroke="var(--hairline-rule)" strokeWidth={1} horizontal={false} />
                 <XAxis
                   type="number"
                   tick={{ fontSize: 10, fill: 'var(--ink-secondary)', fontFamily: 'JetBrains Mono' }}
@@ -259,7 +259,7 @@ export const LibraryAnalyticsPanel: React.FC<LibraryAnalyticsPanelProps> = ({
                   tickLine={false}
                 />
                 <Tooltip contentStyle={SWISS_TOOLTIP_STYLE} />
-                <Bar dataKey="volumes" name="Volumes" fill="#2B2825" radius={0} />
+                <Bar dataKey="volumes" name="Volumes" fill="var(--ink-primary)" radius={0} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -287,7 +287,7 @@ export const LibraryAnalyticsPanel: React.FC<LibraryAnalyticsPanelProps> = ({
             <div className="h-56 w-full lg:col-span-7">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={roomUtilization} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="2 2" stroke="var(--hairline-rule)" vertical={false} />
+                  <CartesianGrid stroke="var(--hairline-rule)" strokeWidth={1} vertical={false} />
                   <XAxis
                     dataKey="roomName"
                     tick={{ fontSize: 10, fill: 'var(--ink-secondary)', fontFamily: 'JetBrains Mono' }}
@@ -301,7 +301,7 @@ export const LibraryAnalyticsPanel: React.FC<LibraryAnalyticsPanelProps> = ({
                     tickLine={false}
                   />
                   <Tooltip contentStyle={SWISS_TOOLTIP_STYLE} />
-                  <Bar dataKey="utilizationRate" name="Utilization %" fill="#4A5D4E" radius={0} />
+                  <Bar dataKey="utilizationRate" name="Utilization %" fill="var(--accent-olive)" radius={0} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
