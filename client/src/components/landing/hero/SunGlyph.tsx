@@ -5,6 +5,7 @@ interface SunGlyphProps {
 export function SunGlyph({ reducedMotion: _reducedMotion = false }: SunGlyphProps) {
   return (
     <div
+      id="sun-glyph"
       aria-hidden="true"
       className="pointer-events-none absolute left-[5%] top-[5%] h-[220px] w-[220px] select-none sm:h-[260px] sm:w-[260px] lg:h-[290px] lg:w-[290px]"
     >

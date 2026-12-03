@@ -2,7 +2,6 @@
 
 import { RefObject, useEffect } from "react";
 import gsap from "gsap";
-import { waveReachedSpear } from "./types";
 
 interface HeroAnimationProps {
   waveRef: RefObject<SVGCircleElement | null>;
@@ -39,7 +38,7 @@ export default function HeroAnimation({
       }
 
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      const waveSvg = wave.ownerSVGElement;
+      const sunElement = document.getElementById("sun-glyph");
       const rippleLine = document.getElementById("ripple-line");
       const impactRing = document.getElementById("impact-ring");
       const impactGlow = document.getElementById("impact-glow");
@@ -47,6 +46,66 @@ export default function HeroAnimation({
       let activeWaveTween: gsap.core.Tween | null = null;
       let repeatTimeout: number | null = null;
       let spearTriggered = false;
+
+      const getSunCenter = () => {
+        if (!sunElement) {
+          return { x: 0, y: 0 };
+        }
+        const rect = sunElement.getBoundingClientRect();
+        return {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        };
+      };
+
+      const getSpearTip = () => {
+        const rect = spear.getBoundingClientRect();
+        return {
+          x: rect.left + rect.width / 2,
+          y: rect.top,
+        };
+      };
+
+      const getTravelDistance = () => {
+        const sun = getSunCenter();
+        const spearTip = getSpearTip();
+        return Math.hypot(spearTip.x - sun.x, spearTip.y - sun.y);
+      };
+
+      const getWaveRadiusPx = () => {
+        const svg = wave.ownerSVGElement;
+        if (!svg) return 0;
+
+        const ctm = svg.getScreenCTM();
+        const scale = ctm
+          ? ctm.a
+          : svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+
+        const radius = Number(wave.getAttribute("r")) || 0;
+        return radius * scale;
+      };
+
+      const syncWaveOriginToSun = () => {
+        const svg = wave.ownerSVGElement;
+        if (!svg || !sunElement) return;
+
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return;
+
+        const sun = getSunCenter();
+        const pt = svg.createSVGPoint();
+        pt.x = sun.x;
+        pt.y = sun.y;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        wave.setAttribute("cx", svgPt.x.toFixed(1));
+        wave.setAttribute("cy", svgPt.y.toFixed(1));
+      };
+
+      const hasWaveHitSpear = () => {
+        const radiusPx = getWaveRadiusPx();
+        const distance = getTravelDistance();
+        return Math.abs(radiusPx - distance) < 15 || radiusPx >= distance;
+      };
 
       /*
        ---------------------------------------
@@ -255,6 +314,7 @@ export default function HeroAnimation({
       */
       const emitWave = () => {
         spearTriggered = false;
+        syncWaveOriginToSun();
 
         gsap.set(wave, {
           attr: { r: 0 },
@@ -267,27 +327,7 @@ export default function HeroAnimation({
           duration: 4,
           ease: "none",
           onUpdate() {
-            const svgRadius = Number(wave.getAttribute("r")) || 0;
-            const spearRect = spear.getBoundingClientRect();
-            const svgBox = waveSvg?.getBoundingClientRect();
-
-            if (!svgBox || svgBox.width === 0) return;
-
-            const scale = svgBox.width / 1920;
-            const screenRadius = svgRadius * scale;
-            const waveOriginX = svgBox.left + 180 * scale;
-            const waveOriginY = svgBox.top + 140 * scale;
-
-            if (
-              !spearTriggered &&
-              waveReachedSpear(
-                screenRadius,
-                waveOriginX,
-                waveOriginY,
-                spearRect.left + spearRect.width / 2,
-                spearRect.top
-              )
-            ) {
+            if (!spearTriggered && hasWaveHitSpear()) {
               spearTriggered = true;
               liftSpear();
             }

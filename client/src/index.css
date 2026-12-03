@@ -293,12 +293,12 @@
 
   #impact-ring {
     position: absolute;
-    right: calc(4% + 38px);
-    bottom: -16px;
+    right: 220px;
+    bottom: 180px;
     width: 80px;
     height: 80px;
     border-radius: 9999px;
-    border: 2px solid rgba(244, 185, 66, 0.55);
+    border: 2px solid rgba(244, 185, 66, 0.4);
     pointer-events: none;
     z-index: 25;
     opacity: 0;
@@ -306,14 +306,14 @@
 
   #impact-glow {
     position: absolute;
-    right: calc(4% - 45px);
-    bottom: -95px;
+    right: 160px;
+    bottom: 120px;
     width: 250px;
     height: 250px;
     border-radius: 9999px;
     background: radial-gradient(
       circle,
-      rgba(244, 185, 66, 0.3),
+      rgba(244, 185, 66, 0.25),
       transparent 75%
     );
     pointer-events: none;
@@ -325,15 +325,15 @@
     #impact-ring {
       width: 50px;
       height: 50px;
-      right: calc(2% + 26px);
-      bottom: -10px;
+      right: 60px;
+      bottom: 100px;
     }
 
     #impact-glow {
       width: 150px;
       height: 150px;
-      right: calc(2% - 24px);
-      bottom: -55px;
+      right: 0;
+      bottom: 60px;
     }
 
     #ripple-line {
