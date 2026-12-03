@@ -71,6 +71,11 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
               Inspect Sample Index
             </a>
           </div>
+
+          <blockquote className="mt-6 mb-2 max-w-[54ch] border-l border-stone-300/80 pl-4 font-serif text-[17px] italic leading-relaxed text-ink-muted dark:border-obsidian-border dark:text-[#9A958C]">
+            &ldquo;Like light carried across the horizon, knowledge travels farther when guided by
+            wisdom and put into action.&rdquo;
+          </blockquote>
         </div>
 
         {/* Right Column (5 cols): Flush Catalog Lookup Module (zero nested card borders) */}

@@ -88,13 +88,16 @@ export const LandingPage: React.FC = () => {
         </main>
 
         <footer className="border-t border-stone-300/80 bg-canvas/80 py-6 dark:border-obsidian-border dark:bg-obsidian/80">
-          <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 px-6 text-xs text-ink-muted sm:flex-row lg:px-10 dark:text-[#9A958C]">
+          <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-3 px-6 text-xs text-ink-muted md:flex-row lg:px-10 dark:text-[#9A958C]">
             <span>
               <strong className="font-serif text-base font-normal text-ink dark:text-[#F2EFE9]">
                 AthenaLib
               </strong>{' '}
               • Classical Library Management System
             </span>
+            <p className="text-center font-serif text-[13px] italic text-ink-muted dark:text-[#9A958C]">
+              &ldquo;A single spark of knowledge can inspire a lifetime of learning.&rdquo;
+            </p>
             <span className="tabular-mono text-[11px]">SWISS ARCHIVAL PRECISION · EDITION 2026</span>
           </div>
         </footer>
