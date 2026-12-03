@@ -40,7 +40,7 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
   };
 
   return (
-    <HeroSection className="athena-settle py-16 lg:py-28">
+    <HeroSection className="athena-settle flex min-h-[calc(100vh-48px)] items-center py-12 lg:py-16">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-stone-300/80 dark:lg:divide-obsidian-border">
         {/* Left Column (7 cols): Swiss Title-Page Frontispiece */}
         <div className="flex flex-col justify-between space-y-8 lg:col-span-7 lg:pr-12">

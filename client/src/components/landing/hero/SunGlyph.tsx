@@ -1,71 +1,8 @@
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
-
 interface SunGlyphProps {
-  reducedMotion: boolean;
+  reducedMotion?: boolean;
 }
 
-export function SunGlyph({ reducedMotion }: SunGlyphProps) {
-  const ring1Ref = useRef<SVGGElement | null>(null);
-  const ring2Ref = useRef<SVGGElement | null>(null);
-  const ring3Ref = useRef<SVGGElement | null>(null);
-  const glowRef = useRef<SVGCircleElement | null>(null);
-
-  useEffect(() => {
-    if (reducedMotion) return;
-
-    const tweens: gsap.core.Tween[] = [];
-
-    if (ring1Ref.current) {
-      tweens.push(
-        gsap.to(ring1Ref.current, {
-          rotation: 360,
-          transformOrigin: "130px 130px",
-          duration: 48,
-          ease: "none",
-          repeat: -1,
-        })
-      );
-    }
-    if (ring2Ref.current) {
-      tweens.push(
-        gsap.to(ring2Ref.current, {
-          rotation: -360,
-          transformOrigin: "130px 130px",
-          duration: 72,
-          ease: "none",
-          repeat: -1,
-        })
-      );
-    }
-    if (ring3Ref.current) {
-      tweens.push(
-        gsap.to(ring3Ref.current, {
-          rotation: 360,
-          transformOrigin: "130px 130px",
-          duration: 96,
-          ease: "none",
-          repeat: -1,
-        })
-      );
-    }
-    if (glowRef.current) {
-      tweens.push(
-        gsap.to(glowRef.current, {
-          opacity: 0.92,
-          duration: 3,
-          ease: "sine.inOut",
-          yoyo: true,
-          repeat: -1,
-        })
-      );
-    }
-
-    return () => {
-      tweens.forEach((t) => t.kill());
-    };
-  }, [reducedMotion]);
-
+export function SunGlyph({ reducedMotion: _reducedMotion = false }: SunGlyphProps) {
   return (
     <div
       aria-hidden="true"
@@ -80,10 +17,10 @@ export function SunGlyph({ reducedMotion }: SunGlyphProps) {
           </radialGradient>
         </defs>
 
-        <circle ref={glowRef} cx="130" cy="130" r="122" fill="url(#athena-sun-core)" />
+        <circle cx="130" cy="130" r="122" fill="url(#athena-sun-core)" />
         <circle cx="130" cy="130" r="16" stroke="rgba(244, 185, 66, 0.42)" strokeWidth="1.25" />
 
-        <g ref={ring1Ref}>
+        <g className="sun-ring-1">
           <circle
             cx="130"
             cy="130"
@@ -96,7 +33,7 @@ export function SunGlyph({ reducedMotion }: SunGlyphProps) {
           <circle cx="88" cy="130" r="1.5" fill="rgba(91, 192, 190, 0.48)" />
         </g>
 
-        <g ref={ring2Ref}>
+        <g className="sun-ring-2">
           <circle
             cx="130"
             cy="130"
@@ -112,7 +49,7 @@ export function SunGlyph({ reducedMotion }: SunGlyphProps) {
           />
         </g>
 
-        <g ref={ring3Ref}>
+        <g className="sun-ring-3">
           <circle
             cx="130"
             cy="130"
