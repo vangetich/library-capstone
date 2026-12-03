@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { Book } from '../../types';
 import { FormField, Input } from '../ui/FormControls';
-import { HeroAnimation } from './hero/HeroAnimation';
+import { HeroSection } from './hero/HeroSection';
 import { FOCUS_RING } from './types';
 
 const PRESET_QUERIES = ['Homer', 'Seneca', 'Thucydides', 'Marcus Aurelius'];
@@ -40,13 +40,14 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
   };
 
   return (
-    <section className="athena-settle relative overflow-hidden py-16 lg:py-28">
-      <HeroAnimation />
-      <div className="relative z-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-stone-300/80 dark:lg:divide-obsidian-border">
+    <HeroSection className="athena-settle py-16 lg:py-28">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-stone-300/80 dark:lg:divide-obsidian-border">
         {/* Left Column (7 cols): Swiss Title-Page Frontispiece */}
         <div className="flex flex-col justify-between space-y-8 lg:col-span-7 lg:pr-12">
           <div className="space-y-6">
-            <p className="swiss-index">01 / CLASSICAL ARCHIVE · {totalVolumes} VOLUMES</p>
+            <p className="swiss-index hero-glow inline-block px-2 py-0.5 transition-shadow">
+              01 / CLASSICAL ARCHIVE · {totalVolumes} VOLUMES
+            </p>
             <h1 className="font-serif text-[44px] font-normal leading-[1.06] tracking-[-0.02em] text-ink sm:text-[62px] lg:text-[72px] dark:text-[#F2EFE9]">
               Permanent order for serious, unhurried reading.
             </h1>
@@ -157,6 +158,6 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
           </div>
         </div>
       </div>
-    </section>
+    </HeroSection>
   );
 };

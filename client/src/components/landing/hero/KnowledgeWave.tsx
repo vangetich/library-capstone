@@ -1,52 +1,32 @@
-import React from 'react';
+import { forwardRef } from "react";
 
-interface KnowledgeWaveProps {
-  primaryWaveRef: React.RefObject<SVGCircleElement>;
-  impactWaveRef: React.RefObject<SVGCircleElement>;
-  impactEchoRef: React.RefObject<SVGCircleElement>;
-  mode: 'solar' | 'impact';
-}
-
-export const KnowledgeWave: React.FC<KnowledgeWaveProps> = ({
-  primaryWaveRef,
-  impactWaveRef,
-  impactEchoRef,
-  mode,
-}) => {
-  if (mode === 'solar') {
+export const KnowledgeWave = forwardRef<SVGCircleElement>(
+  function KnowledgeWave(_, ref) {
     return (
-      <circle
-        ref={primaryWaveRef}
-        cx="130"
-        cy="130"
-        r="56"
-        stroke="url(#athena-shimmer-grad)"
-        strokeWidth="1"
-        opacity="0"
-      />
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full select-none"
+        viewBox="0 0 1920 1080"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <defs>
+          <linearGradient id="wave-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#F4B942" />
+            <stop offset="100%" stopColor="#5BC0BE" />
+          </linearGradient>
+        </defs>
+
+        <circle
+          ref={ref}
+          cx="180"
+          cy="140"
+          r="0"
+          fill="none"
+          stroke="url(#wave-gradient)"
+          strokeWidth="1.4"
+          opacity="0"
+        />
+      </svg>
     );
   }
-
-  return (
-    <>
-      <circle
-        ref={impactWaveRef}
-        cx="132"
-        cy="416"
-        r="12"
-        stroke="url(#athena-impact-grad)"
-        strokeWidth="1"
-        opacity="0"
-      />
-      <circle
-        ref={impactEchoRef}
-        cx="132"
-        cy="416"
-        r="8"
-        stroke="#5BC0BE"
-        strokeWidth="0.75"
-        opacity="0"
-      />
-    </>
-  );
-};
+);

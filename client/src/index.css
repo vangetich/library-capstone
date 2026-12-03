@@ -233,6 +233,44 @@
     animation: archivalSlideInLeft 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  .particle {
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+  }
+
+  .particle-1 {
+    top: 22%;
+    left: 18%;
+    width: 3px;
+    height: 3px;
+    background: rgba(244, 185, 66, 0.4);
+  }
+
+  .particle-2 {
+    top: 40%;
+    left: 14%;
+    width: 2px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  .particle-3 {
+    top: 65%;
+    left: 70%;
+    width: 3px;
+    height: 3px;
+    background: rgba(91, 192, 190, 0.4);
+  }
+
+  .particle-4 {
+    top: 18%;
+    left: 82%;
+    width: 2px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.3);
+  }
+
   .athena-relief {
     filter: drop-shadow(-1px -1px 0 rgba(255, 255, 255, 0.85))
       drop-shadow(1px 1px 0 rgba(92, 75, 55, 0.065));

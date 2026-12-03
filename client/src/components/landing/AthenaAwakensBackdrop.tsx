@@ -1,1 +1,1 @@
-export { HeroAnimation as AthenaAwakensBackdrop } from './hero/HeroAnimation';
+export { HeroSection as AthenaAwakensBackdrop } from './hero/HeroSection';
