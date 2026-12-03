@@ -11,6 +11,7 @@ import {
   X,
   Sun,
   Moon,
+  Home,
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -156,6 +157,15 @@ export const AppNavbar: React.FC = () => {
 
           {/* Desktop Right Controls */}
           <div className="hidden items-center gap-2.5 md:flex">
+            <Link
+              to="/"
+              aria-label="Go to landing page"
+              title="Landing page"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-stonehair bg-white/70 text-ink-muted transition-colors hover:border-bronze/50 hover:text-ink dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300 dark:hover:border-bronze/50 dark:hover:text-bronze-light"
+            >
+              <Home className="h-4 w-4" />
+            </Link>
+
             <button
               type="button"
               onClick={() => setDarkMode((prev) => !prev)}
@@ -209,6 +219,14 @@ export const AppNavbar: React.FC = () => {
 
           {/* Mobile Controls */}
           <div className="flex items-center gap-2 md:hidden">
+            <Link
+              to="/"
+              aria-label="Go to landing page"
+              title="Landing page"
+              className="rounded-lg border border-stonehair bg-white/70 p-2 text-ink-muted dark:border-obsidian-border dark:bg-obsidian-surface dark:text-stone-300"
+            >
+              <Home className="h-5 w-5" />
+            </Link>
             <button
               type="button"
               onClick={() => setDarkMode((prev) => !prev)}

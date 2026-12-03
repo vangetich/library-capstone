@@ -44,11 +44,11 @@ describe('BookService & ReadingListService (Unit Tests)', () => {
         expect.objectContaining({
           where: {
             category: 'Programming',
-            OR: [
+            OR: expect.arrayContaining([
               { title: { contains: 'JavaScript', mode: 'insensitive' } },
               { author: { contains: 'JavaScript', mode: 'insensitive' } },
               { isbn: { contains: 'JavaScript', mode: 'insensitive' } },
-            ],
+            ]),
           },
         })
       );

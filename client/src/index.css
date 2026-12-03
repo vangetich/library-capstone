@@ -4,6 +4,12 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --font-serif: 'Instrument Serif';
+    --font-sans: 'Inter';
+    --font-mono: 'JetBrains Mono';
+  }
+
   html {
     @apply font-sans scroll-smooth;
   }
@@ -67,6 +73,34 @@
   .tabular-mono {
     @apply font-mono;
     font-variant-numeric: tabular-nums;
+  }
+
+  .athena-settle {
+    animation: athenaSettle 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes athenaSettle {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .athena-page-enter {
+    animation: athenaFadeIn 180ms ease-out both;
+  }
+
+  @keyframes athenaFadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
   .athena-relief {

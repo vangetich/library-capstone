@@ -1,24 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, Bookmark, BookmarkCheck, Star, BookOpen, Globe2, Compass } from 'lucide-react';
+import { Search, Bookmark, BookmarkCheck, Star, BookOpen, Globe2, Compass, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Input, Select } from '../components/ui/FormControls';
 
+interface FacetOption {
+  value: string;
+  count: number;
+}
+
 const PAGE_SIZE = 24;
 
 export const CatalogPage: React.FC = () => {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [books, setBooks] = useState<Book[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
-  const [eras, setEras] = useState<string[]>([]);
-  const [regions, setRegions] = useState<string[]>([]);
-  const [traditions, setTraditions] = useState<string[]>([]);
+  const [eras, setEras] = useState<FacetOption[]>([]);
+  const [regions, setRegions] = useState<FacetOption[]>([]);
+  const [traditions, setTraditions] = useState<FacetOption[]>([]);
 
-  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [search, setSearch] = useState(
+    () => searchParams.get('q') || searchParams.get('search') || ''
+  );
   const [selectedCategory, setSelectedCategory] = useState(
     () => searchParams.get('category') || 'All'
   );
@@ -34,23 +41,6 @@ export const CatalogPage: React.FC = () => {
   const [savedBookIds, setSavedBookIds] = useState<Set<string>>(new Set());
   const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api
-      .get('/books/filters')
-      .then((res) => {
-        setCategories(res.data.categories || []);
-        setEras(res.data.eras || []);
-        setRegions(res.data.regions || []);
-        setTraditions(res.data.literaryTraditions || []);
-      })
-      .catch(() => {
-        api
-          .get('/books/categories')
-          .then((res) => setCategories(res.data.categories || []))
-          .catch(() => {});
-      });
-  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -76,8 +66,28 @@ export const CatalogPage: React.FC = () => {
         if (selectedEra !== 'All') params.era = selectedEra;
         if (selectedRegion !== 'All') params.region = selectedRegion;
         if (selectedTradition !== 'All') params.literaryTradition = selectedTradition;
-        const res = await api.get('/books', { params });
-        setBooks(res.data.books);
+
+        setSearchParams(params, { replace: true });
+
+        const [booksRes, filtersRes] = await Promise.all([
+          api.get('/books', { params }),
+          api.get('/books/filters', { params }),
+        ]);
+
+        setBooks(booksRes.data.books);
+        setCategories(filtersRes.data.categories || []);
+        setEras(
+          filtersRes.data.facets?.eras ||
+            (filtersRes.data.eras || []).map((v: string) => ({ value: v, count: 0 }))
+        );
+        setRegions(
+          filtersRes.data.facets?.regions ||
+            (filtersRes.data.regions || []).map((v: string) => ({ value: v, count: 0 }))
+        );
+        setTraditions(
+          filtersRes.data.facets?.literaryTraditions ||
+            (filtersRes.data.literaryTraditions || []).map((v: string) => ({ value: v, count: 0 }))
+        );
         setVisibleCount(PAGE_SIZE);
       } catch {
         toast.error('Failed to load catalog');
@@ -87,7 +97,7 @@ export const CatalogPage: React.FC = () => {
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [search, selectedCategory, selectedEra, selectedRegion, selectedTradition]);
+  }, [search, selectedCategory, selectedEra, selectedRegion, selectedTradition, setSearchParams]);
 
   const toggleReadingList = async (bookId: string) => {
     if (!user) {
@@ -115,7 +125,23 @@ export const CatalogPage: React.FC = () => {
     }
   };
 
-  const hasRoadmapFilters = eras.length > 0 || regions.length > 0 || traditions.length > 0;
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    selectedCategory !== 'All' ||
+    selectedEra !== 'All' ||
+    selectedRegion !== 'All' ||
+    selectedTradition !== 'All';
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setSelectedCategory('All');
+    setSelectedEra('All');
+    setSelectedRegion('All');
+    setSelectedTradition('All');
+  };
+
+  const hasRoadmapFilters =
+    eras.length > 0 || regions.length > 0 || traditions.length > 0 || hasActiveFilters;
   const visibleBooks = books.slice(0, visibleCount);
   const remaining = Math.max(0, books.length - visibleBooks.length);
 
@@ -155,51 +181,69 @@ export const CatalogPage: React.FC = () => {
 
       {/* Reading Roadmap Filters (Era, Region, Literary Tradition) */}
       {hasRoadmapFilters && (
-        <div className="athena-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
-          <FormField label="Era" htmlFor="filterEra">
-            <Select
-              id="filterEra"
-              value={selectedEra}
-              onChange={(e) => setSelectedEra(e.target.value)}
-            >
-              <option value="All">All Eras</option>
-              {eras.map((era) => (
-                <option key={era} value={era}>
-                  {era}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+        <div className="athena-card space-y-3 p-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <FormField label="Era" htmlFor="filterEra">
+              <Select
+                id="filterEra"
+                value={selectedEra}
+                onChange={(e) => setSelectedEra(e.target.value)}
+              >
+                <option value="All">All Eras</option>
+                {eras.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-          <FormField label="Region" htmlFor="filterRegion">
-            <Select
-              id="filterRegion"
-              value={selectedRegion}
-              onChange={(e) => setSelectedRegion(e.target.value)}
-            >
-              <option value="All">All Regions</option>
-              {regions.map((region) => (
-                <option key={region} value={region}>
-                  {region}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+            <FormField label="Region" htmlFor="filterRegion">
+              <Select
+                id="filterRegion"
+                value={selectedRegion}
+                onChange={(e) => setSelectedRegion(e.target.value)}
+              >
+                <option value="All">All Regions</option>
+                {regions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-          <FormField label="Literary Tradition" htmlFor="filterTradition">
-            <Select
-              id="filterTradition"
-              value={selectedTradition}
-              onChange={(e) => setSelectedTradition(e.target.value)}
-            >
-              <option value="All">All Traditions</option>
-              {traditions.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+            <FormField label="Literary Tradition" htmlFor="filterTradition">
+              <Select
+                id="filterTradition"
+                value={selectedTradition}
+                onChange={(e) => setSelectedTradition(e.target.value)}
+              >
+                <option value="All">All Traditions</option>
+                {traditions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+
+          {hasActiveFilters && (
+            <div className="flex items-center justify-between border-t border-rule pt-3 text-xs dark:border-obsidian-border">
+              <span className="tabular-mono text-ink-muted dark:text-[#9A958C]">
+                Showing {books.length} matching volume{books.length === 1 ? '' : 's'}
+              </span>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="inline-flex items-center gap-1.5 font-medium text-accent transition-colors hover:text-accent-hover dark:text-accent-dark"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Filters
+              </button>
+            </div>
+          )}
         </div>
       )}
 

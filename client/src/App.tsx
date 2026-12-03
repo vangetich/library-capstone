@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { LandingPage } from './pages/LandingPage';
+import { PrecisionStudyPage } from './pages/PrecisionStudyPage';
 import { BookDetailPage } from './pages/BookDetailPage';
 import { ReadingListPage } from './pages/ReadingListPage';
 import { MyBorrowsPage } from './pages/MyBorrowsPage';
@@ -20,8 +21,9 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <Toaster position="top-right" />
         <Routes>
-          {/* Editorial Swiss Archival Landing Page (uses its own Top Index Bar + AthenaBackdrop) */}
+          {/* Editorial Swiss Archival Landing Page & Precision Study App Shell */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/app" element={<PrecisionStudyPage />} />
 
           <Route element={<Layout />}>
             <Route path="/login" element={<LoginPage />} />

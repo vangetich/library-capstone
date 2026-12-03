@@ -18,6 +18,18 @@ export interface Book {
   era?: string | null;
   region?: string | null;
   literaryTradition?: string | null;
+  callNumber?: string | null;
+  originalTitle?: string | null;
+  century?: string | null;
+  chronologySortKey?: number | null;
+  translator?: string | null;
+  publisher?: string | null;
+  publicationYear?: number | null;
+  format?: string | null;
+  bilingualFacingText?: boolean;
+  provenanceNote?: string | null;
+  readingProgress?: string | null;
+  folios?: string[];
   description?: string;
   imageUrl?: string;
   totalCopies: number;

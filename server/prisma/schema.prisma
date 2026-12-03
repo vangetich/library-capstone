@@ -41,25 +41,37 @@ model User {
 }
 
 model Book {
-  id                String          @id @default(cuid())
-  title             String
-  author            String
-  isbn              String          @unique
-  category          String
-  era               String?
-  region            String?
-  literaryTradition String?
-  description       String?
-  imageUrl          String?
-  totalCopies       Int
-  availableCopies   Int
+  id                  String          @id @default(cuid())
+  title               String
+  author              String
+  isbn                String          @unique
+  category            String
+  era                 String?
+  region              String?
+  literaryTradition   String?
+  callNumber          String?
+  originalTitle       String?
+  century             String?
+  chronologySortKey   Int?
+  translator          String?
+  publisher           String?
+  publicationYear     Int?
+  format              String?
+  bilingualFacingText Boolean         @default(false)
+  provenanceNote      String?
+  readingProgress     String?
+  folios              String[]        @default([])
+  description         String?
+  imageUrl            String?
+  totalCopies         Int
+  availableCopies     Int
 
-  readingLists      ReadingList[]
-  borrowRequests    BorrowRequest[]
-  reviews           Review[]
+  readingLists        ReadingList[]
+  borrowRequests      BorrowRequest[]
+  reviews             Review[]
 
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([title])
   @@index([author])
@@ -67,6 +79,7 @@ model Book {
   @@index([era])
   @@index([region])
   @@index([literaryTradition])
+  @@index([callNumber])
 }
 
 model ReadingList {
