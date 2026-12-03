@@ -19,6 +19,7 @@ export const TopIndexBar: React.FC<TopIndexBarProps> = ({
       <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between px-6 lg:px-10">
         <Link
           to="/"
+          data-ripple
           className={`flex items-center gap-2 text-sm font-medium tracking-tight text-ink dark:text-[#F2EFE9] ${FOCUS_RING}`}
         >
           <span className="font-serif text-xl font-normal tracking-[-0.02em]">AthenaLib</span>
@@ -26,7 +27,11 @@ export const TopIndexBar: React.FC<TopIndexBarProps> = ({
           <span className="swiss-index hidden sm:inline">Classical Library</span>
         </Link>
 
-        <nav aria-label="Editorial sections" className="hidden items-center gap-8 md:flex">
+        <nav
+          data-ripple
+          aria-label="Editorial sections"
+          className="hidden items-center gap-8 md:flex"
+        >
           <a
             href="#nature"
             className={`text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}

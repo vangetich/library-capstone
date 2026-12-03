@@ -271,6 +271,92 @@
     background: rgba(255, 255, 255, 0.3);
   }
 
+  #ripple-line {
+    position: absolute;
+    top: 45%;
+    left: 0;
+    width: 160vw;
+    height: 2px;
+    opacity: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(244, 185, 66, 0.95),
+      rgba(91, 192, 190, 0.95),
+      transparent
+    );
+    filter: blur(2px);
+    transform-origin: left center;
+  }
+
+  #impact-ring {
+    position: absolute;
+    right: 220px;
+    bottom: 180px;
+    width: 80px;
+    height: 80px;
+    border-radius: 9999px;
+    border: 2px solid rgba(244, 185, 66, 0.4);
+    pointer-events: none;
+    z-index: 25;
+    opacity: 0;
+  }
+
+  #impact-glow {
+    position: absolute;
+    right: 160px;
+    bottom: 120px;
+    width: 250px;
+    height: 250px;
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle,
+      rgba(244, 185, 66, 0.25),
+      transparent 75%
+    );
+    pointer-events: none;
+    z-index: 24;
+    opacity: 0;
+  }
+
+  @media (max-width: 768px) {
+    #impact-ring {
+      width: 50px;
+      height: 50px;
+      right: 60px;
+      bottom: 100px;
+    }
+
+    #impact-glow {
+      width: 150px;
+      height: 150px;
+      right: 0;
+      bottom: 60px;
+    }
+
+    #ripple-line {
+      top: 42%;
+      height: 3px;
+    }
+  }
+
+  .ripple-afterglow {
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(244, 185, 66, 0.15),
+      rgba(91, 192, 190, 0.06) 50%,
+      transparent 70%
+    );
+    filter: blur(50px);
+    pointer-events: none;
+  }
+
   .athena-relief {
     filter: drop-shadow(-1px -1px 0 rgba(255, 255, 255, 0.85))
       drop-shadow(1px 1px 0 rgba(92, 75, 55, 0.065));

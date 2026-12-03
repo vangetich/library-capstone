@@ -4,17 +4,19 @@ import { RefObject, useEffect } from "react";
 import gsap from "gsap";
 import { waveReachedSpear } from "./types";
 
-interface Props {
+interface HeroAnimationProps {
   waveRef: RefObject<SVGCircleElement>;
   spearRef: RefObject<SVGRectElement>;
   reducedMotion: boolean;
 }
 
+const MOBILE_BREAKPOINT = 768;
+
 export default function HeroAnimation({
   waveRef,
   spearRef,
   reducedMotion,
-}: Props) {
+}: HeroAnimationProps) {
   useEffect(() => {
     if (reducedMotion) return;
     if (!waveRef.current || !spearRef.current) return;
@@ -22,6 +24,12 @@ export default function HeroAnimation({
     const wave = waveRef.current;
     const spear = spearRef.current;
     const waveSvg = wave.ownerSVGElement;
+    const isMobile =
+      typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
+
+    const rippleLine = document.getElementById("ripple-line");
+    const impactRing = document.getElementById("impact-ring");
+    const impactGlow = document.getElementById("impact-glow");
 
     let triggered = false;
     let nextWaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -32,33 +40,123 @@ export default function HeroAnimation({
       opacity: 0,
     });
 
-    function triggerImpactWave() {
-      gsap.to(".hero-glow", {
-        boxShadow: "0 0 48px rgba(91,192,190,0.32)",
-        duration: 0.8,
-        yoyo: true,
-        repeat: 1,
+    function getRippleThreshold() {
+      return isMobile ? 140 : 90;
+    }
+
+    function activateRipple(element: HTMLElement) {
+      if (element.dataset.rippleActive) return;
+
+      element.dataset.rippleActive = "true";
+
+      gsap
+        .timeline({
+          onComplete() {
+            delete element.dataset.rippleActive;
+          },
+        })
+        .to(element, {
+          scale: 1.02,
+          filter: "brightness(1.35)",
+          boxShadow:
+            "0 0 12px rgba(244,185,66,0.3), 0 0 32px rgba(91,192,190,0.25)",
+          duration: 0.15,
+          ease: "power2.out",
+        })
+        .to(element, {
+          scale: 1,
+          filter: "brightness(1)",
+          boxShadow: "none",
+          duration: 0.6,
+          ease: "power2.inOut",
+        });
+    }
+
+    function illuminateTargets() {
+      if (!rippleLine) return;
+
+      const rippleRect = rippleLine.getBoundingClientRect();
+      const rippleX = rippleRect.left + rippleRect.width / 2;
+
+      gsap.set(".ripple-afterglow", {
+        x: rippleX - 150,
       });
 
-      gsap.to("[data-ripple]", {
-        boxShadow: "0 0 20px rgba(244,185,66,0.25)",
-        duration: 0.6,
-        stagger: 0.1,
-        yoyo: true,
-        repeat: 1,
+      document.querySelectorAll("[data-ripple]").forEach((element) => {
+        const el = element as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        const center = rect.left + rect.width / 2;
+        const distance = Math.abs(rippleX - center);
+
+        if (distance < getRippleThreshold()) {
+          activateRipple(el);
+        }
       });
     }
 
-    function liftSpear() {
-      const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    function triggerImpactRing() {
+      if (impactRing) {
+        gsap.fromTo(
+          impactRing,
+          { scale: 0, opacity: 0.85 },
+          {
+            scale: isMobile ? 8 : 16,
+            opacity: 0,
+            duration: 1.4,
+            ease: "power2.out",
+          }
+        );
+      }
 
+      if (impactGlow) {
+        gsap.fromTo(
+          impactGlow,
+          { opacity: 0.35 },
+          { opacity: 0, duration: 2, ease: "power2.out" }
+        );
+      }
+    }
+
+    function triggerKnowledgeWave() {
+      if (!rippleLine) return;
+
+      const width = window.innerWidth;
+
+      gsap.set(rippleLine, {
+        opacity: 1,
+        x: -width,
+      });
+      gsap.set(".ripple-afterglow", {
+        opacity: 1,
+      });
+
+      gsap.to(rippleLine, {
+        x: width + 100,
+        duration: isMobile ? 1.8 : 2.8,
+        ease: "none",
+        onUpdate() {
+          illuminateTargets();
+        },
+        onComplete() {
+          gsap.set(rippleLine, { opacity: 0 });
+          gsap.set(".ripple-afterglow", { opacity: 0 });
+        },
+      });
+    }
+
+    function triggerImpactSequence() {
+      triggerImpactRing();
+      triggerKnowledgeWave();
+    }
+
+    function liftSpear() {
       if (isMobile) {
         gsap.to(spear, {
           y: -8,
           duration: 0.4,
           yoyo: true,
           repeat: 1,
-          onComplete: triggerImpactWave,
+          onComplete: triggerImpactSequence,
         });
         return;
       }
@@ -80,7 +178,7 @@ export default function HeroAnimation({
           duration: 0.3,
           ease: "power2.in",
         })
-        .call(triggerImpactWave);
+        .call(triggerImpactSequence);
     }
 
     const emitWave = () => {
@@ -137,8 +235,14 @@ export default function HeroAnimation({
       spearTimeline?.kill();
       gsap.killTweensOf(wave);
       gsap.killTweensOf(spear);
-      gsap.killTweensOf(".hero-glow");
-      gsap.killTweensOf("[data-ripple]");
+      gsap.killTweensOf(".ripple-afterglow");
+      if (rippleLine) gsap.killTweensOf(rippleLine);
+      if (impactRing) gsap.killTweensOf(impactRing);
+      if (impactGlow) gsap.killTweensOf(impactGlow);
+      document.querySelectorAll("[data-ripple]").forEach((el) => {
+        gsap.killTweensOf(el);
+        delete (el as HTMLElement).dataset.rippleActive;
+      });
     };
   }, [reducedMotion, waveRef, spearRef]);
 
