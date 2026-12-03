@@ -162,6 +162,24 @@ export const AdminDashboardPage: React.FC = () => {
     loadAll();
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (editingBook) setEditingBook(null);
+        else if (pendingDeleteBook) setPendingDeleteBook(null);
+        else if (pendingCancelBooking) setPendingCancelBooking(null);
+        return;
+      }
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) && e.key === '[') {
+        e.preventDefault();
+        setRailOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingBook, pendingDeleteBook, pendingCancelBooking]);
+
   const handleBorrowDecision = async (id: string, action: 'approve' | 'reject') => {
     try {
       await api.patch(`/borrows/${id}/${action}`);
@@ -1276,7 +1294,7 @@ export const AdminDashboardPage: React.FC = () => {
                         >
                           <td className="py-3.5 pr-4">
                             <div className="flex items-center gap-3">
-                              <div className="h-11 w-8 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
+                              <div className="h-11 w-8 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]">
                                 {book.imageUrl ? (
                                   <img
                                     src={book.imageUrl}
