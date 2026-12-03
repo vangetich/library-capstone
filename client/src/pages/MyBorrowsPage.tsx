@@ -60,6 +60,11 @@ function getLoanUrgency(req: BorrowItem): {
 
 export const MyBorrowsPage: React.FC = () => {
   const [requests, setRequests] = useState<BorrowItem[]>([]);
+  const [finesSummary, setFinesSummary] = useState<{
+    dailyRateKes: number;
+    totalUnpaidKes: number;
+    fines: Array<{ id: string; borrowRequestId: string; daysLate: number; amountKes: number; status: string }>;
+  } | null>(null);
   const [filter, setFilter] = useState<'ALL' | BorrowStatus>('ALL');
   const [loading, setLoading] = useState(true);
   const [returningId, setReturningId] = useState<string | null>(null);
@@ -68,8 +73,12 @@ export const MyBorrowsPage: React.FC = () => {
 
   const loadBorrows = async () => {
     try {
-      const res = await api.get('/borrows/me');
-      setRequests(res.data.requests);
+      const [borrowsRes, finesRes] = await Promise.all([
+        api.get('/borrows/me'),
+        api.get('/borrows/me/fines').catch(() => ({ data: null })),
+      ]);
+      setRequests(borrowsRes.data.requests);
+      setFinesSummary(finesRes.data || null);
     } catch {
       toast.error('Failed to load borrow history');
     } finally {
@@ -257,6 +266,26 @@ export const MyBorrowsPage: React.FC = () => {
         </div>
       )}
 
+      {/* Outstanding Fines Banner (KES 50/day) */}
+      {!loading && finesSummary && finesSummary.totalUnpaidKes > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-4 border border-[var(--hairline-rule)] border-l-2 border-l-[var(--oxblood)] bg-[var(--canvas-secondary)] p-4"
+        >
+          <div className="space-y-1 text-xs">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--oxblood)]">
+              OUTSTANDING OVERDUE FINES · KES {finesSummary.dailyRateKes} / DAY LATE
+            </p>
+            <p className="text-[var(--ink-secondary)]">
+              Return overdue volumes promptly and settle accrued fines at the circulation desk.
+            </p>
+          </div>
+          <span className="tabular-mono font-serif text-2xl text-[var(--oxblood)]">
+            KES {finesSummary.totalUnpaidKes.toLocaleString()}
+          </span>
+        </div>
+      )}
+
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-6 border-b border-[var(--hairline-rule)]">
         {(['ALL', 'PENDING', 'APPROVED', 'RETURNED', 'REJECTED'] as const).map((tab) => (
@@ -333,7 +362,7 @@ export const MyBorrowsPage: React.FC = () => {
 
                       {urgency.kind === 'OVERDUE' && (
                         <span className="tabular-mono border border-[var(--oxblood)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--oxblood)]">
-                          OVERDUE {urgency.days}D
+                          OVERDUE {urgency.days}D · KES {urgency.days * (finesSummary?.dailyRateKes ?? 50)}
                         </span>
                       )}
                       {urgency.kind === 'DUE_SOON' && (

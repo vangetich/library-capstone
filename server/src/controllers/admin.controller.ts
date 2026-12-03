@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { adminService } from '../services/admin.service';
 import { enrichmentService } from '../services/enrichment.service';
+import { analyticsService } from '../services/analytics.service';
+import { fineService } from '../services/fine.service';
 
 const bookSchema = z.object({
   title: z.string().min(1),
@@ -43,6 +45,11 @@ const enrichSchema = z.object({
 
 const batchEnrichSchema = z.object({
   limit: z.number().int().min(1).max(10).optional(),
+});
+
+const settleFineSchema = z.object({
+  status: z.enum(['PAID', 'WAIVED']),
+  note: z.string().trim().max(240).optional(),
 });
 
 export class AdminController {
@@ -137,6 +144,34 @@ export class AdminController {
         req.user!.userId
       );
       res.status(200).json({ user });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getAnalytics(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const analytics = await analyticsService.getLibraryAnalytics();
+      res.status(200).json(analytics);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getFines(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await fineService.getAllFines();
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async settleFine(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { status, note } = settleFineSchema.parse(req.body);
+      const fine = await fineService.settleFine(req.params.id, status, note);
+      res.status(200).json({ fine });
     } catch (error) {
       next(error);
     }

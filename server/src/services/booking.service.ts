@@ -103,6 +103,40 @@ export class BookingService {
     });
   }
 
+  async getWeeklySchedule(roomName: string, weekStart: string) {
+    const start = new Date(`${weekStart}T00:00:00.000Z`);
+    if (Number.isNaN(start.getTime())) {
+      throw new AppError('Invalid weekStart date (expected YYYY-MM-DD)', 400);
+    }
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 7);
+
+    return this.prisma.booking.findMany({
+      where: {
+        roomName,
+        status: BookingStatus.CONFIRMED,
+        startTime: { lt: end },
+        endTime: { gt: start },
+      },
+      select: {
+        id: true,
+        userId: true,
+        roomName: true,
+        bookingDate: true,
+        startTime: true,
+        endTime: true,
+        status: true,
+        groupBooking: {
+          select: {
+            title: true,
+            group: { select: { id: true, name: true } },
+          },
+        },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+  }
+
   async getAllBookings() {
     return this.prisma.booking.findMany({
       include: {

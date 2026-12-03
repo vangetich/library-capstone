@@ -14,6 +14,7 @@ import {
   Home,
   Bell,
   Award,
+  Users,
   User as UserIcon,
 } from 'lucide-react';
 import api from '../api/axios';
@@ -177,6 +178,11 @@ export const AppNavbar: React.FC = () => {
             to: '/bookings',
             label: 'Space Booking',
             icon: <Calendar className="h-4 w-4" />,
+          },
+          {
+            to: '/groups',
+            label: 'Study Groups',
+            icon: <Users className="h-4 w-4" />,
           },
         ]
       : []),

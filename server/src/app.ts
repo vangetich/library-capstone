@@ -13,6 +13,7 @@ import scholarRoutes from './routes/scholar.routes';
 import gamificationRoutes from './routes/gamification.routes';
 import waitlistRoutes from './routes/waitlist.routes';
 import recommendationRoutes from './routes/recommendation.routes';
+import studyGroupRoutes from './routes/studyGroup.routes';
 
 const app = express();
 
@@ -49,6 +50,7 @@ app.use('/api/scholar', scholarRoutes);
 app.use('/api/gamification', gamificationRoutes);
 app.use('/api/waitlist', waitlistRoutes);
 app.use('/api/recommendations', recommendationRoutes);
+app.use('/api/groups', studyGroupRoutes);
 
 // Global error handler (must be last)
 app.use(errorHandler);

@@ -3,6 +3,7 @@ import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
 import { GamificationService, gamificationService } from './gamification.service';
 import { WaitlistService, waitlistService } from './waitlist.service';
+import { FineService, fineService } from './fine.service';
 
 export const MAX_RENEWALS = 2;
 export const RENEWAL_EXTENSION_DAYS = 7;
@@ -24,14 +25,17 @@ export interface DueAlert {
 export class BorrowService {
   private gamification?: GamificationService;
   private waitlist?: WaitlistService;
+  private fines?: FineService;
 
   constructor(
     private prisma: PrismaClient = defaultPrisma,
     gamification?: GamificationService,
-    waitlist?: WaitlistService
+    waitlist?: WaitlistService,
+    fines?: FineService
   ) {
     this.gamification = gamification ?? (prisma === defaultPrisma ? gamificationService : undefined);
     this.waitlist = waitlist ?? (prisma === defaultPrisma ? waitlistService : undefined);
+    this.fines = fines ?? (prisma === defaultPrisma ? fineService : undefined);
   }
 
   async createRequest(userId: string, bookId: string) {
@@ -244,6 +248,19 @@ export class BorrowService {
         await this.waitlist.notifyNextInQueue(request.bookId);
       } catch {
         // Non-blocking waitlist promotion
+      }
+    }
+
+    if (this.fines && request.dueDate && returnTime > request.dueDate) {
+      try {
+        await this.fines.recordFineIfOverdue({
+          id: request.id,
+          userId: request.userId,
+          dueDate: request.dueDate,
+          returnDate: returnTime,
+        });
+      } catch {
+        // Non-blocking fine generation
       }
     }
 

@@ -12,14 +12,21 @@ import {
   Shield,
   Sparkles,
   Search,
+  BarChart3,
+  Banknote,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book, Role, BorrowStatus, BookingStatus } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Input, Select, Textarea, extractFieldErrors } from '../components/ui/FormControls';
+import {
+  LibraryAnalyticsPanel,
+  LibraryAnalyticsPayload,
+} from '../components/admin/LibraryAnalyticsPanel';
+import { FinesLedgerPanel, AdminFinesPayload } from '../components/admin/FinesLedgerPanel';
 
-type Tab = 'borrows' | 'books' | 'bookings' | 'users';
+type Tab = 'borrows' | 'books' | 'bookings' | 'users' | 'analytics' | 'fines';
 type BookMetadataFilter = 'ALL' | 'MISSING_COVER' | 'MISSING_SYNOPSIS';
 
 interface MetadataCoverage {
@@ -58,6 +65,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [bookings, setBookings] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [coverage, setCoverage] = useState<MetadataCoverage | null>(null);
+  const [analytics, setAnalytics] = useState<LibraryAnalyticsPayload | null>(null);
+  const [finesData, setFinesData] = useState<AdminFinesPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [bookSearch, setBookSearch] = useState('');
@@ -106,18 +115,23 @@ export const AdminDashboardPage: React.FC = () => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [borrowsRes, booksRes, bookingsRes, usersRes, coverageRes] = await Promise.all([
-        api.get('/borrows'),
-        api.get('/books'),
-        api.get('/bookings'),
-        api.get('/admin/users'),
-        api.get('/admin/books/coverage').catch(() => ({ data: { coverage: null } })),
-      ]);
+      const [borrowsRes, booksRes, bookingsRes, usersRes, coverageRes, analyticsRes, finesRes] =
+        await Promise.all([
+          api.get('/borrows'),
+          api.get('/books'),
+          api.get('/bookings'),
+          api.get('/admin/users'),
+          api.get('/admin/books/coverage').catch(() => ({ data: { coverage: null } })),
+          api.get('/admin/analytics').catch(() => ({ data: null })),
+          api.get('/admin/fines').catch(() => ({ data: null })),
+        ]);
       setBorrows(borrowsRes.data.requests);
       setBooks(booksRes.data.books);
       setBookings(bookingsRes.data.bookings);
       setUsers(usersRes.data.users);
       setCoverage(coverageRes.data.coverage || null);
+      setAnalytics(analyticsRes.data || null);
+      setFinesData(finesRes.data || null);
     } catch {
       toast.error('Failed to load admin data');
     } finally {
@@ -423,6 +437,16 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleSettleFine = async (fineId: string, status: 'PAID' | 'WAIVED') => {
+    try {
+      await api.patch(`/admin/fines/${fineId}/settle`, { status });
+      toast.success(status === 'PAID' ? 'Fine marked as paid' : 'Fine waived');
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to settle fine');
+    }
+  };
+
   const pendingCount = borrows.filter((b) => b.status === 'PENDING').length;
   const activeLoansCount = borrows.filter((b) => b.status === 'APPROVED').length;
   const overdueCount = borrows.filter(
@@ -582,6 +606,35 @@ export const AdminDashboardPage: React.FC = () => {
         >
           <Users strokeWidth={1.25} className="h-3.5 w-3.5" />
           Users (<span className="tabular-mono">{users.length}</span>)
+        </button>
+
+        <button
+          onClick={() => setActiveTab('analytics')}
+          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
+            activeTab === 'analytics'
+              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
+              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          <BarChart3 strokeWidth={1.25} className="h-3.5 w-3.5" />
+          Analytics
+        </button>
+
+        <button
+          onClick={() => setActiveTab('fines')}
+          className={`inline-flex items-center gap-2 border-b pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150 ${
+            activeTab === 'fines'
+              ? 'border-[var(--accent-olive)] text-[var(--ink-primary)]'
+              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          <Banknote strokeWidth={1.25} className="h-3.5 w-3.5" />
+          Fines
+          {finesData && finesData.unpaidCount > 0 && (
+            <span className="tabular-mono border border-[var(--oxblood)] px-1.5 py-0.5 text-[10px] text-[var(--oxblood)]">
+              {finesData.unpaidCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -1297,6 +1350,15 @@ export const AdminDashboardPage: React.FC = () => {
                 </table>
               </div>
             </div>
+          )}
+          {/* TAB 5: LIBRARY ANALYTICS DASHBOARD */}
+          {activeTab === 'analytics' && (
+            <LibraryAnalyticsPanel analytics={analytics} onRefresh={loadAll} />
+          )}
+
+          {/* TAB 6: OVERDUE & FINE MANAGEMENT */}
+          {activeTab === 'fines' && (
+            <FinesLedgerPanel data={finesData} onSettleFine={handleSettleFine} />
           )}
         </>
       )}

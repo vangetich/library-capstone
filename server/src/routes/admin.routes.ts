@@ -29,4 +29,9 @@ router.patch('/users/:id/role', (req, res, next) =>
   adminController.updateUserRole(req, res, next)
 );
 
+// Library Analytics & Overdue Fine Management
+router.get('/analytics', (req, res, next) => adminController.getAnalytics(req, res, next));
+router.get('/fines', (req, res, next) => adminController.getFines(req, res, next));
+router.patch('/fines/:id/settle', (req, res, next) => adminController.settleFine(req, res, next));
+
 export default router;

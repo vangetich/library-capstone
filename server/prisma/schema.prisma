@@ -31,6 +31,12 @@ enum WaitlistStatus {
   CANCELLED
 }
 
+enum FineStatus {
+  UNPAID
+  PAID
+  WAIVED
+}
+
 model User {
   id             String          @id @default(cuid())
   name           String
@@ -49,6 +55,9 @@ model User {
   badges         UserBadge[]
   waitlists      Waitlist[]
   recommendations Recommendation[]
+  fines          Fine[]
+  studyGroups    GroupMember[]
+  createdGroups  StudyGroup[]    @relation("GroupCreator")
 
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -88,6 +97,7 @@ model Book {
   folioEntries        FolioBook[]
   waitlists           Waitlist[]
   recommendations     Recommendation[]
+  studyGroupBooks     GroupBook[]
 
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -132,6 +142,7 @@ model BorrowRequest {
   returnDate    DateTime?
   renewalCount  Int          @default(0)
   lastRenewedAt DateTime?
+  fine          Fine?
 
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -152,6 +163,7 @@ model Booking {
   startTime   DateTime
   endTime     DateTime
   status      BookingStatus @default(CONFIRMED)
+  groupBooking GroupBooking?
 
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -335,4 +347,95 @@ model Recommendation {
 
   @@unique([userId, bookId])
   @@index([userId, score])
+}
+
+model Fine {
+  id              String        @id @default(cuid())
+
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  borrowRequestId String        @unique
+  borrowRequest   BorrowRequest @relation(fields: [borrowRequestId], references: [id], onDelete: Cascade)
+
+  daysLate        Int
+  dailyRateKes    Int           @default(50)
+  amountKes       Int
+  status          FineStatus    @default(UNPAID)
+  settledAt       DateTime?
+  note            String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+model StudyGroup {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  topic       String?
+  inviteCode  String         @unique
+
+  creatorId   String
+  creator     User           @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  members     GroupMember[]
+  books       GroupBook[]
+  bookings    GroupBooking[]
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([creatorId])
+}
+
+model GroupMember {
+  id       String     @id @default(cuid())
+
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  groupId  String
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  role     String     @default("MEMBER")
+  joinedAt DateTime   @default(now())
+
+  @@unique([userId, groupId])
+  @@index([groupId])
+  @@index([userId])
+}
+
+model GroupBook {
+  id        String     @id @default(cuid())
+
+  groupId   String
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  bookId    String
+  book      Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  addedById String?
+  addedAt   DateTime   @default(now())
+
+  @@unique([groupId, bookId])
+  @@index([groupId])
+}
+
+model GroupBooking {
+  id        String     @id @default(cuid())
+
+  groupId   String
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  bookingId String     @unique
+  booking   Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  title     String?
+  createdAt DateTime   @default(now())
+
+  @@index([groupId])
 }

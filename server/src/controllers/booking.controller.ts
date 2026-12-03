@@ -43,6 +43,20 @@ export class BookingController {
     }
   }
 
+  async getWeeklySchedule(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const roomName = typeof req.query.roomName === 'string' ? req.query.roomName : 'Study Room A';
+      const weekStart =
+        typeof req.query.weekStart === 'string'
+          ? req.query.weekStart
+          : new Date().toISOString().split('T')[0];
+      const schedule = await bookingService.getWeeklySchedule(roomName, weekStart);
+      res.status(200).json({ schedule, roomName, weekStart });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getAll(_req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const bookings = await bookingService.getAllBookings();

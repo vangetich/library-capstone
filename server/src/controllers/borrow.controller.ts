@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { borrowService } from '../services/borrow.service';
+import { fineService } from '../services/fine.service';
 
 const createBorrowSchema = z.object({
   bookId: z.string().min(1, 'Book ID is required'),
@@ -96,6 +97,15 @@ export class BorrowController {
     try {
       const notifications = await borrowService.getDueNotifications(req.user!.userId);
       res.status(200).json(notifications);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getMyFines(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await fineService.getUserFines(req.user!.userId);
+      res.status(200).json(result);
     } catch (error) {
       next(error);
     }
