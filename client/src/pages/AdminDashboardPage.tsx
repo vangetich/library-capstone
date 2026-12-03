@@ -27,6 +27,7 @@ import {
 import { FinesLedgerPanel, AdminFinesPayload } from '../components/admin/FinesLedgerPanel';
 import { AdminTopBar } from '../components/admin/AdminTopBar';
 import { AdminRail, AdminTabKey } from '../components/admin/AdminRail';
+import { ArchivalMetricStrip } from '../components/admin/ArchivalMetricStrip';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
 
 type Tab = AdminTabKey;
@@ -574,66 +575,50 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
 
               {/* Exposed-Grid Metric Strip */}
-              <section
-                aria-label="Operational Telemetry"
-                className="grid grid-cols-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] divide-y divide-[var(--hairline-rule)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
-              >
-                <div className="p-5">
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    TOTAL VOLUMES
-                  </p>
-                  <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
-                    {loading ? '—' : books.length}
-                  </p>
-                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-                    <span className="tabular-mono">{totalAvailableCopies}</span> copies available on
-                    shelf
-                  </p>
-                </div>
-
-                <div className="p-5">
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    ACTIVE LOANS
-                  </p>
-                  <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
-                    {loading ? '—' : activeLoansCount}
-                  </p>
-                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-                    <span className="tabular-mono">{pendingCount}</span> pending review
-                  </p>
-                </div>
-
-                <div className="p-5">
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    OVERDUE ITEMS
-                  </p>
-                  <p
-                    className={`tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] ${
-                      overdueCount > 0 ? 'text-[var(--oxblood)]' : 'text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {loading ? '—' : overdueCount}
-                  </p>
-                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-                    {overdueCount === 0
-                      ? 'All circulating loans current'
-                      : 'Requires return follow-up'}
-                  </p>
-                </div>
-
-                <div className="p-5">
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    REGISTERED READERS
-                  </p>
-                  <p className="tabular-mono mt-2 font-serif text-4xl font-normal leading-none tracking-[-0.02em] text-[var(--ink-primary)]">
-                    {loading ? '—' : users.length}
-                  </p>
-                  <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-                    <span className="tabular-mono">{confirmedBookingsCount}</span> active study
-                    reservations
-                  </p>
-                </div>
-              </section>
+              <ArchivalMetricStrip
+                ariaLabel="Operational Telemetry"
+                metrics={[
+                  {
+                    id: 'total-volumes',
+                    label: 'TOTAL VOLUMES',
+                    value: loading ? '—' : books.length,
+                    context: `${totalAvailableCopies.toLocaleString()} copies available on shelf`,
+                    tone: 'default',
+                    active: activeTab === 'books',
+                    onClick: () => setActiveTab('books'),
+                  },
+                  {
+                    id: 'active-loans',
+                    label: 'ACTIVE LOANS',
+                    value: loading ? '—' : activeLoansCount,
+                    context: `${pendingCount} pending review`,
+                    tone: pendingCount > 0 ? 'ochre' : 'olive',
+                    active: activeTab === 'borrows',
+                    onClick: () => setActiveTab('borrows'),
+                  },
+                  {
+                    id: 'overdue-items',
+                    label: 'OVERDUE ITEMS',
+                    value: loading ? '—' : overdueCount,
+                    context:
+                      overdueCount === 0
+                        ? 'All circulating loans current'
+                        : 'Requires return follow-up',
+                    tone: overdueCount > 0 ? 'oxblood' : 'olive',
+                    active: activeTab === 'fines',
+                    onClick: () => setActiveTab('fines'),
+                  },
+                  {
+                    id: 'registered-readers',
+                    label: 'REGISTERED READERS',
+                    value: loading ? '—' : users.length,
+                    context: `${confirmedBookingsCount} active study reservations`,
+                    tone: 'default',
+                    active: activeTab === 'users',
+                    onClick: () => setActiveTab('users'),
+                  },
+                ]}
+              />
 
       {loading ? (
         <div className="divide-y divide-[var(--hairline-rule)] border-y border-[var(--hairline-rule)]">
