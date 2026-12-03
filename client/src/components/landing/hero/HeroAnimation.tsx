@@ -166,83 +166,18 @@ export default function HeroAnimation({
 
       /*
        ---------------------------------------
-       SUBTLE SPEAR GLOW ACKNOWLEDGEMENT
+       SUBTLE LUMINANCE ACKNOWLEDGEMENT
        ---------------------------------------
       */
-      const triggerSpearGlow = () => {
-        const spearEl = document.querySelector(".athena-spear");
-        if (!spearEl) return;
+      const triggerAthenaAwakening = () => {
+        const athenaLayer = document.querySelector(".athena-layer");
+        if (!athenaLayer) return;
 
-        spearEl.classList.add("glow");
+        athenaLayer.classList.add("awakened");
         if (glowTimeout) clearTimeout(glowTimeout);
         glowTimeout = window.setTimeout(() => {
-          spearEl.classList.remove("glow");
-        }, 1200);
-
-        gsap
-          .timeline()
-          .to(spearEl, {
-            opacity: 0.16,
-            duration: 0.4,
-            ease: "power1.out",
-            filter:
-              "drop-shadow(0 0 2px rgba(244,185,66,0.06)) drop-shadow(0 0 4px rgba(91,192,190,0.03))",
-          })
-          .to(spearEl, {
-            opacity: 0.12,
-            duration: 1.8,
-            ease: "power1.out",
-            filter: "none",
-          });
-
-        gsap.fromTo(
-          ".athena-spear-tip",
-          { opacity: 0 },
-          {
-            opacity: 0.15,
-            duration: 0.4,
-            yoyo: true,
-            repeat: 1,
-            ease: "power1.out",
-          }
-        );
-      };
-
-      /*
-       ---------------------------------------
-       SPEAR LIFT & RETURN
-       ---------------------------------------
-      */
-      const liftSpear = () => {
-        gsap.killTweensOf(spearTarget);
-
-        if (isMobile) {
-          gsap
-            .timeline()
-            .to(spearTarget, { y: -8, duration: 0.4, ease: "power2.out" })
-            .to(spearTarget, { y: 0, duration: 0.3, ease: "power2.in" })
-            .call(() => {
-              triggerSpearGlow();
-            });
-          return;
-        }
-
-        gsap
-          .timeline()
-          .to(spearTarget, {
-            rotate: -8,
-            duration: 0.8,
-            transformOrigin: "bottom center",
-            ease: "power2.out",
-          })
-          .to(spearTarget, {
-            rotate: 0,
-            duration: 0.25,
-            ease: "power2.in",
-          })
-          .call(() => {
-            triggerSpearGlow();
-          });
+          athenaLayer.classList.remove("awakened");
+        }, 1800);
       };
 
       /*
@@ -267,7 +202,7 @@ export default function HeroAnimation({
           onUpdate() {
             if (!spearTriggered && hasWaveHitSpear(wave)) {
               spearTriggered = true;
-              liftSpear();
+              triggerAthenaAwakening();
             }
           },
           onComplete() {
@@ -290,7 +225,7 @@ export default function HeroAnimation({
         if (glowTimeout) {
           clearTimeout(glowTimeout);
         }
-        document.querySelector(".athena-spear")?.classList.remove("glow");
+        document.querySelector(".athena-layer")?.classList.remove("awakened");
       };
     });
 

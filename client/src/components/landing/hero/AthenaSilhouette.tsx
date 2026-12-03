@@ -5,23 +5,10 @@ export const AthenaSilhouette = forwardRef<SVGRectElement>(
     return (
       <svg
         viewBox="0 0 400 700"
-        className="athena-svg overflow-visible"
+        className="athena-svg overflow-visible text-[var(--ink-primary)]"
         fill="none"
       >
-        <defs>
-          <linearGradient
-            id="athena-monument-grad"
-            x1="0%"
-            y1="0%"
-            x2="100%"
-            y2="100%"
-          >
-            <stop offset="0%" stopColor="#F4B942" />
-            <stop offset="100%" stopColor="#5BC0BE" />
-          </linearGradient>
-        </defs>
-
-        <g fill="url(#athena-monument-grad)">
+        <g fill="currentColor">
           {/* Classical Sculptural Peplos & Monumental Figure */}
           <path d="M130 180L110 470H270L250 180Z" opacity=".75" />
 

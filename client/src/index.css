@@ -279,6 +279,12 @@
     justify-content: flex-end;
     pointer-events: none;
     z-index: 5;
+    opacity: 0.055;
+    transition: opacity 1800ms ease;
+  }
+
+  .athena-layer.awakened {
+    opacity: 0.065;
   }
 
   .athena-container {
@@ -295,42 +301,40 @@
     width: 100%;
     height: auto;
     max-height: 140vh;
-    opacity: 0.055;
+    opacity: 1;
     mix-blend-mode: soft-light;
     pointer-events: none;
-    will-change: opacity, transform;
-    filter: drop-shadow(0 0 25px rgba(244, 185, 66, 0.03));
+    will-change: opacity;
   }
 
   .athena-spear {
-    opacity: 0.12;
-    transition:
-      opacity 1200ms ease,
-      filter 1200ms ease;
+    opacity: 0.1;
+    transition: opacity 1500ms ease;
   }
 
-  .athena-spear.glow {
-    opacity: 0.16;
-    filter: drop-shadow(0 0 2px rgba(244, 185, 66, 0.06))
-      drop-shadow(0 0 4px rgba(91, 192, 190, 0.03));
+  .athena-layer.awakened .athena-spear {
+    opacity: 0.12;
   }
 
   .athena-spear-tip {
-    fill: rgba(244, 185, 66, 0.1);
-    filter: blur(4px);
-    transition: opacity 1200ms ease;
+    fill: currentColor;
+    opacity: 0;
+    transition: opacity 1800ms ease;
+  }
+
+  .athena-layer.awakened .athena-spear-tip {
+    opacity: 0.025;
   }
 
   @keyframes spear-breathe {
     0% {
-      opacity: 0.12;
+      opacity: 0.09;
     }
     50% {
-      opacity: 0.18;
-      filter: drop-shadow(0 0 4px rgba(244, 185, 66, 0.1));
+      opacity: 0.12;
     }
     100% {
-      opacity: 0.12;
+      opacity: 0.09;
     }
   }
 
@@ -338,21 +342,6 @@
     .athena-spear {
       animation: spear-breathe 12s ease-in-out infinite;
     }
-  }
-
-  .spear-aura {
-    position: absolute;
-    top: 18vh;
-    width: 120px;
-    height: 120px;
-    border-radius: 9999px;
-    pointer-events: none;
-    background: radial-gradient(
-      circle,
-      rgba(244, 185, 66, 0.08),
-      transparent 70%
-    );
-    opacity: 0;
   }
 
   .glass-card {
@@ -375,30 +364,39 @@
   @media (max-width: 1200px) {
     .athena-svg {
       width: 65vw;
-      opacity: 0.045;
     }
   }
 
   @media (max-width: 768px) {
+    .athena-layer {
+      opacity: 0.025;
+    }
+
+    .athena-layer.awakened {
+      opacity: 0.03;
+    }
+
     .athena-container {
       right: -20vw;
       width: 90vw;
     }
 
     .athena-svg {
-      opacity: 0.025;
       max-height: 90vh;
       mix-blend-mode: normal;
       filter: none;
     }
 
     .athena-spear {
-      opacity: 0.1;
+      opacity: 0.08;
     }
 
-    .athena-spear.glow {
-      opacity: 0.13;
-      filter: drop-shadow(0 0 1px rgba(244, 185, 66, 0.04));
+    .athena-layer.awakened .athena-spear {
+      opacity: 0.09;
+    }
+
+    .athena-spear-tip {
+      opacity: 0;
     }
   }
 
