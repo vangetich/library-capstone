@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { Book } from '../../types';
 import { FormField, Input } from '../ui/FormControls';
-import { HeroSection } from './hero/HeroSection';
 import { FOCUS_RING } from './types';
 
 const PRESET_QUERIES = ['Homer', 'Seneca', 'Thucydides', 'Marcus Aurelius'];
@@ -40,27 +39,16 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
   };
 
   return (
-    <HeroSection className="athena-settle py-16 lg:py-28">
+    <section className="athena-settle py-16 lg:py-28">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-stone-300/80 dark:lg:divide-obsidian-border">
         {/* Left Column (7 cols): Swiss Title-Page Frontispiece */}
         <div className="flex flex-col justify-between space-y-8 lg:col-span-7 lg:pr-12">
           <div className="space-y-6">
-            <p
-              data-ripple
-              className="swiss-index hero-glow inline-block px-2 py-0.5 transition-shadow"
-            >
-              01 / CLASSICAL ARCHIVE · {totalVolumes} VOLUMES
-            </p>
-            <h1
-              data-ripple
-              className="font-serif text-[44px] font-normal leading-[1.06] tracking-[-0.02em] text-ink sm:text-[62px] lg:text-[72px] dark:text-[#F2EFE9]"
-            >
+            <p className="swiss-index">01 / CLASSICAL ARCHIVE · {totalVolumes} VOLUMES</p>
+            <h1 className="font-serif text-[44px] font-normal leading-[1.06] tracking-[-0.02em] text-ink sm:text-[62px] lg:text-[72px] dark:text-[#F2EFE9]">
               Permanent order for serious, unhurried reading.
             </h1>
-            <p
-              data-ripple
-              className="max-w-[62ch] text-[17px] leading-[1.6] text-ink-muted dark:text-[#9A958C]"
-            >
+            <p className="max-w-[62ch] text-[17px] leading-[1.6] text-ink-muted dark:text-[#9A958C]">
               AthenaLib is an uncluttered archival system for organizing, cross-referencing, and
               reading classical editions. It pairs Swiss typographic discipline with exact
               circulation and study-room records.
@@ -70,7 +58,6 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
           <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <button
               type="button"
-              data-ripple
               onClick={() => onEnterApp('/app')}
               className={`inline-flex h-11 w-full items-center justify-center gap-2 border border-ink bg-ink px-6 text-sm font-medium text-canvas transition-colors duration-150 hover:bg-canvas hover:text-ink sm:w-auto dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-obsidian dark:hover:bg-obsidian dark:hover:text-[#F2EFE9] ${FOCUS_RING}`}
             >
@@ -79,7 +66,6 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
             </button>
             <a
               href="#index"
-              data-ripple
               className={`inline-flex h-11 w-full items-center justify-center border border-stone-300/80 px-5 text-sm font-medium text-ink transition-colors duration-150 hover:border-ink hover:bg-ink hover:text-canvas sm:w-auto dark:border-obsidian-border dark:text-[#F2EFE9] dark:hover:border-[#F2EFE9] dark:hover:bg-[#F2EFE9] dark:hover:text-obsidian ${FOCUS_RING}`}
             >
               Inspect Sample Index
@@ -88,10 +74,7 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
         </div>
 
         {/* Right Column (5 cols): Flush Catalog Lookup Module (zero nested card borders) */}
-        <div
-          data-ripple
-          className="flex flex-col justify-between border-t border-stone-300/80 pt-10 lg:col-span-5 lg:border-t-0 lg:pl-12 lg:pt-0 dark:border-obsidian-border"
-        >
+        <div className="flex flex-col justify-between border-t border-stone-300/80 pt-10 lg:col-span-5 lg:border-t-0 lg:pl-12 lg:pt-0 dark:border-obsidian-border">
           <div>
             <div className="mb-6 flex items-center justify-between border-b border-stone-300/80 pb-3 dark:border-obsidian-border">
               <span className="swiss-index">CATALOG LOOKUP</span>
@@ -172,6 +155,6 @@ export const HeroThreshold: React.FC<HeroThresholdProps> = ({
           </div>
         </div>
       </div>
-    </HeroSection>
+    </section>
   );
 };
