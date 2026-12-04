@@ -9,8 +9,11 @@ import React, {
 import gsap from 'gsap';
 import { SunSilhouette } from './SunSilhouette';
 import { AthenaSilhouette } from './AthenaSilhouette';
+import { getRayFragments, RayTextMode } from './classicalRaysText';
 
 const WAVE_POOL_SIZE = 4;
+
+export type AmbientTheme = 'light' | 'dark' | 'system';
 
 export interface AmbientAnimationConfig {
   shimmerColor: string;
@@ -18,30 +21,42 @@ export interface AmbientAnimationConfig {
   shimmerEchoColor: string;
   silhouetteColor: string;
   baseOpacity: number;
+  /** Typographic ray language corpus */
+  rayTextMode: RayTextMode;
+  /** Lighter reddish ochre tint for the first large diagonal ray */
+  firstRayColor: string;
+  /** Subtle reddish ochre tint for flanking secondary rays */
+  secondaryRayColor: string;
+  firstRayOpacity: number;
+  secondaryRayOpacity: number;
+  /** Seconds for one slow radial text drift pass */
+  rayDriftDuration: number;
+  /** Seconds for shimmer wave travel across the page */
   waveDuration: number;
   spearLiftPx: number;
   restDelay: number;
-  /** Emit an extra shimmer wave when the user clicks the page */
   enableClickTrigger: boolean;
-  /** Emit an extra shimmer wave after scrolling a set vertical distance */
   enableScrollTrigger: boolean;
-  /** Minimum vertical pixels scrolled before triggering a scroll shimmer */
   scrollStepPx: number;
-  /** Minimum milliseconds between manual click/scroll waves */
   triggerCooldownMs: number;
-  /** Skip click triggers when clicking links, buttons, or form controls */
   ignoreInteractiveTargets: boolean;
 }
 
-export const DEFAULT_ANIMATION_CONFIG: AmbientAnimationConfig = {
+export const LIGHT_ANIMATION_CONFIG: AmbientAnimationConfig = {
   shimmerColor: '#C96A4B',       // Light reddish ochre core
   shimmerHighlight: '#E29275',   // Soft sunlit highlight
   shimmerEchoColor: '#B85E42',   // Subtle trailing wave echo
   silhouetteColor: '#B86B52',    // Unified minimalist stroke
   baseOpacity: 0.22,
-  waveDuration: 3.4,
+  rayTextMode: 'latin',
+  firstRayColor: '#DE967D',      // Lighter reddish ochre first large ray
+  secondaryRayColor: '#C96A4B',
+  firstRayOpacity: 0.26,
+  secondaryRayOpacity: 0.15,
+  rayDriftDuration: 13,          // Unhurried classical drift
+  waveDuration: 5.2,             // Slower contemplative shimmer travel
   spearLiftPx: 16,
-  restDelay: 1.1,
+  restDelay: 1.8,
   enableClickTrigger: true,
   enableScrollTrigger: true,
   scrollStepPx: 420,
@@ -49,21 +64,22 @@ export const DEFAULT_ANIMATION_CONFIG: AmbientAnimationConfig = {
   ignoreInteractiveTargets: false,
 };
 
-export const LIGHT_ANIMATION_CONFIG: AmbientAnimationConfig = {
-  ...DEFAULT_ANIMATION_CONFIG,
-};
-
 export const DARK_ANIMATION_CONFIG: AmbientAnimationConfig = {
-  ...DEFAULT_ANIMATION_CONFIG,
+  ...LIGHT_ANIMATION_CONFIG,
   shimmerColor: '#DE7E5D',       // Luminous light reddish ochre
   shimmerHighlight: '#F3B39B',   // Warm sunlit spear glint
   shimmerEchoColor: '#B55D41',   // Deep ember trailing echo
   silhouetteColor: '#D88A6E',    // Lifted warm clay hairline
-  baseOpacity: 0.28,             // Slightly higher so thin strokes stay crisp
+  baseOpacity: 0.28,
+  firstRayColor: '#F2BCAA',      // Soft pale ochre for first large ray in dusk
+  secondaryRayColor: '#DE7E5D',
+  firstRayOpacity: 0.3,
+  secondaryRayOpacity: 0.18,
 };
 
+export const DEFAULT_ANIMATION_CONFIG = LIGHT_ANIMATION_CONFIG;
+
 export interface AthenaSunAmbientHandle {
-  /** Manually summon a single reddish ochre shimmer wave */
   triggerShimmer: () => void;
 }
 
@@ -85,7 +101,8 @@ interface WaveSlotRefs {
 }
 
 interface AthenaSunAmbientCanvasProps {
-  theme?: 'light' | 'dark' | 'system';
+  theme?: AmbientTheme;
+  transitionDurationMs?: number;
   config?: Partial<AmbientAnimationConfig>;
   className?: string;
 }
@@ -93,9 +110,10 @@ interface AthenaSunAmbientCanvasProps {
 export const AthenaSunAmbientCanvas = forwardRef<
   AthenaSunAmbientHandle,
   AthenaSunAmbientCanvasProps
->(({ theme = 'system', config, className = '' }, ref) => {
+>(({ theme = 'light', transitionDurationMs = 700, config, className = '' }, ref) => {
   const [isDark, setIsDark] = useState<boolean>(theme === 'dark');
 
+  // Resolve explicit theme or sync with OS / Tailwind .dark class
   useEffect(() => {
     if (theme === 'dark') {
       setIsDark(true);
@@ -106,20 +124,16 @@ export const AthenaSunAmbientCanvas = forwardRef<
       return;
     }
 
-    // 'system': watch both Tailwind's .dark class and OS color scheme
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const root = document.documentElement;
 
     const syncTheme = () => {
-      const hasDarkClass = root.classList.contains('dark');
-      const hasLightClass = root.classList.contains('light');
-      if (hasDarkClass) setIsDark(true);
-      else if (hasLightClass) setIsDark(false);
+      if (root.classList.contains('dark')) setIsDark(true);
+      else if (root.classList.contains('light')) setIsDark(false);
       else setIsDark(mediaQuery.matches);
     };
 
     syncTheme();
-
     const classObserver = new MutationObserver(syncTheme);
     classObserver.observe(root, { attributes: true, attributeFilter: ['class'] });
     mediaQuery.addEventListener('change', syncTheme);
@@ -130,14 +144,27 @@ export const AthenaSunAmbientCanvas = forwardRef<
     };
   }, [theme]);
 
-  const basePreset = isDark ? DARK_ANIMATION_CONFIG : LIGHT_ANIMATION_CONFIG;
   const settings: AmbientAnimationConfig = {
-    ...basePreset,
+    ...(isDark ? DARK_ANIMATION_CONFIG : LIGHT_ANIMATION_CONFIG),
     ...config,
   };
 
+  // Capture initial SVG tokens so React re-renders never snap mid-cross-fade
+  const initialTokensRef = useRef({
+    silhouetteColor: settings.silhouetteColor,
+    shimmerColor: settings.shimmerColor,
+    shimmerHighlight: settings.shimmerHighlight,
+    shimmerEchoColor: settings.shimmerEchoColor,
+    baseOpacity: settings.baseOpacity,
+    firstRayColor: settings.firstRayColor,
+    secondaryRayColor: settings.secondaryRayColor,
+    firstRayOpacity: settings.firstRayOpacity,
+    secondaryRayOpacity: settings.secondaryRayOpacity,
+    blurStdDev: isDark ? 3.4 : 2.6,
+  });
+
   const containerRef = useRef<HTMLDivElement>(null);
-  const sunWrapperRef = useRef<HTMLDivElement>(null);
+  const athenaWrapperRef = useRef<HTMLDivElement>(null);
   const wavePoolRefs = useRef<WaveSlotRefs[]>(
     Array.from({ length: WAVE_POOL_SIZE }, () => ({
       glow: null,
@@ -146,18 +173,18 @@ export const AthenaSunAmbientCanvas = forwardRef<
     }))
   );
 
-  // Runtime refs for smooth concurrency without React re-renders
   const nextSlotIndexRef = useRef(0);
   const activeTimelinesRef = useRef<Set<gsap.core.Timeline>>(new Set());
+  const rayTimelinesRef = useRef<Set<gsap.core.Timeline>>(new Set());
   const isSpearBusyRef = useRef(false);
   const lastManualTriggerRef = useRef(0);
   const lastScrollYRef = useRef(0);
   const isTabHiddenRef = useRef(false);
+  const prevThemeKeyRef = useRef<string | null>(null);
 
   const [metrics, setMetrics] = useState<GeometryMetrics | null>(null);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
 
-  // Keep latest config/metrics accessible inside event handlers & callbacks
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const metricsRef = useRef(metrics);
@@ -175,7 +202,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  // 2. Measure exact viewport positions of Sun origin & Athena's spear contact point
+  // 2. Measure exact viewport coordinates of Sun origin, Sun rim, & Athena's spear
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -187,6 +214,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
       rafId = requestAnimationFrame(() => {
         const containerRect = container.getBoundingClientRect();
         const sunAnchor = container.querySelector('#sun-origin-point');
+        const sunRimEdge = container.querySelector('#sun-rim-edge-point');
         const spearAnchor = container.querySelector('#spear-contact-point');
 
         if (!sunAnchor || !spearAnchor) return;
@@ -200,8 +228,14 @@ export const AthenaSunAmbientCanvas = forwardRef<
         const spearY = spearRect.top - containerRect.top + spearRect.height / 2;
 
         const impactRadius = Math.hypot(spearX - sunX, spearY - sunY);
-        const sunSize = sunWrapperRef.current?.getBoundingClientRect().width ?? 180;
-        const startRadius = Math.max(28, sunSize * 0.34);
+
+        let startRadius = 64;
+        if (sunRimEdge) {
+          const rimRect = sunRimEdge.getBoundingClientRect();
+          const rimX = rimRect.left - containerRect.left + rimRect.width / 2;
+          const rimY = rimRect.top - containerRect.top + rimRect.height / 2;
+          startRadius = Math.max(28, Math.hypot(rimX - sunX, rimY - sunY));
+        }
 
         setMetrics({
           width: containerRect.width,
@@ -226,7 +260,318 @@ export const AthenaSunAmbientCanvas = forwardRef<
     };
   }, []);
 
-  // Helper to track timelines for clean visibility pause/resume & unmount cleanup
+  // 3. Seamless 700ms GSAP cross-fade of silhouettes, typographic rays, & active waves
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const themeKey = [
+      isDark,
+      settings.silhouetteColor,
+      settings.shimmerColor,
+      settings.shimmerHighlight,
+      settings.shimmerEchoColor,
+      settings.baseOpacity,
+      settings.firstRayColor,
+      settings.secondaryRayColor,
+      settings.firstRayOpacity,
+      settings.secondaryRayOpacity,
+    ].join('|');
+
+    const isInitialSync = prevThemeKeyRef.current === null;
+    const isThemeChange = prevThemeKeyRef.current !== themeKey;
+    prevThemeKeyRef.current = themeKey;
+
+    const duration =
+      isInitialSync || !isThemeChange || reducedMotion ? 0 : transitionDurationMs / 1000;
+    const ease = 'power2.inOut';
+
+    // Sun rim & Athena silhouettes
+    const sunArcsTheme = container.querySelector('#sun-arcs-theme');
+    const sunRimExhale = container.querySelector('#sun-rim-exhale');
+    const athenaFigure = container.querySelector('#athena-figure');
+    const athenaSpear = container.querySelector('#athena-spear');
+    const baseRipple = container.querySelector('#spear-base-ripple');
+
+    const staticStrokeTargets = [sunArcsTheme, athenaFigure].filter(Boolean);
+    if (athenaSpear && !isSpearBusyRef.current) {
+      staticStrokeTargets.push(athenaSpear);
+    }
+
+    if (staticStrokeTargets.length) {
+      gsap.to(staticStrokeTargets, {
+        stroke: settings.silhouetteColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (sunArcsTheme) {
+      gsap.to(sunArcsTheme, {
+        opacity: settings.baseOpacity,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (sunRimExhale) {
+      gsap.to(sunRimExhale, {
+        stroke: settings.firstRayColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (baseRipple) {
+      gsap.to(baseRipple, {
+        stroke: settings.shimmerColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (athenaWrapperRef.current) {
+      gsap.to(athenaWrapperRef.current, {
+        opacity: Math.min(1, settings.baseOpacity + 0.04),
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+
+    // Typographic rays (first large ray & secondary flanking rays)
+    const primaryRays = container.querySelector('#sun-primary-rays');
+    const secondaryRays = container.querySelector('#sun-secondary-rays');
+    const rayGuides = container.querySelectorAll('.sun-ray-guide');
+
+    if (primaryRays) {
+      gsap.to(primaryRays, {
+        fill: settings.firstRayColor,
+        opacity: settings.firstRayOpacity,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (secondaryRays) {
+      gsap.to(secondaryRays, {
+        fill: settings.secondaryRayColor,
+        opacity: settings.secondaryRayOpacity,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (rayGuides.length) {
+      gsap.to(rayGuides, {
+        stroke: settings.secondaryRayColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+
+    // Active shimmer wave gradient stops, glow blur, & echo strokes
+    const stop0 = container.querySelector('#ochre-stop-0');
+    const stop55 = container.querySelector('#ochre-stop-55');
+    const stop100 = container.querySelector('#ochre-stop-100');
+    const blurNode = container.querySelector('#ochre-blur-node');
+    const glowCircles = container.querySelectorAll('.ochre-wave-glow');
+    const echoCircles = container.querySelectorAll('.ochre-wave-echo');
+
+    if (stop0 && stop100) {
+      gsap.to([stop0, stop100], {
+        stopColor: settings.shimmerHighlight,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (stop55) {
+      gsap.to(stop55, {
+        stopColor: settings.shimmerColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (glowCircles.length) {
+      gsap.to(glowCircles, {
+        stroke: settings.shimmerColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (echoCircles.length) {
+      gsap.to(echoCircles, {
+        stroke: settings.shimmerEchoColor,
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+    if (blurNode) {
+      gsap.to(blurNode, {
+        attr: { stdDeviation: isDark ? 3.4 : 2.6 },
+        duration,
+        ease,
+        overwrite: 'auto',
+      });
+    }
+  }, [
+    isDark,
+    metrics,
+    reducedMotion,
+    transitionDurationMs,
+    settings.baseOpacity,
+    settings.firstRayColor,
+    settings.firstRayOpacity,
+    settings.secondaryRayColor,
+    settings.secondaryRayOpacity,
+    settings.shimmerColor,
+    settings.shimmerEchoColor,
+    settings.shimmerHighlight,
+    settings.silhouetteColor,
+  ]);
+
+  // 4. Slow radial drift & silent phrase cycling for Latin / Old English textPath rays
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const corpus = getRayFragments(settings.rayTextMode);
+    const primaryTexts = Array.from(
+      container.querySelectorAll<SVGTextElement>('.sun-ray-primary-item')
+    );
+    const secondaryTexts = Array.from(
+      container.querySelectorAll<SVGTextElement>('.sun-ray-secondary-item')
+    );
+
+    // Static graceful placement when reduced motion is enabled
+    if (reducedMotion) {
+      primaryTexts.forEach((textEl, idx) => {
+        const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-primary-text');
+        gsap.set(textEl, { opacity: 1 });
+        if (tp) {
+          tp.textContent = corpus.primaryRayLines[idx % corpus.primaryRayLines.length];
+          tp.setAttribute('startOffset', String(idx === 1 ? 112 : 100));
+        }
+      });
+      secondaryTexts.forEach((textEl, idx) => {
+        const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-secondary-text');
+        gsap.set(textEl, { opacity: 1 });
+        if (tp) {
+          tp.textContent = corpus.secondaryRayWords[idx % corpus.secondaryRayWords.length];
+          tp.setAttribute('startOffset', '100');
+        }
+      });
+      return;
+    }
+
+    const baseDrift = Math.max(6, settings.rayDriftDuration);
+    const localTimelines: gsap.core.Timeline[] = [];
+
+    // First large diagonal ray: leads slightly ahead, travels further, gentler cadence
+    primaryTexts.forEach((textEl, idx) => {
+      const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-primary-text');
+      if (!tp) return;
+
+      let phraseIdx = idx % corpus.primaryRayLines.length;
+      tp.textContent = corpus.primaryRayLines[phraseIdx];
+
+      // Center beam (idx 1) leads softly; outer flanks trail by a staggered offset
+      const duration = baseDrift + (idx === 1 ? 0 : idx === 0 ? 1.8 : 2.6);
+      const startOffset = idx === 1 ? 58 : 66;
+      const endOffset = idx === 1 ? 255 : 225;
+
+      const tl = gsap.timeline({
+        repeat: -1,
+        onRepeat: () => {
+          phraseIdx = (phraseIdx + primaryTexts.length) % corpus.primaryRayLines.length;
+          tp.textContent = corpus.primaryRayLines[phraseIdx];
+        },
+      });
+
+      tl.fromTo(
+        tp,
+        { attr: { startOffset } },
+        { attr: { startOffset: endOffset }, duration, ease: 'none' },
+        0
+      )
+        .fromTo(
+          textEl,
+          { opacity: 0 },
+          { opacity: 1, duration: duration * 0.22, ease: 'sine.out' },
+          0
+        )
+        .to(
+          textEl,
+          { opacity: 0, duration: duration * 0.26, ease: 'sine.in' },
+          duration * 0.74
+        );
+
+      // Start already gracefully mid-radiance so the page feels alive on first paint
+      tl.progress(idx === 1 ? 0.24 : idx === 0 ? 0.56 : 0.82);
+
+      if (isTabHiddenRef.current) tl.pause();
+      rayTimelinesRef.current.add(tl);
+      localTimelines.push(tl);
+    });
+
+    // Secondary flanking rays: slightly slower & shorter travel
+    secondaryTexts.forEach((textEl, idx) => {
+      const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-secondary-text');
+      if (!tp) return;
+
+      let phraseIdx = idx % corpus.secondaryRayWords.length;
+      tp.textContent = corpus.secondaryRayWords[phraseIdx];
+
+      const duration = baseDrift * 1.18 + (idx % 2) * 2.2;
+      const startOffset = 68;
+      const endOffset = 205;
+
+      const tl = gsap.timeline({
+        repeat: -1,
+        onRepeat: () => {
+          phraseIdx = (phraseIdx + secondaryTexts.length) % corpus.secondaryRayWords.length;
+          tp.textContent = corpus.secondaryRayWords[phraseIdx];
+        },
+      });
+
+      tl.fromTo(
+        tp,
+        { attr: { startOffset } },
+        { attr: { startOffset: endOffset }, duration, ease: 'none' },
+        0
+      )
+        .fromTo(
+          textEl,
+          { opacity: 0 },
+          { opacity: 1, duration: duration * 0.24, ease: 'sine.out' },
+          0
+        )
+        .to(
+          textEl,
+          { opacity: 0, duration: duration * 0.28, ease: 'sine.in' },
+          duration * 0.72
+        );
+
+      tl.progress((idx * 0.27 + 0.14) % 1);
+
+      if (isTabHiddenRef.current) tl.pause();
+      rayTimelinesRef.current.add(tl);
+      localTimelines.push(tl);
+    });
+
+    return () => {
+      localTimelines.forEach((tl) => {
+        tl.kill();
+        rayTimelinesRef.current.delete(tl);
+      });
+    };
+  }, [reducedMotion, settings.rayDriftDuration, settings.rayTextMode]);
+
   const registerTimeline = useCallback((tl: gsap.core.Timeline) => {
     activeTimelinesRef.current.add(tl);
     tl.eventCallback('onComplete', () => {
@@ -235,7 +580,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
     return tl;
   }, []);
 
-  // 3. Spear lift-and-thud choreography with concurrency guard
+  // 5. Spear lift-and-thud choreography
   const handleSpearContact = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -245,9 +590,18 @@ export const AthenaSunAmbientCanvas = forwardRef<
     const baseRipple = container.querySelector('#spear-base-ripple');
     if (!spearGroup || !baseRipple) return;
 
-    // If Athena is already mid-lift/thud, acknowledge the wave with a gentle glint only
     if (isSpearBusyRef.current) {
-      const glintTl = gsap.timeline();
+      const glintTl = gsap.timeline({
+        onComplete: () => {
+          activeTimelinesRef.current.delete(glintTl);
+          gsap.to(spearGroup, {
+            stroke: settingsRef.current.silhouetteColor,
+            duration: 0.25,
+            overwrite: 'auto',
+          });
+        },
+      });
+      activeTimelinesRef.current.add(glintTl);
       glintTl
         .to(spearGroup, {
           stroke: cfg.shimmerHighlight,
@@ -260,15 +614,14 @@ export const AthenaSunAmbientCanvas = forwardRef<
           duration: 0.35,
           ease: 'sine.inOut',
         });
-      registerTimeline(glintTl);
       return;
     }
 
     isSpearBusyRef.current = true;
 
-    const liftDuration = 0.44;
-    const apexHold = 0.12;
-    const thudDuration = 0.18;
+    const liftDuration = 0.48;
+    const apexHold = 0.14;
+    const thudDuration = 0.19;
     const thudStart = liftDuration + apexHold;
     const groundContactTime = thudStart + thudDuration;
 
@@ -276,36 +629,38 @@ export const AthenaSunAmbientCanvas = forwardRef<
       onComplete: () => {
         isSpearBusyRef.current = false;
         activeTimelinesRef.current.delete(spearTl);
+        gsap.to(spearGroup, {
+          stroke: settingsRef.current.silhouetteColor,
+          duration: 0.25,
+          overwrite: 'auto',
+        });
       },
     });
 
     activeTimelinesRef.current.add(spearTl);
 
-    // Glint & vertical lift
     spearTl
-      .to(spearGroup, { stroke: cfg.shimmerHighlight, duration: 0.18, ease: 'power1.out' }, 0)
+      .to(spearGroup, { stroke: cfg.shimmerHighlight, duration: 0.2, ease: 'power1.out' }, 0)
       .to(spearGroup, { y: -cfg.spearLiftPx, duration: liftDuration, ease: 'power2.out' }, 0)
-      .to(spearGroup, { stroke: cfg.silhouetteColor, duration: 0.45, ease: 'sine.inOut' }, 0.28)
-      // Decisive vertical thud + micro 1px tactile settle
+      .to(spearGroup, { stroke: cfg.silhouetteColor, duration: 0.48, ease: 'sine.inOut' }, 0.3)
       .to(spearGroup, { y: 0, duration: thudDuration, ease: 'power4.in' }, thudStart)
       .to(spearGroup, { y: -1.2, duration: 0.06, ease: 'power1.out' }, groundContactTime)
       .to(spearGroup, { y: 0, duration: 0.08, ease: 'power2.in' }, groundContactTime + 0.06)
-      // Reddish ochre base impact ripple
       .fromTo(
         baseRipple,
         { transformOrigin: '50% 50%', scaleX: 0.2, scaleY: 0.5, opacity: 0.48 },
         {
-          scaleX: 2.3,
+          scaleX: 2.35,
           scaleY: 1.35,
           opacity: 0,
-          duration: 0.65,
+          duration: 0.72,
           ease: 'power2.out',
         },
         groundContactTime
       );
-  }, [registerTimeline]);
+  }, []);
 
-  // 4. Unified wave emitter (shared by ambient loop & user click/scroll triggers)
+  // 6. Pooled wave emitter (gently breathes sun rim & first large ray without disturbing text drift)
   const emitWave = useCallback(
     (source: 'ambient' | 'interactive') => {
       const currentMetrics = metricsRef.current;
@@ -332,58 +687,76 @@ export const AthenaSunAmbientCanvas = forwardRef<
       );
       const power1HitProgress = 1 - Math.sqrt(1 - normalizedHit);
 
-      // Interactive waves glide slightly brisker & brighter for crisp responsiveness
-      const duration = source === 'interactive' ? cfg.waveDuration * 0.86 : cfg.waveDuration;
-      const peakPrimaryOpacity = source === 'interactive' ? 0.54 : 0.44;
-      const peakGlowOpacity = source === 'interactive' ? 0.4 : 0.34;
-      const waveStartTime = source === 'interactive' ? 0.08 : 0.25;
+      const duration = source === 'interactive' ? cfg.waveDuration * 0.82 : cfg.waveDuration;
+      const peakPrimaryOpacity = source === 'interactive' ? 0.52 : 0.42;
+      const peakGlowOpacity = source === 'interactive' ? 0.38 : 0.32;
+      const waveStartTime = source === 'interactive' ? 0.08 : 0.32;
       const impactTime = waveStartTime + power1HitProgress * duration;
 
       const sunGeometry = container.querySelector('#sun-geometry');
+      const sunRimExhale = container.querySelector('#sun-rim-exhale');
+      const primaryRayPulse = container.querySelector('#sun-primary-rays-pulse');
 
-      // Kill any stale tween still occupying this specific pool slot
-      gsap.killTweensOf([slot.primary, slot.glow, slot.echo]);
+      gsap.killTweensOf([slot.primary, slot.glow, slot.echo], 'attr,opacity');
 
       const waveTl = gsap.timeline();
       registerTimeline(waveTl);
 
-      // Gentle sun exhale (uses overwrite: 'auto' so overlapping pulses blend cleanly)
-      if (sunWrapperRef.current && sunGeometry) {
+      // Sun rim exhale + gentle brightness swell in the first large typographic ray
+      if (sunGeometry) {
         waveTl
-          .to(
-            sunWrapperRef.current,
-            {
-              opacity: Math.min(1, cfg.baseOpacity + (source === 'interactive' ? 0.18 : 0.14)),
-              duration: 0.35,
-              ease: 'sine.inOut',
-              overwrite: 'auto',
-            },
-            0
-          )
           .to(
             sunGeometry,
             {
               transformOrigin: '24px 24px',
-              scale: source === 'interactive' ? 1.04 : 1.03,
-              duration: 0.4,
+              scale: source === 'interactive' ? 1.035 : 1.025,
+              duration: 0.65,
               ease: 'sine.out',
               overwrite: 'auto',
             },
             0
           )
           .to(
-            sunWrapperRef.current,
-            { opacity: cfg.baseOpacity, duration: 0.65, ease: 'sine.inOut', overwrite: 'auto' },
-            0.35
-          )
-          .to(
             sunGeometry,
-            { scale: 1, duration: 0.65, ease: 'sine.inOut', overwrite: 'auto' },
-            0.4
+            { scale: 1, duration: 0.95, ease: 'sine.inOut', overwrite: 'auto' },
+            0.65
           );
       }
 
-      // Primary reddish ochre shimmer arc + soft bloom
+      if (sunRimExhale) {
+        waveTl
+          .to(
+            sunRimExhale,
+            {
+              opacity: source === 'interactive' ? 0.72 : 0.52,
+              duration: 0.55,
+              ease: 'sine.out',
+              overwrite: 'auto',
+            },
+            0
+          )
+          .to(
+            sunRimExhale,
+            { opacity: 0, duration: 1.05, ease: 'sine.inOut', overwrite: 'auto' },
+            0.55
+          );
+      }
+
+      if (primaryRayPulse) {
+        waveTl
+          .to(
+            primaryRayPulse,
+            { opacity: 1, duration: 0.75, ease: 'sine.inOut', overwrite: 'auto' },
+            0.05
+          )
+          .to(
+            primaryRayPulse,
+            { opacity: 0.82, duration: 1.35, ease: 'sine.inOut', overwrite: 'auto' },
+            0.8
+          );
+      }
+
+      // Reddish ochre shimmer arc + soft bloom + trailing echo
       waveTl
         .fromTo(
           [slot.primary, slot.glow],
@@ -394,53 +767,47 @@ export const AthenaSunAmbientCanvas = forwardRef<
         .fromTo(
           slot.primary,
           { opacity: 0 },
-          { opacity: peakPrimaryOpacity, duration: 0.4, ease: 'sine.out' },
+          { opacity: peakPrimaryOpacity, duration: 0.6, ease: 'sine.out' },
           waveStartTime
         )
         .to(
           slot.primary,
-          { opacity: 0, duration: duration * 0.32, ease: 'sine.in' },
-          waveStartTime + duration * 0.68
+          { opacity: 0, duration: duration * 0.34, ease: 'sine.in' },
+          waveStartTime + duration * 0.66
         )
         .fromTo(
           slot.glow,
           { opacity: 0 },
-          { opacity: peakGlowOpacity, duration: 0.45, ease: 'sine.out' },
+          { opacity: peakGlowOpacity, duration: 0.65, ease: 'sine.out' },
           waveStartTime
         )
         .to(
           slot.glow,
-          { opacity: 0, duration: duration * 0.35, ease: 'sine.in' },
-          waveStartTime + duration * 0.65
-        );
-
-      // Trailing subtle shimmer echo
-      waveTl
+          { opacity: 0, duration: duration * 0.36, ease: 'sine.in' },
+          waveStartTime + duration * 0.64
+        )
         .fromTo(
           slot.echo,
-          { attr: { r: Math.max(16, startRadius - 12) } },
-          { attr: { r: endRadius * 0.98 }, duration: duration * 1.04, ease: 'power1.out' },
-          waveStartTime + 0.14
+          { attr: { r: Math.max(16, startRadius - 14) } },
+          { attr: { r: endRadius * 0.98 }, duration: duration * 1.05, ease: 'power1.out' },
+          waveStartTime + 0.22
         )
         .fromTo(
           slot.echo,
           { opacity: 0 },
-          { opacity: 0.24, duration: 0.45, ease: 'sine.out' },
-          waveStartTime + 0.14
+          { opacity: 0.22, duration: 0.65, ease: 'sine.out' },
+          waveStartTime + 0.22
         )
         .to(
           slot.echo,
-          { opacity: 0, duration: duration * 0.34, ease: 'sine.in' },
-          waveStartTime + duration * 0.66
-        );
-
-      // Fire Athena's spear reaction at the exact moment this wave crosses the shaft
-      waveTl.call(() => handleSpearContact(), [], impactTime);
+          { opacity: 0, duration: duration * 0.35, ease: 'sine.in' },
+          waveStartTime + duration * 0.65
+        )
+        .call(() => handleSpearContact(), [], impactTime);
     },
     [handleSpearContact, registerTimeline]
   );
 
-  // Throttled manual trigger wrapper
   const triggerManualShimmer = useCallback(() => {
     const now = performance.now();
     if (now - lastManualTriggerRef.current < settingsRef.current.triggerCooldownMs) {
@@ -450,7 +817,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
     emitWave('interactive');
   }, [emitWave]);
 
-  // Expose imperative handle (`canvasRef.current?.triggerShimmer()`)
   useImperativeHandle(
     ref,
     () => ({
@@ -459,7 +825,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
     [triggerManualShimmer]
   );
 
-  // 5. Continuous ambient causal loop + tab visibility management
+  // 7. Continuous ambient scheduler & unified tab visibility pause/resume
   useEffect(() => {
     if (!metrics || reducedMotion || !containerRef.current) return;
 
@@ -467,11 +833,10 @@ export const AthenaSunAmbientCanvas = forwardRef<
     const spearGroup = container.querySelector('#athena-spear');
     const baseRipple = container.querySelector('#spear-base-ripple');
 
-    if (spearGroup) gsap.set(spearGroup, { y: 0, stroke: settings.silhouetteColor });
+    if (spearGroup) gsap.set(spearGroup, { y: 0 });
     if (baseRipple) gsap.set(baseRipple, { opacity: 0, scaleX: 0.2, scaleY: 0.5 });
 
-    // Full ambient rhythm: wave travel + spear lift/thud (~1.35s) + quiet rest
-    const ambientCycleDuration = settings.waveDuration + 1.35 + settings.restDelay;
+    const ambientCycleDuration = settings.waveDuration + 1.55 + settings.restDelay;
 
     const scheduler = gsap.timeline({ repeat: -1 });
     scheduler
@@ -484,10 +849,15 @@ export const AthenaSunAmbientCanvas = forwardRef<
       const hidden = document.visibilityState === 'hidden';
       isTabHiddenRef.current = hidden;
 
-      activeTimelinesRef.current.forEach((tl) => {
-        if (hidden) tl.pause();
-        else tl.resume();
-      });
+      const toggleSet = (set: Set<gsap.core.Timeline>) => {
+        set.forEach((tl) => {
+          if (hidden) tl.pause();
+          else tl.resume();
+        });
+      };
+
+      toggleSet(activeTimelinesRef.current);
+      toggleSet(rayTimelinesRef.current);
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -498,16 +868,9 @@ export const AthenaSunAmbientCanvas = forwardRef<
       activeTimelinesRef.current.clear();
       isSpearBusyRef.current = false;
     };
-  }, [
-    metrics,
-    reducedMotion,
-    emitWave,
-    settings.restDelay,
-    settings.silhouetteColor,
-    settings.waveDuration,
-  ]);
+  }, [metrics, reducedMotion, emitWave, settings.restDelay, settings.waveDuration]);
 
-  // 6. Optional window click & scroll triggers
+  // 8. Optional click & scroll triggers
   useEffect(() => {
     if (reducedMotion || !metrics) return;
 
@@ -519,9 +882,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
 
       const target = e.target as HTMLElement | null;
       if (target) {
-        // Always ignore text inputs to avoid distracting typing interactions
         if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
-
         if (
           cfg.ignoreInteractiveTargets &&
           target.closest('a, button, [role="button"], label')
@@ -553,22 +914,26 @@ export const AthenaSunAmbientCanvas = forwardRef<
     };
   }, [metrics, reducedMotion, triggerManualShimmer]);
 
+  const initial = initialTokensRef.current;
+
   return (
     <div
       ref={containerRef}
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 z-0 overflow-hidden select-none ${className}`}
     >
-      {/* Top-Left Outlined Sun Silhouette */}
-      <div
-        ref={sunWrapperRef}
-        className="absolute top-0 left-0 w-40 sm:w-52 md:w-64 lg:w-72"
-        style={{ opacity: settings.baseOpacity }}
-      >
+      {/* Top-Left Outlined Sun + Slow Typographic Rays (wider container for 520x520 ray reach) */}
+      <div className="absolute top-0 left-0 w-[340px] sm:w-[440px] md:w-[540px] lg:w-[620px]">
         <SunSilhouette
           className="h-auto w-full"
-          strokeColor={settings.silhouetteColor}
-          opacity={1}
+          strokeColor={initial.silhouetteColor}
+          baseOpacity={initial.baseOpacity}
+          firstRayColor={initial.firstRayColor}
+          secondaryRayColor={initial.secondaryRayColor}
+          firstRayOpacity={initial.firstRayOpacity}
+          secondaryRayOpacity={initial.secondaryRayOpacity}
+          rayTextMode={settings.rayTextMode}
+          isDark={isDark}
         />
       </div>
 
@@ -592,13 +957,28 @@ export const AthenaSunAmbientCanvas = forwardRef<
               x2={metrics.spearX}
               y2={metrics.spearY}
             >
-              <stop offset="0%" stopColor={settings.shimmerHighlight} stopOpacity="0.45" />
-              <stop offset="55%" stopColor={settings.shimmerColor} stopOpacity="1" />
-              <stop offset="100%" stopColor={settings.shimmerHighlight} stopOpacity="0.9" />
+              <stop
+                id="ochre-stop-0"
+                offset="0%"
+                stopColor={initial.shimmerHighlight}
+                stopOpacity="0.45"
+              />
+              <stop
+                id="ochre-stop-55"
+                offset="55%"
+                stopColor={initial.shimmerColor}
+                stopOpacity="1"
+              />
+              <stop
+                id="ochre-stop-100"
+                offset="100%"
+                stopColor={initial.shimmerHighlight}
+                stopOpacity="0.9"
+              />
             </linearGradient>
 
             <filter id="ochre-shimmer-glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="2.6" />
+              <feGaussianBlur id="ochre-blur-node" stdDeviation={initial.blurStdDev} />
             </filter>
           </defs>
 
@@ -608,10 +988,11 @@ export const AthenaSunAmbientCanvas = forwardRef<
                 ref={(el) => {
                   wavePoolRefs.current[idx].glow = el;
                 }}
+                className="ochre-wave-glow"
                 cx={metrics.sunX}
                 cy={metrics.sunY}
                 r={metrics.startRadius}
-                stroke={settings.shimmerColor}
+                stroke={initial.shimmerColor}
                 strokeWidth="3"
                 filter="url(#ochre-shimmer-glow)"
                 opacity="0"
@@ -631,10 +1012,11 @@ export const AthenaSunAmbientCanvas = forwardRef<
                 ref={(el) => {
                   wavePoolRefs.current[idx].echo = el;
                 }}
+                className="ochre-wave-echo"
                 cx={metrics.sunX}
                 cy={metrics.sunY}
                 r={metrics.startRadius}
-                stroke={settings.shimmerEchoColor}
+                stroke={initial.shimmerEchoColor}
                 strokeWidth="0.75"
                 opacity="0"
               />
@@ -644,12 +1026,16 @@ export const AthenaSunAmbientCanvas = forwardRef<
       )}
 
       {/* Bottom-Right Outlined Athena Silhouette */}
-      <div className="absolute right-2 bottom-0 w-44 sm:right-6 sm:w-56 md:right-10 md:w-64 lg:right-14 lg:w-72">
+      <div
+        ref={athenaWrapperRef}
+        className="absolute right-2 bottom-0 w-44 sm:right-6 sm:w-56 md:right-10 md:w-64 lg:right-14 lg:w-72"
+        style={{ opacity: Math.min(1, initial.baseOpacity + 0.04) }}
+      >
         <AthenaSilhouette
           className="h-auto w-full"
-          strokeColor={settings.silhouetteColor}
-          shimmerColor={settings.shimmerColor}
-          opacity={settings.baseOpacity + 0.04}
+          strokeColor={initial.silhouetteColor}
+          shimmerColor={initial.shimmerColor}
+          opacity={1}
         />
       </div>
     </div>

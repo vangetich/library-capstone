@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { FOCUS_RING } from './types';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface TopIndexBarProps {
   darkMode: boolean;
@@ -59,14 +60,10 @@ export const TopIndexBar: React.FC<TopIndexBarProps> = ({
         </nav>
 
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className={`swiss-index inline-flex h-9 items-center border border-stone-300/80 px-3 transition-colors duration-150 hover:border-ink hover:bg-ink hover:text-canvas dark:border-obsidian-border dark:hover:border-[#F2EFE9] dark:hover:bg-[#F2EFE9] dark:hover:text-obsidian ${FOCUS_RING}`}
-          >
-            {darkMode ? 'LIGHT' : 'DARK'}
-          </button>
+          <ThemeToggleButton
+            theme={darkMode ? 'dark' : 'light'}
+            onToggle={onToggleTheme}
+          />
 
           <button
             type="button"

@@ -51,15 +51,21 @@ export const LandingPage: React.FC = () => {
     }, 150);
   };
 
+  const handleToggleTheme = () => {
+    setDarkMode((prev) => !prev);
+    ambientRef.current?.triggerShimmer();
+  };
+
   return (
     <div
-      className={`relative min-h-screen flex flex-col bg-canvas text-ink transition-opacity duration-150 dark:bg-obsidian dark:text-[#F2EFE9] ${
+      className={`relative min-h-screen flex flex-col bg-canvas text-ink transition-[background-color,color,opacity] duration-700 ease-in-out dark:bg-obsidian dark:text-[#F2EFE9] ${
         exiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
       <AthenaSunAmbientCanvas
         ref={ambientRef}
         theme={darkMode ? 'dark' : 'light'}
+        transitionDurationMs={700}
         config={{
           ignoreInteractiveTargets: true,
         }}
@@ -68,7 +74,7 @@ export const LandingPage: React.FC = () => {
       <div className="athena-content-layer relative z-10">
         <TopIndexBar
           darkMode={darkMode}
-          onToggleTheme={() => setDarkMode((prev) => !prev)}
+          onToggleTheme={handleToggleTheme}
           onEnterApp={enterApp}
         />
 
