@@ -5,6 +5,7 @@ import {
   BookOpen,
   Compass,
   GraduationCap,
+  KeyRound,
   Send,
   Sparkles,
   X,
@@ -58,8 +59,37 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [comparativeSeminar, setComparativeSeminar] = useState<{
+    unlocked: boolean;
+    prompt: string | null;
+    pillars: string[];
+  }>({ unlocked: false, prompt: null, pillars: [] });
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    api
+      .get('/scholar/pacing')
+      .then((res) => {
+        if (!active) return;
+        const kc = res.data?.pacing?.commonplaceKeychain;
+        if (kc?.comparativeSeminarUnlocked && kc?.comparativePrompt) {
+          setComparativeSeminar({
+            unlocked: true,
+            prompt: kc.comparativePrompt,
+            pillars: kc.distinctPillars || [],
+          });
+        }
+      })
+      .catch(() => {
+        // Silent background check — never interrupt reading flow
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || !book) return;
@@ -237,6 +267,18 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
             <GraduationCap strokeWidth={1.5} className="h-3 w-3" />
             4-Week Study Plan
           </button>
+          {comparativeSeminar.unlocked && comparativeSeminar.prompt && (
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => askAssistant(comparativeSeminar.prompt!)}
+              title={`Unlocked across ${comparativeSeminar.pillars.join(' & ')}`}
+              className="inline-flex items-center gap-1 border border-[var(--accent-ochre)] bg-[var(--accent-ochre)]/10 px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--accent-ochre)] hover:bg-[var(--accent-ochre)] hover:text-[var(--canvas-primary)] disabled:opacity-50"
+            >
+              <KeyRound strokeWidth={1.5} className="h-3 w-3" />
+              Comparative Seminar
+            </button>
+          )}
         </div>
 
         {/* Messages */}

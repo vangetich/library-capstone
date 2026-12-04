@@ -15,6 +15,16 @@ interface DossierPayload {
     streakDays: number;
     pagesReadThisMonth: number;
   };
+  colophon?: {
+    forgedKeys: Array<{
+      keyCode: string;
+      bookId: string;
+      bookTitle: string;
+      pillar: string;
+    }>;
+    distinctPillars: string[];
+    comparativeSeminarUnlocked: boolean;
+  };
   earnedSeals: Array<{
     code: string;
     name: string;
@@ -208,6 +218,17 @@ function buildDossierHtml(dossier: DossierPayload, selectedFolioId: string): str
         : ''
     }
 
+    ${
+      dossier.colophon && dossier.colophon.forgedKeys.length > 0
+        ? `<h2>Archival Colophon · Forged Primary Text Keys (${dossier.colophon.forgedKeys.length})</h2><div class="seals">${dossier.colophon.forgedKeys
+            .map(
+              (k) =>
+                `<span class="seal">${escapeHtml(k.keyCode)} · ${escapeHtml(k.pillar)}</span>`
+            )
+            .join('')}</div>`
+        : ''
+    }
+
     <h2>II. Curated Folios &amp; Reading Bibliography</h2>
     ${foliosHtml}
 
@@ -249,6 +270,15 @@ function buildDossierMarkdown(dossier: DossierPayload, selectedFolioId: string):
     ...(dossier.earnedSeals.length > 0
       ? dossier.earnedSeals.map((s) => `- **${s.name}** (${s.tier} · ${s.category})`)
       : ['- No seals unlocked yet.']),
+    ...(dossier.colophon && dossier.colophon.forgedKeys.length > 0
+      ? [
+          ``,
+          `## Archival Colophon · Forged Primary Text Keys (${dossier.colophon.forgedKeys.length})`,
+          ...dossier.colophon.forgedKeys.map(
+            (k) => `- **${k.keyCode}** — ${k.bookTitle} (${k.pillar})`
+          ),
+        ]
+      : []),
     ``,
     `## Curated Folios & Bibliography`,
   ];

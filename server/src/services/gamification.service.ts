@@ -1,5 +1,6 @@
 import { BorrowStatus, BookingStatus, PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
+import { evaluateCommonplaceKeychain } from './pacing.service';
 
 export type GamificationEvent =
   | 'BORROW_BOOK'
@@ -1010,6 +1011,20 @@ export class GamificationService {
       }),
     ]);
 
+    const keychainColophon = evaluateCommonplaceKeychain(
+      marginalia.map((m) => ({
+        id: m.id,
+        bookId: m.bookId,
+        bookTitle: m.book.title,
+        bookAuthor: m.book.author,
+        bookCategory: m.book.category,
+        bookCallNumber: m.book.callNumber,
+        citation: m.citation,
+        note: m.note,
+        createdAt: m.createdAt,
+      }))
+    );
+
     return {
       generatedAt: new Date().toISOString(),
       scholar: {
@@ -1021,6 +1036,11 @@ export class GamificationService {
         xp: profile.xp,
         streakDays: profile.streakDays,
         pagesReadThisMonth: profile.pagesReadThisMonth,
+      },
+      colophon: {
+        forgedKeys: keychainColophon.forgedKeys,
+        distinctPillars: keychainColophon.distinctPillars,
+        comparativeSeminarUnlocked: keychainColophon.comparativeSeminarUnlocked,
       },
       earnedSeals: earnedBadges.map((eb) => {
         const meta = BADGE_META_BY_CODE.get(eb.badge.code);

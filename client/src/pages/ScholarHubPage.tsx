@@ -34,6 +34,7 @@ import {
 import { MemberHandbookCard } from '../components/scholar/MemberHandbookCard';
 import { PersonalReadingInsights } from '../components/scholar/PersonalReadingInsights';
 import { PersonalStudyDossierCard } from '../components/scholar/PersonalStudyDossierCard';
+import { QuietPacingStrip, SlowPacingData } from '../components/scholar/QuietPacingStrip';
 
 interface ScholarDashboardData {
   gamification: {
@@ -61,6 +62,7 @@ interface ScholarDashboardData {
   habitChallenge?: HabitChallengeData;
   weeklyQuests?: WeeklyQuestItem[];
   activityHeatmap?: ActivityHeatmapCell[];
+  slowPacing?: SlowPacingData;
   currentReading: Array<{
     bookId: string;
     title: string;
@@ -472,6 +474,9 @@ export const ScholarHubPage: React.FC = () => {
 
       {/* Collision #4: Personal Study Dossier & Archival Capstone Publication */}
       <PersonalStudyDossierCard />
+
+      {/* Silent Slow-Pacing Engine: Astrolabe, Vellum Kiln, Quiet Lantern & Keychain */}
+      <QuietPacingStrip pacing={dashboard.slowPacing} />
 
       {/* 12-Week Archival Reading Rhythm Heatmap & Personal Monthly Goal */}
       <ReadingRhythmHeatmap

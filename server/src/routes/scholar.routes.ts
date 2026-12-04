@@ -12,5 +12,6 @@ router.put('/progress/:bookId', (req, res, next) =>
 );
 router.get('/leaderboard', (req, res, next) => scholarController.getLeaderboard(req, res, next));
 router.get('/dossier', (req, res, next) => scholarController.getDossier(req, res, next));
+router.get('/pacing', (req, res, next) => scholarController.getPacing(req, res, next));
 
 export default router;

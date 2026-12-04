@@ -105,6 +105,45 @@ export const CommonplaceReflectionCard: React.FC<CommonplaceReflectionCardProps>
   const reflectionItems = useMemo(() => marginalia.slice(0, requiredNotes), [marginalia]);
   const deepDive = useMemo(() => resolveCuratorsDeepDive(book), [book]);
 
+  // Passive local pacing cue (Brass Astrolabe 72h maturation & Commonplace Keychain depth check)
+  const quietPacingCue = useMemo(() => {
+    const nowMs = Date.now();
+    const maturedNotes = marginalia.filter((m) => {
+      const parsed = Date.parse(m.createdAt);
+      return !Number.isNaN(parsed) && nowMs - parsed >= 72 * 3600 * 1000;
+    });
+
+    const seenCitations = new Set<string>();
+    const seenTexts = new Set<string>();
+    const sessionDays = new Set<string>();
+    let qualifyingNotes = 0;
+
+    for (const m of marginalia) {
+      const clean = m.note.trim().replace(/\s+/g, ' ');
+      const cit = m.citation.trim().toLowerCase();
+      if (clean.length < 40 || !cit || seenCitations.has(cit) || seenTexts.has(clean.toLowerCase())) {
+        continue;
+      }
+      seenCitations.add(cit);
+      seenTexts.add(clean.toLowerCase());
+      qualifyingNotes += 1;
+      const parsed = Date.parse(m.createdAt);
+      if (!Number.isNaN(parsed)) {
+        sessionDays.add(new Date(parsed).toISOString().slice(0, 10));
+      } else {
+        sessionDays.add(m.createdAt.slice(0, 10));
+      }
+    }
+
+    const keyForged = qualifyingNotes >= 3 && sessionDays.size >= 2;
+    return {
+      maturedCount: maturedNotes.length,
+      qualifyingNotes,
+      sessionCount: sessionDays.size,
+      keyForged,
+    };
+  }, [marginalia]);
+
   const handleMarkRecalled = (noteId: string) => {
     setRecalledIds((prev) => {
       const next = new Set(prev);
@@ -150,6 +189,12 @@ export const CommonplaceReflectionCard: React.FC<CommonplaceReflectionCardProps>
           </strong>{' '}
           module.
         </p>
+        {quietPacingCue.maturedCount > 0 && (
+          <p className="mt-2 border-t border-stone-300/70 pt-2 font-mono text-[10px] text-accent dark:border-obsidian-border dark:text-accent-dark">
+            Brass Astrolabe · {quietPacingCue.maturedCount} passage
+            {quietPacingCue.maturedCount === 1 ? '' : 's'} matured 72h+ — ready for orbital review.
+          </p>
+        )}
       </div>
     );
   }
@@ -267,6 +312,15 @@ export const CommonplaceReflectionCard: React.FC<CommonplaceReflectionCardProps>
           </button>
         </div>
       )}
+
+      <p className="border-t border-stone-300/70 pt-2 font-mono text-[10px] text-ink-muted dark:border-obsidian-border dark:text-[#9A958C]">
+        {quietPacingCue.keyForged
+          ? 'Commonplace Keychain · Primary Text Key forged for this volume.'
+          : `Commonplace Keychain · ${quietPacingCue.qualifyingNotes}/3 substantive (40+ char) citations across ${quietPacingCue.sessionCount}/2 days.`}
+        {quietPacingCue.maturedCount > 0
+          ? ` · ${quietPacingCue.maturedCount} note${quietPacingCue.maturedCount === 1 ? '' : 's'} matured 72h+.`
+          : ''}
+      </p>
     </div>
   );
 };
