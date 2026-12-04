@@ -35,6 +35,7 @@ import {
   CirculationStatus,
 } from '../components/admin/CirculationLedger';
 import { CirculationWorkbench } from '../components/admin/CirculationWorkbench';
+import { AdminManualCard } from '../components/admin/AdminManualCard';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
 
 type Tab = AdminTabKey;
@@ -1582,7 +1583,9 @@ export const AdminDashboardPage: React.FC = () => {
 
           {/* TAB 4: USER MANAGEMENT (Standardized <Select /> for Role Control) */}
           {activeTab === 'users' && (
-            <div className="border-y border-[var(--hairline-rule)]">
+            <div>
+              <AdminManualCard />
+              <div className="border-y border-[var(--hairline-rule)]">
               {/* Mobile Collapsed Typographic Blocks */}
               <div className="divide-y divide-[var(--hairline-rule)] md:hidden">
                 {users.map((u) => (
@@ -1743,6 +1746,7 @@ export const AdminDashboardPage: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
+              </div>
               </div>
             </div>
           )}

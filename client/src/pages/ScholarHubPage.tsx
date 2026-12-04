@@ -31,6 +31,7 @@ import {
   ActivityHeatmapCell,
   ReadingRhythmHeatmap,
 } from '../components/scholar/ReadingRhythmHeatmap';
+import { MemberHandbookCard } from '../components/scholar/MemberHandbookCard';
 
 interface ScholarDashboardData {
   gamification: {
@@ -463,6 +464,9 @@ export const ScholarHubPage: React.FC = () => {
 
       {/* 14-Day Reading Habit Builder & Weekly Quests */}
       <HabitAndQuestsSection habitChallenge={habitChallenge} weeklyQuests={weeklyQuests} />
+
+      {/* Downloadable & Printable Member Welcome Package */}
+      <MemberHandbookCard />
 
       {/* 12-Week Archival Reading Rhythm Heatmap & Personal Monthly Goal */}
       <ReadingRhythmHeatmap

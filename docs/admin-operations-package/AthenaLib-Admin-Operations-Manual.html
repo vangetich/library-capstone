@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AthenaLib — Admin Operations Manual &amp; Runbook</title>
+    <style>
+      :root {
+        --canvas: #f5f2eb;
+        --surface: #eae5dc;
+        --ink: #181715;
+        --muted: #5e5a53;
+        --rule: #d4cec2;
+        --olive: #3f4d3a;
+        --ochre: #8c6239;
+        --oxblood: #8f3432;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+        line-height: 1.65;
+        padding: 2rem 1rem 4rem;
+      }
+      .page {
+        max-width: 860px;
+        margin: 0 auto;
+        background: #faf8f4;
+        border: 1px solid var(--rule);
+        padding: 2.5rem;
+      }
+      .eyebrow {
+        font-family: ui-monospace, 'JetBrains Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--olive);
+        margin: 0 0 0.5rem;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: Georgia, 'Cormorant Garamond', serif;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+        margin-top: 0;
+      }
+      h1 {
+        font-size: 2.2rem;
+        line-height: 1.15;
+        margin-bottom: 0.5rem;
+      }
+      h2 {
+        font-size: 1.45rem;
+        margin-top: 2.25rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      h3 {
+        font-size: 1.12rem;
+        margin-top: 1.35rem;
+        color: var(--olive);
+      }
+      p,
+      li {
+        font-size: 0.94rem;
+      }
+      .subtitle {
+        color: var(--muted);
+        margin-bottom: 1.5rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 1.25rem 0 2rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.65rem 1.1rem;
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        text-decoration: none;
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: var(--canvas);
+        cursor: pointer;
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--rule);
+      }
+      .callout {
+        background: var(--surface);
+        border-left: 3px solid var(--olive);
+        padding: 1rem 1.25rem;
+        margin: 1.25rem 0;
+      }
+      .callout-warn {
+        border-left-color: var(--oxblood);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.89rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.6rem 0.75rem;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+      }
+      th {
+        font-family: ui-monospace, monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.84em;
+        background: var(--surface);
+        padding: 0.15rem 0.35rem;
+      }
+      footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+        font-size: 0.82rem;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      @media print {
+        body {
+          background: #ffffff;
+          padding: 0;
+        }
+        .page {
+          border: none;
+          padding: 0;
+          background: #ffffff;
+        }
+        .toolbar {
+          display: none;
+        }
+        h2 {
+          page-break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <article class="page">
+      <p class="eyebrow">AthenaLib Administration · Complete Operations Manual · 2026</p>
+      <h1>Administrator &amp; Librarian Operations Manual</h1>
+      <p class="subtitle">
+        End-to-end operational guide covering all 7 Admin Dashboard modules, 4,650+ volume archive
+        curation, Member ID &amp; anti-fraud PIN governance, trial/one-time payment oversight, and
+        database maintenance scripts.
+      </p>
+
+      <div class="toolbar">
+        <button type="button" class="btn" onclick="window.print()">Print / Save as PDF</button>
+        <a
+          class="btn btn-ghost"
+          href="/admin-operations-package/01-ADMIN-OPERATIONS-MANUAL.md"
+          download="AthenaLib-Admin-Operations-Manual.md"
+          >Download Operations Manual (.md)</a
+        >
+        <a
+          class="btn btn-ghost"
+          href="/admin-operations-package/02-ADMIN-RUNBOOK-AND-MAINTENANCE.md"
+          download="AthenaLib-Admin-Runbook.md"
+          >Download Runbook &amp; CLI Guide (.md)</a
+        >
+      </div>
+
+      <h2>1. Admin Authentication &amp; Security</h2>
+      <p>
+        Sign in at <code>/login</code> using either <strong>Email &amp; Password</strong> or
+        <strong>Library Member ID &amp; Permanent 6-Digit PIN</strong> (e.g., demo admin
+        <code>ATH-2026-000001</code>). All <code>/api/admin/*</code> routes enforce JWT
+        authentication plus <code>Role.ADMIN</code> authorization.
+      </p>
+      <div class="callout callout-warn">
+        <strong>Anti-Fraud Safeguards:</strong> Permanent 6-digit PINs lock automatically for 15
+        minutes after 5 consecutive failed attempts. Admins cannot demote their own role, preventing
+        accidental loss of administrative access.
+      </div>
+
+      <h2>2. The 7 Admin Dashboard Modules (<code>/admin</code>)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Module</th>
+            <th>Core Admin Responsibilities</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>01</td>
+            <td><strong>Borrows</strong></td>
+            <td>
+              Approve or reject pending loan requests, monitor stock counts, and mark active loans
+              returned (automatically restoring stock, awarding +50 XP, and notifying waitlists).
+            </td>
+          </tr>
+          <tr>
+            <td>02</td>
+            <td><strong>Books</strong></td>
+            <td>
+              Add/edit/delete volumes across the 4,650+ archive, run <strong>AI Metadata Lookup</strong>,
+              inspect Metadata Coverage, and trigger single or batch enrichment.
+            </td>
+          </tr>
+          <tr>
+            <td>03</td>
+            <td><strong>Bookings</strong></td>
+            <td>
+              Oversee Quiet Pod, Study Room, and Collaboration Lab reservations; cancel conflicting
+              slots with confirmation safeguards.
+            </td>
+          </tr>
+          <tr>
+            <td>04</td>
+            <td><strong>Users &amp; Membership</strong></td>
+            <td>
+              Inspect each patron's <code>ATH-YYYY-XXXXXX</code> Member ID and status
+              (<code>TRIAL</code>, <code>ACTIVE</code>, <code>EXPIRED</code>, <code>SUSPENDED</code>);
+              execute <strong>Activate</strong>, <strong>+14d Trial</strong>,
+              <strong>Suspend / Reinstate</strong>, and <code>USER / ADMIN</code> role controls.
+            </td>
+          </tr>
+          <tr>
+            <td>05</td>
+            <td><strong>Analytics</strong></td>
+            <td>
+              Track circulation volume, room usage, overdue trends, and top archive categories via
+              live Recharts dashboards.
+            </td>
+          </tr>
+          <tr>
+            <td>06</td>
+            <td><strong>Fines</strong></td>
+            <td>
+              Audit overdue fines (KES 50/day late) and settle balances as <code>PAID</code> or
+              <code>WAIVED</code> with librarian notes.
+            </td>
+          </tr>
+          <tr>
+            <td>07</td>
+            <td><strong>Suggestions</strong></td>
+            <td>
+              Review member-submitted <code>+ New Entry</code> requests across
+              <code>PENDING → UNDER_CONSIDERATION → UPDATING_SOON → APPROVED / DECLINED</code> and
+              send direct stage messages to member inboxes.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>3. Daily, Weekly &amp; Monthly Librarian Cadence</h2>
+      <ul>
+        <li>
+          <strong>Daily (5–10 min):</strong> Clear Pending Borrow Queue (Tab 1), respond to new
+          Book Suggestions (Tab 7), and scan today's Study Bookings (Tab 3).
+        </li>
+        <li>
+          <strong>Weekly (15 min):</strong> Audit expiring trials &amp; desk settlements in Users
+          (Tab 4), settle overdue fines (Tab 6), and run Metadata Batch Enrichment (Tab 2).
+        </li>
+        <li>
+          <strong>Monthly:</strong> Review Analytics (Tab 5), run
+          <code>npx tsx prisma/export-current-catalog.ts</code> for inventory snapshots, and check
+          cover coverage.
+        </li>
+      </ul>
+
+      <h2>4. Server Maintenance CLI Scripts (<code>server/</code>)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Command</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>npx tsx prisma/export-current-catalog.ts</code></td>
+            <td>Exports full catalog CSV &amp; JSON summary for audits &amp; deduplication.</td>
+          </tr>
+          <tr>
+            <td><code>npx tsx prisma/backfill-memberships.ts</code></td>
+            <td>Syncs demo Member/Admin IDs &amp; PINs and backfills legacy accounts.</td>
+          </tr>
+          <tr>
+            <td><code>npx tsx prisma/sync-badges.ts</code></td>
+            <td>Upserts all 13 tiered badge definitions into PostgreSQL.</td>
+          </tr>
+          <tr>
+            <td><code>npx tsx prisma/backfill-missing-covers.ts</code></td>
+            <td>Recovers missing book thumbnails via Open Library &amp; iTunes.</td>
+          </tr>
+          <tr>
+            <td><code>npm run test:unit</code></td>
+            <td>Runs all 82 backend unit tests (auth, membership/PIN, circulation, gamification).</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <footer>
+        <span><strong>AthenaLib Administration</strong> · Internal Operations Package</span>
+        <span>Coordinate with Member Welcome Package in <code>/scholar</code></span>
+      </footer>
+    </article>
+  </body>
+</html>

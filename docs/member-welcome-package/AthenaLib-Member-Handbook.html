@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AthenaLib — Member User Manual &amp; 14-Day Reading Habit Guide</title>
+    <style>
+      :root {
+        --canvas: #f5f2eb;
+        --surface: #eae5dc;
+        --ink: #181715;
+        --muted: #5e5a53;
+        --rule: #d4cec2;
+        --olive: #3f4d3a;
+        --ochre: #8c6239;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+        line-height: 1.65;
+        padding: 2rem 1rem 4rem;
+      }
+      .page {
+        max-width: 820px;
+        margin: 0 auto;
+        background: #faf8f4;
+        border: 1px solid var(--rule);
+        padding: 2.5rem;
+      }
+      .eyebrow {
+        font-family: ui-monospace, 'JetBrains Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--olive);
+        margin: 0 0 0.5rem;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: Georgia, 'Cormorant Garamond', serif;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+        margin-top: 0;
+      }
+      h1 {
+        font-size: 2.25rem;
+        line-height: 1.15;
+        margin-bottom: 0.5rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        margin-top: 2.25rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      h3 {
+        font-size: 1.15rem;
+        margin-top: 1.4rem;
+        color: var(--olive);
+      }
+      p,
+      li {
+        font-size: 0.95rem;
+        color: var(--ink);
+      }
+      .subtitle {
+        color: var(--muted);
+        margin-bottom: 1.5rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 1.25rem 0 2rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.65rem 1.15rem;
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        text-decoration: none;
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: var(--canvas);
+        cursor: pointer;
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--rule);
+      }
+      .callout {
+        background: var(--surface);
+        border-left: 3px solid var(--olive);
+        padding: 1rem 1.25rem;
+        margin: 1.25rem 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.9rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.6rem 0.75rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      th {
+        font-family: ui-monospace, monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.85em;
+        background: var(--surface);
+        padding: 0.15rem 0.35rem;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .box {
+        border: 1px solid var(--rule);
+        padding: 1rem 1.15rem;
+        background: var(--canvas);
+      }
+      .box-title {
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--ochre);
+        margin: 0 0 0.4rem;
+      }
+      footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+        font-size: 0.82rem;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      @media print {
+        body {
+          background: #ffffff;
+          padding: 0;
+        }
+        .page {
+          border: none;
+          padding: 0;
+          background: #ffffff;
+        }
+        .toolbar {
+          display: none;
+        }
+        h2 {
+          page-break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <article class="page">
+      <p class="eyebrow">AthenaLib Member Welcome Package · Edition 2026</p>
+      <h1>Member User Manual &amp; 14-Day Reading Habit Guide</h1>
+      <p class="subtitle">
+        Your practical handbook for mastering AthenaLib's 4,650+ volume archive (including our
+        1,300-volume African Art, History, Ancient Culture, Music, Instruments, Dance &amp;
+        Languages holdings) and turning daily library visits into a calm lifelong habit.
+      </p>
+
+      <div class="toolbar">
+        <button type="button" class="btn" onclick="window.print()">Print / Save as PDF</button>
+        <a class="btn btn-ghost" href="/member-welcome-package/01-MEMBER-USER-MANUAL.md" download
+          >Download Manual (.md)</a
+        >
+        <a
+          class="btn btn-ghost"
+          href="/member-welcome-package/02-14-DAY-READING-HABIT-PLAYBOOK.md"
+          download
+          >Download 14-Day Playbook (.md)</a
+        >
+        <a
+          class="btn btn-ghost"
+          href="/member-welcome-package/03-QUICK-START-CHEAT-SHEET.md"
+          download
+          >Download Cheat Sheet (.md)</a
+        >
+      </div>
+
+      <h2>1. Your Library Identity, 14-Day Trial &amp; One-Time Pass</h2>
+      <div class="grid-2">
+        <div class="box">
+          <p class="box-title">Library Member ID &amp; Permanent PIN</p>
+          <p>
+            Every member receives a unique <code>ATH-YYYY-XXXXXX</code> Member ID and a
+            <strong>permanent 6-digit PIN</strong> locked at registration to prevent unauthorized
+            access. Sign in anytime using either <strong>Email &amp; Password</strong> or
+            <strong>ID &amp; PIN</strong>.
+          </p>
+        </div>
+        <div class="box">
+          <p class="box-title">14-Day Trial &amp; One-Time $15.00 Fee</p>
+          <p>
+            Enjoy 14 days free to build your reading rhythm. Whenever you're ready, settle the
+            <strong>one-time $15.00 activation fee</strong> inside your User Portal
+            (<code>/scholar</code>) using your permanent PIN for lifetime access — zero monthly
+            subscriptions.
+          </p>
+        </div>
+      </div>
+
+      <h2>2. Where Everything Lives in AthenaLib</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Route</th>
+            <th>Best Strategy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Library Catalog</strong></td>
+            <td><code>/catalog</code></td>
+            <td>
+              Use <strong>Featured Collections</strong> (African Art, Music, Instruments, Ancient
+              Culture, Dance, Languages, Classics, Philosophy) and searchable Era / Region /
+              Tradition filters.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Classic Library Session</strong></td>
+            <td><code>/app</code></td>
+            <td>
+              Your focused study desk: press <code>⌘K</code> / <code>Ctrl+K</code> for instant
+              search, toggle <strong>Ledger / Cards</strong>, build <strong>Custom Folios</strong>,
+              and write <strong>Marginalia</strong> footnotes.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>User Portal</strong></td>
+            <td><code>/scholar</code></td>
+            <td>
+              Track your <strong>14-Day Habit Builder</strong>, <strong>Active Quests</strong>,
+              <strong>12-Week Reading Rhythm Heatmap</strong>, <strong>Monthly Pages Goal</strong>,
+              and <strong>13 Archival Seals</strong>.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Reading List &amp; Borrows</strong></td>
+            <td><code>/reading-list</code> · <code>/borrows</code></td>
+            <td>Keep 3–5 saved titles queued so you never lose momentum between books.</td>
+          </tr>
+          <tr>
+            <td><strong>Study Spaces &amp; Groups</strong></td>
+            <td><code>/bookings</code> · <code>/groups</code></td>
+            <td>Reserve quiet pods or join a reading circle to make reading an appointment.</td>
+          </tr>
+          <tr>
+            <td><strong>Ask the Archivist</strong></td>
+            <td><code>/assistant</code></td>
+            <td>Ask the AI Reference Desk for curated book lists or 3-stage study plans.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>3. The 14-Day Reading Habit Strategy</h2>
+      <div class="callout">
+        <strong>The 2-Page Rule:</strong> On busy days, commit to just <strong>2 pages</strong> or
+        <strong>1 marginalia note</strong>. Consistency builds identity — 15 calm minutes a day
+        beats 3 rushed hours once a month.
+      </div>
+
+      <h3>Week 1 — Curiosity &amp; Daily Rhythm</h3>
+      <ul>
+        <li>
+          <strong>Days 1–2:</strong> Pick 1 anchor book from Featured Collections, bookmark 3
+          volumes to your Reading List, and log your opening pages in your User Portal.
+        </li>
+        <li>
+          <strong>Days 3–4:</strong> Add 1 Marginalia note in <code>/app</code>, hit your 3-day
+          streak to unlock <strong>Habit Builder (+60 XP)</strong>, and create your first Custom
+          Folio.
+        </li>
+        <li>
+          <strong>Days 5–7:</strong> Ask the AI Archivist for a next-step reading sequence, set a
+          realistic Monthly Pages Goal (e.g., 150–300 pages), and reach Day 7 for the
+          <strong>Seven-Day Flame (+100 XP)</strong> seal.
+        </li>
+      </ul>
+
+      <h3>Week 2 — Depth, Community &amp; Permanence</h3>
+      <ul>
+        <li>
+          <strong>Days 8–9:</strong> Explore a second archive area (pair African Music, Art, or
+          Languages with Philosophy or History) to advance <strong>Griot's Ear</strong>,
+          <strong>Timbuktu Scholar</strong>, and <strong>Archival Polymath</strong>, and book 1
+          quiet study room slot.
+        </li>
+        <li>
+          <strong>Days 10–12:</strong> Publish a brief 3-sentence reader review (+30 XP), log
+          25%/50%/75% reading milestones, and visit Study Groups.
+        </li>
+        <li>
+          <strong>Days 13–14:</strong> Finish your first volume at 100% (+100 XP ·
+          <strong>Finis Operis</strong>), pin your favorite 3 seals to your Member Card, and settle
+          your one-time $15.00 lifetime pass whenever ready.
+        </li>
+      </ul>
+
+      <h2>4. Keyboard Shortcuts &amp; XP Quick Reference</h2>
+      <div class="grid-2">
+        <div class="box">
+          <p class="box-title">Classic Library Session Shortcuts</p>
+          <ul>
+            <li><code>⌘K</code> / <code>Ctrl+K</code> — Open Command Index</li>
+            <li><code>[</code> — Toggle Classification &amp; Folios rail</li>
+            <li><code>⌘E</code> / <code>Ctrl+E</code> — Jump to Marginalia</li>
+            <li><code>ESC</code> — Close dropdown, modal, or drawer</li>
+          </ul>
+        </div>
+        <div class="box">
+          <p class="box-title">Scholar XP &amp; Ranks</p>
+          <ul>
+            <li>Complete a book (100%): <strong>+100 XP</strong></li>
+            <li>Return on time: <strong>+50 XP</strong> · Review: <strong>+30 XP</strong></li>
+            <li>Borrow: <strong>+20 XP</strong> · Book room: <strong>+15 XP</strong></li>
+            <li>Ranks: Beginner → Explorer → Researcher → Scholar → Master Reader</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer>
+        <span><strong>AthenaLib</strong> · Classical &amp; Global Heritage Library</span>
+        <span>&ldquo;A single spark of knowledge can inspire a lifetime of learning.&rdquo;</span>
+      </footer>
+    </article>
+  </body>
+</html>
