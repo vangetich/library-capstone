@@ -48,6 +48,7 @@ interface LibrarianStudyDrawerProps {
   onClose: () => void;
   book: Pick<Book, 'id' | 'title' | 'author' | 'category' | 'era' | 'region' | 'callNumber'> | null;
   activeFolio?: { id: string; name: string } | null;
+  initialPrompt?: string | null;
 }
 
 export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
@@ -55,6 +56,7 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
   onClose,
   book,
   activeFolio = null,
+  initialPrompt = null,
 }) => {
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [input, setInput] = useState('');
@@ -102,9 +104,9 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
           : `Librarian AI Study Drawer ready for "${book.title}" by ${book.author} (${book.category}). Ask for companion works, historical context, or a 4-week study guide.`,
       },
     ]);
-    setInput('');
+    setInput(initialPrompt || '');
     window.setTimeout(() => inputRef.current?.focus(), 60);
-  }, [open, book?.id, activeFolio?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, book?.id, activeFolio?.id, initialPrompt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;

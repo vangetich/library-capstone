@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
 import { PrismaClient, WaitlistStatus } from '@prisma/client';
 import { WaitlistService } from '../../src/services/waitlist.service';
-import { RecommendationService } from '../../src/services/recommendation.service';
+import {
+  detectMarginaliaCluster,
+  detectPausedChapterCandidate,
+  RecommendationService,
+} from '../../src/services/recommendation.service';
 import { GamificationService } from '../../src/services/gamification.service';
 
 describe('WaitlistService & RecommendationService (Unit Tests)', () => {
@@ -168,6 +172,234 @@ describe('WaitlistService & RecommendationService (Unit Tests)', () => {
       expect(recs[0].bookId).toBe('b_refactoring');
       expect(recs[0].score).toBeGreaterThan(recs[1].score);
       expect(recs[0].reason).toContain('similar taste');
+    });
+
+    it('Bridge #1 (Unsticking Companion): ignores recently active or completed books and detects paused chapters >=5 days at 15–55%', () => {
+      const now = new Date('2026-12-10T12:00:00.000Z');
+      const result = detectPausedChapterCandidate(
+        [
+          {
+            bookId: 'b_recent',
+            status: 'On Desk',
+            percentComplete: 30,
+            currentPage: 90,
+            totalPages: 300,
+            readingProgress: 'Ch. 3',
+            updatedAt: new Date('2026-12-08T10:00:00.000Z'), // only 2 days ago
+            book: {
+              id: 'b_recent',
+              title: 'Recent Book',
+              author: 'Author A',
+              category: 'Philosophy',
+              callNumber: 'PHI-01',
+              era: 'Classical',
+              region: null,
+            },
+          },
+          {
+            bookId: 'b_paused',
+            status: 'On Desk',
+            percentComplete: 35,
+            currentPage: 105,
+            totalPages: 300,
+            readingProgress: 'Book IV, §2',
+            updatedAt: new Date('2026-12-02T10:00:00.000Z'), // 8 days ago
+            book: {
+              id: 'b_paused',
+              title: 'Nicomachean Ethics',
+              author: 'Aristotle',
+              category: 'Philosophy',
+              callNumber: 'PHI-CLS-1001',
+              era: 'Classical',
+              region: 'Mediterranean',
+            },
+          },
+        ],
+        new Map([['b_paused', 2]]),
+        now
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.state.bookId).toBe('b_paused');
+      expect(result!.daysPaused).toBe(8);
+    });
+
+    it('Bridge #2 (Unwritten Syllabus): detects a 3+ note marginalia cluster across 2+ distinct books', () => {
+      const bookA = {
+        id: 'b_kora',
+        title: 'Kora Traditions of Mali',
+        author: 'Eric Charry',
+        category: 'African Instruments',
+        callNumber: 'AFR-INS-05002',
+        era: '20th Century',
+        region: 'West Africa',
+        availableCopies: 2,
+        totalCopies: 3,
+      };
+      const bookB = {
+        id: 'b_mbira',
+        title: 'Soul of Mbira',
+        author: 'Paul Berliner',
+        category: 'African Music',
+        callNumber: 'AFR-MUS-04010',
+        era: '20th Century',
+        region: 'Southern Africa',
+        availableCopies: 1,
+        totalCopies: 2,
+      };
+
+      const cluster = detectMarginaliaCluster([
+        {
+          id: 'n1',
+          bookId: bookA.id,
+          citation: 'Ch. 2, p. 42',
+          note: 'Traces oral rhythm cycles and tuning memory in kora performance.',
+          createdAt: new Date('2026-12-01T10:00:00Z'),
+          book: bookA,
+        },
+        {
+          id: 'n2',
+          bookId: bookA.id,
+          citation: 'Ch. 3, p. 68',
+          note: 'Connects rhythm accompaniment with praise lineages.',
+          createdAt: new Date('2026-12-02T10:00:00Z'),
+          book: bookA,
+        },
+        {
+          id: 'n3',
+          bookId: bookB.id,
+          citation: 'Ch. 1, p. 19',
+          note: 'Explores interlocking rhythm patterns and ceremonial memory on the mbira.',
+          createdAt: new Date('2026-12-03T10:00:00Z'),
+          book: bookB,
+        },
+      ]);
+
+      expect(cluster).not.toBeNull();
+      expect(cluster!.clusterNoteCount).toBe(3);
+      expect(cluster!.distinctBooksAnnotated).toBe(2);
+      expect(cluster!.motifLabel).toContain('Sonic & Performing Arts');
+      expect(cluster!.anchorBooks).toHaveLength(2);
+    });
+
+    it('getRecommendationBridges assembles both Bridge #1 (primer + 3 warm-up prompts) and Bridge #2 (3-week mini-course with keystone book)', async () => {
+      const now = new Date('2026-12-10T12:00:00.000Z');
+      prismaMock.scholarlyState.findMany.mockResolvedValue([
+        {
+          bookId: 'b_paused',
+          status: 'On Desk',
+          percentComplete: 28,
+          currentPage: 84,
+          totalPages: 300,
+          readingProgress: 'Chapter 3',
+          updatedAt: new Date('2026-12-03T10:00:00.000Z'),
+          book: {
+            id: 'b_paused',
+            title: 'Nicomachean Ethics',
+            author: 'Aristotle',
+            category: 'Philosophy',
+            callNumber: 'PHI-CLS-1001',
+            era: 'Classical',
+            region: 'Mediterranean',
+          },
+        },
+      ] as any);
+
+      const bookA = {
+        id: 'b_kora',
+        title: 'Kora Traditions of Mali',
+        author: 'Eric Charry',
+        category: 'African Instruments',
+        callNumber: 'AFR-INS-05002',
+        era: '20th Century',
+        region: 'West Africa',
+        availableCopies: 2,
+        totalCopies: 3,
+      };
+      const bookB = {
+        id: 'b_mbira',
+        title: 'Soul of Mbira',
+        author: 'Paul Berliner',
+        category: 'African Music',
+        callNumber: 'AFR-MUS-04010',
+        era: '20th Century',
+        region: 'Southern Africa',
+        availableCopies: 1,
+        totalCopies: 2,
+      };
+
+      prismaMock.marginaliaNote.findMany.mockResolvedValue([
+        {
+          id: 'n1',
+          bookId: bookA.id,
+          citation: 'Ch. 2, p. 42',
+          note: 'Oral rhythm cycles and historical lineage across griot kora masters.',
+          createdAt: new Date('2026-12-01T10:00:00Z'),
+          book: bookA,
+        },
+        {
+          id: 'n2',
+          bookId: bookA.id,
+          citation: 'Ch. 3, p. 68',
+          note: 'Kumbengo ostinato rhythm anchors improvisation in Mali.',
+          createdAt: new Date('2026-12-02T10:00:00Z'),
+          book: bookA,
+        },
+        {
+          id: 'n3',
+          bookId: bookB.id,
+          citation: 'Ch. 1, p. 19',
+          note: 'Interlocking mbira rhythm structures in Shona musical memory.',
+          createdAt: new Date('2026-12-03T10:00:00Z'),
+          book: bookB,
+        },
+      ] as any);
+
+      prismaMock.folio.findMany.mockResolvedValue([] as any);
+
+      // 1st book.findMany: Bridge #1 companion primer candidates
+      prismaMock.book.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'b_primer',
+            title: 'A Concise Introduction to Aristotle’s Ethics',
+            author: 'M. Scholar',
+            category: 'Philosophy',
+            callNumber: 'PHI-INT-0042',
+            era: 'Modern',
+            region: 'Mediterranean',
+            availableCopies: 3,
+            totalCopies: 3,
+          },
+        ] as any)
+        // 2nd book.findMany: Bridge #2 keystone bridging volume candidates
+        .mockResolvedValueOnce([
+          {
+            id: 'b_keystone',
+            title: 'African Rhythm and African Sensibility',
+            author: 'John Miller Chernoff',
+            category: 'African Music',
+            callNumber: 'AFR-MUS-09001',
+            era: '20th Century',
+            region: 'West Africa',
+            availableCopies: 2,
+            totalCopies: 2,
+          },
+        ] as any);
+
+      const bridges = await recommendationService.getRecommendationBridges('u1', now);
+
+      expect(bridges.maxSlotsPerSurface).toBe(1);
+      expect(bridges.unstickingCompanion).not.toBeNull();
+      expect(bridges.unstickingCompanion!.daysPaused).toBe(7);
+      expect(bridges.unstickingCompanion!.companionBook?.id).toBe('b_primer');
+      expect(bridges.unstickingCompanion!.warmupPrompts).toHaveLength(3);
+
+      expect(bridges.unwrittenSyllabus).not.toBeNull();
+      expect(bridges.unwrittenSyllabus!.weeks).toHaveLength(3);
+      expect(bridges.unwrittenSyllabus!.weeks[2].role).toBe('KEYSTONE_BRIDGE');
+      expect(bridges.unwrittenSyllabus!.weeks[2].book.id).toBe('b_keystone');
+      expect(bridges.unwrittenSyllabus!.alreadySavedAsFolio).toBe(false);
     });
   });
 });

@@ -27,6 +27,15 @@ export class RecommendationController {
       next(error);
     }
   }
+
+  async getBridges(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const bridges = await recommendationService.getRecommendationBridges(req.user!.userId);
+      res.status(200).json({ bridges });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const recommendationController = new RecommendationController();

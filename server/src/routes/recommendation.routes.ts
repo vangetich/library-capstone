@@ -4,6 +4,9 @@ import { recommendationController } from '../controllers/recommendation.controll
 
 const router = Router();
 
+router.get('/bridges', authenticate, (req, res, next) =>
+  recommendationController.getBridges(req, res, next)
+);
 router.get('/book/:bookId', (req, res, next) =>
   recommendationController.getRelated(req, res, next)
 );

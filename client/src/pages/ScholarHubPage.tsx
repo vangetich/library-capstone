@@ -35,6 +35,13 @@ import { MemberHandbookCard } from '../components/scholar/MemberHandbookCard';
 import { PersonalReadingInsights } from '../components/scholar/PersonalReadingInsights';
 import { PersonalStudyDossierCard } from '../components/scholar/PersonalStudyDossierCard';
 import { QuietPacingStrip, SlowPacingData } from '../components/scholar/QuietPacingStrip';
+import {
+  RecommendationBridgesData,
+  UnstickingCompanionBridge,
+  UnstickingCompanionInlineRow,
+  UnwrittenSyllabusCard,
+} from '../components/scholar/RecommendationBridgesPanel';
+import { LibrarianStudyDrawer } from '../components/study/LibrarianStudyDrawer';
 
 interface ScholarDashboardData {
   gamification: {
