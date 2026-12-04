@@ -7,6 +7,7 @@ import {
   BookmarkCheck,
   BookCheck,
   Clock,
+  DoorOpen,
   Star,
   BookOpen,
   Pencil,
@@ -16,6 +17,8 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { BookCover } from '../components/ui/BookCover';
+import { LibrarianStudyDrawer } from '../components/study/LibrarianStudyDrawer';
+import { SpaceBookingConnectorModal } from '../components/study/SpaceBookingConnectorModal';
 import { Book, Review } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Textarea } from '../components/ui/FormControls';
@@ -28,6 +31,8 @@ export const BookDetailPage: React.FC = () => {
   const [book, setBook] = useState<(Book & { reviews?: Review[] }) | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [aiStudyOpen, setAiStudyOpen] = useState(false);
+  const [spaceConnectorOpen, setSpaceConnectorOpen] = useState(false);
   const [requestingBorrow, setRequestingBorrow] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [percentComplete, setPercentComplete] = useState<number>(0);
@@ -380,9 +385,25 @@ export const BookDetailPage: React.FC = () => {
               {enriching ? 'Enriching...' : 'Enrich Metadata'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setAiStudyOpen(true)}
+            className="swiss-btn-ghost min-h-[36px] gap-1.5 border-[var(--accent-olive)] px-3 text-[11px] text-[var(--accent-olive)]"
+          >
+            <Sparkles strokeWidth={1.5} className="h-3.5 w-3.5" />
+            AI Study
+          </button>
+          <button
+            type="button"
+            onClick={() => setSpaceConnectorOpen(true)}
+            className="swiss-btn-ghost min-h-[36px] gap-1.5 px-3 text-[11px]"
+          >
+            <DoorOpen strokeWidth={1.5} className="h-3.5 w-3.5" />
+            Book Space / Group
+          </button>
           <Link
             to={`/app?work=${book.id}`}
-            className="swiss-btn-ghost h-8 gap-1.5 px-3 text-[11px]"
+            className="swiss-btn-ghost min-h-[36px] gap-1.5 px-3 text-[11px]"
           >
             <span>Open in Study Desk</span>
             <ArrowUpRight strokeWidth={1.25} className="h-3.5 w-3.5" />
@@ -891,6 +912,18 @@ export const BookDetailPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      <LibrarianStudyDrawer
+        open={aiStudyOpen}
+        onClose={() => setAiStudyOpen(false)}
+        book={book}
+      />
+
+      <SpaceBookingConnectorModal
+        open={spaceConnectorOpen}
+        onClose={() => setSpaceConnectorOpen(false)}
+        book={book}
+      />
     </div>
   );
 };

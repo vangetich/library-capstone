@@ -149,7 +149,7 @@
   }
 
   .athena-input {
-    @apply w-full rounded-none border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3.5 py-2 text-sm text-[var(--ink-primary)] transition-colors duration-150 placeholder:text-[var(--ink-secondary)]/60 focus:border-[var(--ink-primary)] focus:outline-none;
+    @apply w-full rounded-none border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3.5 py-2 text-sm text-[var(--ink-primary)] transition-colors duration-150 placeholder:text-[var(--ink-secondary)] placeholder:opacity-60 focus:border-[var(--ink-primary)] focus:outline-none;
   }
 
   .athena-btn-primary,

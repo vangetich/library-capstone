@@ -176,5 +176,108 @@ describe('BookService.predictAvailability & AssistantService (Unit Tests)', () =
       expect(recommendationMock.getRecommendationsForUser).toHaveBeenCalledWith('u1', 6);
       expect(res.books[0].title).toBe('Refactoring');
     });
+
+    it('generates a multi-week Syllabus pulled from catalog works with REQUIRED/SUPPLEMENTAL tags', async () => {
+      prismaMock.book.findMany.mockResolvedValue([
+        {
+          id: 'b1',
+          title: 'African Music & Rhythm',
+          author: 'Kwabena Nketia',
+          isbn: '978-0-1',
+          category: 'African Music',
+          era: '20th Century',
+          region: 'West Africa',
+          callNumber: 'AFR-MUS-04001',
+          imageUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg',
+          availableCopies: 3,
+          totalCopies: 3,
+          reviews: [],
+        },
+        {
+          id: 'b2',
+          title: 'Kora Traditions of Mali',
+          author: 'Eric Charry',
+          isbn: '978-0-2',
+          category: 'African Instruments',
+          era: '20th Century',
+          region: 'West Africa',
+          callNumber: 'AFR-INS-05002',
+          imageUrl: 'https://covers.openlibrary.org/b/id/2-L.jpg',
+          availableCopies: 3,
+          totalCopies: 3,
+          reviews: [],
+        },
+        {
+          id: 'b3',
+          title: 'African Dance & Masquerade',
+          author: 'Kariamu Welsh',
+          isbn: '978-0-3',
+          category: 'African Dance',
+          era: '20th Century',
+          region: 'Africa',
+          callNumber: 'AFR-DAN-06003',
+          imageUrl: 'https://covers.openlibrary.org/b/id/3-L.jpg',
+          availableCopies: 2,
+          totalCopies: 3,
+          reviews: [],
+        },
+      ] as any);
+
+      const syllabus = await assistantService.buildSyllabus({
+        topic: 'African Music and Instruments',
+        courseCode: 'MUS-204',
+        weeks: 3,
+      });
+
+      expect(syllabus.courseCode).toBe('MUS-204');
+      expect(syllabus.suggestedFolioName).toContain('MUS-204');
+      expect(syllabus.weeks).toHaveLength(3);
+      expect(syllabus.weeks[0].priority).toBe('REQUIRED');
+      expect(syllabus.weeks[2].priority).toBe('SUPPLEMENTAL');
+    });
+
+    it('scopes Study Companion answers strictly to works and marginalia inside the selected Folio', async () => {
+      prismaMock.folio.findFirst.mockResolvedValue({
+        id: 'folio_1',
+        name: 'HIST-204: African Cinema & Culture',
+        books: [
+          {
+            book: {
+              id: 'b_afr',
+              title: 'African Cinema: Politics & Culture',
+              author: 'Manthia Diawara',
+              isbn: '978-0-9',
+              category: 'African Cinema, Cuisine & Science',
+              era: '20th Century',
+              region: 'Africa',
+              callNumber: 'AFR-CCS-17007',
+              imageUrl: null,
+              availableCopies: 3,
+              totalCopies: 3,
+              reviews: [],
+            },
+          },
+        ],
+      } as any);
+      prismaMock.marginaliaNote.findMany.mockResolvedValue([
+        {
+          id: 'm1',
+          bookId: 'b_afr',
+          citation: 'Ch. 2, p. 42',
+          note: 'Discusses West African oral cinema aesthetics.',
+          book: { id: 'b_afr', title: 'African Cinema: Politics & Culture' },
+        },
+      ] as any);
+
+      const res = await assistantService.ask('Review my notes on cinema', 'u1', {
+        folioId: 'folio_1',
+      });
+
+      expect(res.intent).toBe('FOLIO_COMPANION');
+      expect(res.scopedFolio?.id).toBe('folio_1');
+      expect(res.books).toHaveLength(1);
+      expect(res.books[0].callNumber).toBe('AFR-CCS-17007');
+      expect(res.marginaliaMatches).toHaveLength(1);
+    });
   });
 });

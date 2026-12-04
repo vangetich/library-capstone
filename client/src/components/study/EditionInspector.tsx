@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, DoorOpen, Sparkles, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { Book, Review } from '../../types';
@@ -8,6 +8,8 @@ import { MarginaliaNote, ReadingStatus, StudyFolio } from '../../types/classical
 import { useAuth } from '../../context/AuthContext';
 import { FormField, Input, Textarea } from '../ui/FormControls';
 import { FOCUS_RING } from '../landing/types';
+import { LibrarianStudyDrawer } from './LibrarianStudyDrawer';
+import { SpaceBookingConnectorModal } from './SpaceBookingConnectorModal';
 
 export type InspectorTab = 'EDITION' | 'MARGINALIA' | 'PROVENANCE';
 
@@ -27,6 +29,7 @@ interface EditionInspectorProps {
   onAddMarginalia: (bookId: string, citation: string, note: string) => Promise<void> | void;
   onDeleteMarginalia: (bookId: string, noteId: string) => Promise<void> | void;
   folios: StudyFolio[];
+  activeFolio?: { id: string; name: string } | null;
   onToggleBookFolio: (folioId: string, bookId: string) => Promise<void> | void;
   onCreateFolio: (name: string) => Promise<void> | void;
   isCloudSynced: boolean;
@@ -49,6 +52,7 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
   onAddMarginalia,
   onDeleteMarginalia,
   folios,
+  activeFolio = null,
   onToggleBookFolio,
   onCreateFolio,
   isCloudSynced,
@@ -61,6 +65,8 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
   const [loading, setLoading] = useState(false);
   const [requestingBorrow, setRequestingBorrow] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
+  const [aiStudyOpen, setAiStudyOpen] = useState(false);
+  const [spaceConnectorOpen, setSpaceConnectorOpen] = useState(false);
 
   // Marginalia quick-log state
   const [citation, setCitation] = useState('');
@@ -326,6 +332,24 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
               >
                 {isSaved ? 'Saved in List' : 'Save to List'}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setAiStudyOpen(true)}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 border border-[var(--accent-olive)] bg-[var(--accent-olive)]/10 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--accent-olive)] hover:text-[var(--canvas-primary)] ${FOCUS_RING}`}
+              >
+                <Sparkles strokeWidth={1.5} className="h-3.5 w-3.5" />
+                AI Study
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSpaceConnectorOpen(true)}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 border border-stone-300/80 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink transition-colors hover:border-ink dark:border-obsidian-border dark:text-[#F2EFE9] dark:hover:border-[#F2EFE9] ${FOCUS_RING}`}
+              >
+                <DoorOpen strokeWidth={1.5} className="h-3.5 w-3.5" />
+                Space / Group
+              </button>
             </div>
 
             {/* Personal Reading Folios Assignment */}
@@ -556,6 +580,20 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
           </div>
         )}
       </div>
+
+      <LibrarianStudyDrawer
+        open={aiStudyOpen}
+        onClose={() => setAiStudyOpen(false)}
+        book={book}
+        activeFolio={activeFolio}
+      />
+
+      <SpaceBookingConnectorModal
+        open={spaceConnectorOpen}
+        onClose={() => setSpaceConnectorOpen(false)}
+        book={book}
+        activeFolio={activeFolio}
+      />
     </aside>
   );
 };

@@ -1323,6 +1323,7 @@ export const PrecisionStudyPage: React.FC = () => {
             onAddMarginalia={handleAddMarginalia}
             onDeleteMarginalia={handleDeleteMarginalia}
             folios={folios}
+            activeFolio={activeFolio ? { id: activeFolio.id, name: activeFolio.name } : null}
             onToggleBookFolio={handleToggleBookFolio}
             onCreateFolio={handleCreateFolio}
             isCloudSynced={Boolean(user)}

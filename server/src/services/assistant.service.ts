@@ -3,7 +3,7 @@ import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
 import { RecommendationService, recommendationService } from './recommendation.service';
 
-export type AssistantIntent = 'STUDY_PATH' | 'PERSONALIZED' | 'SEARCH';
+export type AssistantIntent = 'STUDY_PATH' | 'PERSONALIZED' | 'SEARCH' | 'FOLIO_COMPANION';
 
 export interface AssistantBookHit {
   id: string;
@@ -12,6 +12,7 @@ export interface AssistantBookHit {
   isbn: string;
   category: string;
   era: string | null;
+  callNumber?: string | null;
   imageUrl: string | null;
   availableCopies: number;
   totalCopies: number;
@@ -27,6 +28,31 @@ export interface StudyPathStep {
   recommendedTitles: string[];
 }
 
+export interface ScopedMarginaliaHit {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  citation: string;
+  note: string;
+}
+
+export interface SyllabusWeekItem {
+  week: number;
+  moduleTitle: string;
+  priority: 'REQUIRED' | 'SUPPLEMENTAL';
+  seminarNote: string;
+  book: AssistantBookHit;
+}
+
+export interface GeneratedSyllabus {
+  topic: string;
+  courseCode: string | null;
+  suggestedFolioName: string;
+  summary: string;
+  weeks: SyllabusWeekItem[];
+  totalCatalogMatches: number;
+}
+
 export interface AssistantResponse {
   intent: AssistantIntent;
   reply: string;
@@ -36,6 +62,12 @@ export interface AssistantResponse {
   books: AssistantBookHit[];
   studyPlan: StudyPathStep[];
   suggestedFollowUps: string[];
+  scopedFolio?: {
+    id: string;
+    name: string;
+    bookCount: number;
+  };
+  marginaliaMatches?: ScopedMarginaliaHit[];
 }
 
 const STOP_WORDS = new Set([
@@ -189,6 +221,56 @@ const STUDY_TRACKS: Array<{
       },
     ],
   },
+  {
+    triggers: ['african music', 'kora', 'djembe', 'mbira', 'afrobeat', 'griot', 'drumming'],
+    label: 'African Music, Instruments & Oral Performance',
+    searchKeywords: ['african', 'music', 'drum', 'kora', 'mbira', 'rhythm', 'griot', 'dance', 'instruments'],
+    steps: [
+      {
+        step: 1,
+        stage: 'Rhythmic & Cultural Foundations',
+        focus: 'Polyrhythm, communal performance, and regional sonic aesthetics across Africa.',
+        recommendedTitles: ['African Music', 'West African Rhythms', 'Ethnomusicology'],
+      },
+      {
+        step: 2,
+        stage: 'Organology & Traditional Instruments',
+        focus: 'String, percussion, and lamellophone traditions including kora, djembe, talking drum, and mbira.',
+        recommendedTitles: ['African Musical Instruments', 'Djembe & Percussion', 'Kora Traditions'],
+      },
+      {
+        step: 3,
+        stage: 'Oral Epics, Dance & Modern Afrobeat',
+        focus: 'Griot storytelling, masquerade choreography, and 20th-century Highlife and Afrobeat.',
+        recommendedTitles: ['African Oral Literature', 'African Dance', 'Afrobeat & Highlife'],
+      },
+    ],
+  },
+  {
+    triggers: ['african art', 'african history', 'ancient africa', 'nubia', 'timbuktu', 'benin bronze', 'african language'],
+    label: 'African Art, Ancient Civilizations & Heritage',
+    searchKeywords: ['african', 'art', 'history', 'ancient', 'sculpture', 'textiles', 'kingdoms', 'languages'],
+    steps: [
+      {
+        step: 1,
+        stage: 'Ancient Civilizations & Archaeology',
+        focus: 'Nubia/Kush, Aksum, Great Zimbabwe, Mali, Songhai, and Saharan trade archives.',
+        recommendedTitles: ['Ancient Africa', 'History of Africa', 'Timbuktu & Mali'],
+      },
+      {
+        step: 2,
+        stage: 'Visual Arts, Architecture & Textiles',
+        focus: 'Benin bronzes, Nok terracottas, Kente weaving, beadwork, and vernacular design.',
+        recommendedTitles: ['African Art', 'African Textiles', 'African Architecture'],
+      },
+      {
+        step: 3,
+        stage: 'Languages, Philosophy & Literature',
+        focus: 'Swahili, Yoruba, Zulu, Amharic linguistics, Ubuntu philosophy, and modern African letters.',
+        recommendedTitles: ['African Languages', 'African Philosophy', 'African Literature'],
+      },
+    ],
+  },
 ];
 
 const SYNONYM_EXPANSION: Record<string, string[]> = {
@@ -200,6 +282,9 @@ const SYNONYM_EXPANSION: Record<string, string[]> = {
   ai: ['intelligence', 'machine', 'learning', 'algorithm'],
   stoic: ['meditations', 'aurelius', 'seneca', 'epictetus', 'philosophy'],
   philosophy: ['plato', 'aristotle', 'ethics', 'republic', 'meditations', 'philosophy'],
+  african: ['africa', 'yoruba', 'swahili', 'ethiopia', 'ghana', 'zulu', 'mali', 'benin'],
+  music: ['rhythm', 'drum', 'kora', 'mbira', 'afrobeat', 'instruments', 'dance'],
+  art: ['sculpture', 'textiles', 'architecture', 'masks', 'crafts', 'design'],
 };
 
 export class AssistantService {
@@ -257,6 +342,7 @@ export class AssistantService {
       isbn: book.isbn,
       category: book.category,
       era: book.era ?? null,
+      callNumber: book.callNumber ?? null,
       imageUrl: book.imageUrl ?? null,
       availableCopies: book.availableCopies,
       totalCopies: book.totalCopies,
@@ -266,7 +352,18 @@ export class AssistantService {
     };
   }
 
-  async ask(query: string, userId?: string): Promise<AssistantResponse> {
+  async ask(
+    query: string,
+    userId?: string,
+    options?: { folioId?: string }
+  ): Promise<AssistantResponse> {
+    if (options?.folioId) {
+      if (!userId) {
+        throw new AppError('Please sign in to use Folio Study Companion mode', 401);
+      }
+      return this.askScopedToFolio(query, userId, options.folioId);
+    }
+
     const cleanQuery = query.trim();
     if (!cleanQuery) {
       throw new AppError('Please enter a question or topic for the Librarian Assistant', 400);
@@ -469,6 +566,340 @@ export class AssistantService {
               'Find me books on networking',
               'Classical philosophy reading path',
             ],
+    };
+  }
+
+  async listUserFolios(userId: string) {
+    const folios = await this.prisma.folio.findMany({
+      where: { userId },
+      include: {
+        _count: { select: { books: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    return folios.map((f) => ({
+      id: f.id,
+      name: f.name,
+      description: f.description,
+      bookCount: f._count.books,
+    }));
+  }
+
+  /**
+   * Folio-Scoped Study Companion: restricts answers strictly to works inside the
+   * user's selected Folio plus their personal Marginalia notes on those volumes.
+   */
+  async askScopedToFolio(
+    query: string,
+    userId: string,
+    folioId: string
+  ): Promise<AssistantResponse> {
+    const cleanQuery = query.trim();
+    if (!cleanQuery) {
+      throw new AppError('Please enter a study question for your folio', 400);
+    }
+
+    const folio = await this.prisma.folio.findFirst({
+      where: { id: folioId, userId },
+      include: {
+        books: {
+          include: {
+            book: {
+              include: { reviews: { select: { rating: true } } },
+            },
+          },
+          orderBy: { addedAt: 'asc' },
+        },
+      },
+    });
+
+    if (!folio) {
+      throw new AppError('Folio not found or not accessible', 404);
+    }
+
+    const folioBooks = folio.books.map((fb) => fb.book);
+    const bookIds = folioBooks.map((b) => b.id);
+
+    const marginalia =
+      bookIds.length > 0
+        ? await this.prisma.marginaliaNote.findMany({
+            where: { userId, bookId: { in: bookIds } },
+            include: { book: { select: { id: true, title: true } } },
+            orderBy: { updatedAt: 'desc' },
+            take: 40,
+          })
+        : [];
+
+    const qLower = cleanQuery.toLowerCase();
+    const tokens = this.extractTokens(qLower);
+
+    if (folioBooks.length === 0) {
+      return {
+        intent: 'FOLIO_COMPANION',
+        reply: `Your folio **${folio.name}** currently has 0 volumes. Add works from the Classic Library Session or build a syllabus first, then ask me to synthesize themes and study questions across them.`,
+        detectedTopics: tokens.slice(0, 5),
+        difficulty: null,
+        availableOnly: false,
+        books: [],
+        studyPlan: [],
+        scopedFolio: { id: folio.id, name: folio.name, bookCount: 0 },
+        marginaliaMatches: [],
+        suggestedFollowUps: ['Generate a syllabus for African Music & History'],
+      };
+    }
+
+    const scoredBooks = folioBooks.map((book, idx) => {
+      const haystack = `${book.title} ${book.author} ${book.category} ${book.era || ''} ${
+        book.region || ''
+      } ${book.literaryTradition || ''} ${book.callNumber || ''} ${book.description || ''}`.toLowerCase();
+      let score = Math.max(1, folioBooks.length - idx); // preserve reading order lightly
+      const matchedTerms: string[] = [];
+      for (const token of tokens) {
+        if (haystack.includes(token)) {
+          score += 20;
+          matchedTerms.push(token);
+        }
+      }
+      const noteCount = marginalia.filter((m) => m.bookId === book.id).length;
+      if (noteCount > 0) score += 6;
+      const reasonParts = [
+        book.callNumber ? `Call ${book.callNumber}` : book.category,
+        matchedTerms.length > 0 ? `Matches: ${matchedTerms.slice(0, 3).join(', ')}` : 'In folio syllabus',
+        noteCount > 0 ? `${noteCount} marginalia note(s)` : null,
+      ].filter(Boolean);
+      return { book, score, reason: reasonParts.join(' · ') };
+    });
+
+    const topBooks = scoredBooks
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((item) => this.formatHit(item.book, item.reason));
+
+    const marginaliaMatches: ScopedMarginaliaHit[] = marginalia
+      .filter((m) => {
+        if (tokens.length === 0) return true;
+        const text = `${m.citation} ${m.note} ${m.book.title}`.toLowerCase();
+        return tokens.some((t) => text.includes(t));
+      })
+      .slice(0, 5)
+      .map((m) => ({
+        id: m.id,
+        bookId: m.bookId,
+        bookTitle: m.book.title,
+        citation: m.citation,
+        note: m.note,
+      }));
+
+    const wantsReadingOrder = /\b(first|order|start|sequence|plan|overview|summary)\b/.test(qLower);
+    const wantsNotes = /\b(note|marginalia|citation|quote|highlight)\b/.test(qLower);
+
+    const lead = topBooks[0];
+    const leadRef = lead
+      ? `**${lead.title}** by ${lead.author}${lead.callNumber ? ` (${lead.callNumber})` : ''}`
+      : 'your primary folio texts';
+
+    let reply: string;
+    if (wantsNotes && marginaliaMatches.length > 0) {
+      reply = `Scoped strictly to **${folio.name}** (${folioBooks.length} volumes): I found ${marginaliaMatches.length} of your saved marginalia note(s) tied to ${leadRef} and companion works below.`;
+    } else if (wantsReadingOrder) {
+      reply = `Scoped strictly to **${folio.name}** (${folioBooks.length} volumes): Start with ${leadRef} to establish foundational framing, then compare its themes against the remaining ${Math.max(
+        0,
+        topBooks.length - 1
+      )} companion work(s) listed below.`;
+    } else {
+      reply = `Scoped strictly to **${folio.name}** (${folioBooks.length} volumes): Based on your syllabus holdings, ${leadRef} is the strongest primary match for "${cleanQuery}"${
+        marginaliaMatches.length > 0
+          ? `, alongside ${marginaliaMatches.length} matching marginalia footnote(s)`
+          : ''
+      }.`;
+    }
+
+    return {
+      intent: 'FOLIO_COMPANION',
+      reply,
+      detectedTopics: tokens.slice(0, 5),
+      difficulty: this.detectDifficulty(qLower),
+      availableOnly: false,
+      books: topBooks,
+      studyPlan: topBooks.slice(0, 3).map((b, i) => ({
+        step: i + 1,
+        stage: i === 0 ? 'Primary Anchor Text' : i === 1 ? 'Comparative Perspective' : 'Synthesis & Seminar Prep',
+        focus: `${b.title} (${b.author}) — ${b.category}`,
+        recommendedTitles: [b.title],
+      })),
+      scopedFolio: {
+        id: folio.id,
+        name: folio.name,
+        bookCount: folioBooks.length,
+      },
+      marginaliaMatches,
+      suggestedFollowUps: [
+        'Which volume in this folio should I read first?',
+        'Review my marginalia notes in this folio',
+        'Compare key themes across these folio works',
+      ],
+    };
+  }
+
+  /**
+   * Syllabus Builder Assistant: generates a balanced multi-week course syllabus
+   * pulled directly from the 4,650+ indexed AthenaLib works.
+   */
+  async buildSyllabus(input: {
+    topic: string;
+    courseCode?: string;
+    weeks?: number;
+    availableOnly?: boolean;
+  }): Promise<GeneratedSyllabus> {
+    const cleanTopic = input.topic.trim();
+    if (cleanTopic.length < 2) {
+      throw new AppError('Please provide a course topic to build a syllabus', 400);
+    }
+
+    const weeksCount = Math.min(Math.max(input.weeks || 6, 3), 12);
+    const courseCode = input.courseCode?.trim().toUpperCase() || null;
+    const tokens = this.extractTokens(cleanTopic.toLowerCase());
+
+    const orClauses: Prisma.BookWhereInput[] = [];
+    for (const token of tokens) {
+      orClauses.push(
+        { title: { contains: token, mode: 'insensitive' } },
+        { author: { contains: token, mode: 'insensitive' } },
+        { category: { contains: token, mode: 'insensitive' } },
+        { region: { contains: token, mode: 'insensitive' } },
+        { literaryTradition: { contains: token, mode: 'insensitive' } },
+        { description: { contains: token, mode: 'insensitive' } }
+      );
+    }
+
+    const where: Prisma.BookWhereInput = {
+      ...(input.availableOnly ? { availableCopies: { gt: 0 } } : {}),
+      ...(orClauses.length > 0 ? { OR: orClauses } : {}),
+    };
+
+    const candidates = await this.prisma.book.findMany({
+      where,
+      take: 60,
+      include: { reviews: { select: { rating: true } } },
+      orderBy: [{ availableCopies: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const scored = candidates.map((book) => {
+      const haystack = `${book.title} ${book.author} ${book.category} ${book.era || ''} ${
+        book.region || ''
+      } ${book.literaryTradition || ''} ${book.description || ''}`.toLowerCase();
+      let score = 0;
+      for (const token of tokens) {
+        if (book.title.toLowerCase().includes(token)) score += 30;
+        if (book.category.toLowerCase().includes(token)) score += 24;
+        if (haystack.includes(token)) score += 10;
+      }
+      if (book.availableCopies > 0) score += 8;
+      if (book.imageUrl) score += 4;
+      return { book, score };
+    });
+
+    // Diversify by author so a single author doesn't dominate every week
+    const picked: any[] = [];
+    const usedAuthors = new Set<string>();
+    const sorted = scored.sort((a, b) => b.score - a.score);
+
+    for (const entry of sorted) {
+      if (picked.length >= weeksCount) break;
+      const normAuthor = entry.book.author.trim().toLowerCase();
+      if (usedAuthors.has(normAuthor) && sorted.length > weeksCount * 2) continue;
+      usedAuthors.add(normAuthor);
+      picked.push(entry.book);
+    }
+
+    // Backfill if strict diversity left fewer than weeksCount
+    for (const entry of sorted) {
+      if (picked.length >= weeksCount) break;
+      if (!picked.some((p) => p.id === entry.book.id)) {
+        picked.push(entry.book);
+      }
+    }
+
+    const STAGE_TEMPLATES = [
+      { title: 'Foundations & Historical Framing', note: 'Establish core terminology, chronology, and regional context.' },
+      { title: 'Primary Sources & Early Traditions', note: 'Close reading of foundational works and archival marginalia.' },
+      { title: 'Form, Craft & Cultural Expression', note: 'Analyze artistic techniques, lineage, and material heritage.' },
+      { title: 'Regional Dialogues & Cross-Currents', note: 'Compare traditions across regions and historical eras.' },
+      { title: 'Critical Theory & Modern Interpretations', note: 'Examine contemporary scholarship and debates.' },
+      { title: 'Seminar Synthesis & Independent Inquiry', note: 'Prepare seminar discussion notes anchored to catalog call numbers.' },
+    ];
+
+    const weeks: SyllabusWeekItem[] = picked.map((book, index) => {
+      const tpl = STAGE_TEMPLATES[index % STAGE_TEMPLATES.length];
+      const priority: 'REQUIRED' | 'SUPPLEMENTAL' = index % 3 === 2 ? 'SUPPLEMENTAL' : 'REQUIRED';
+      return {
+        week: index + 1,
+        moduleTitle: `Week ${index + 1}: ${tpl.title}`,
+        priority,
+        seminarNote: `${tpl.note} Focus work: ${book.category}${book.era ? ` (${book.era})` : ''}.`,
+        book: this.formatHit(
+          book,
+          `Week ${index + 1} · ${priority} · ${book.category}`
+        ),
+      };
+    });
+
+    const suggestedFolioName = courseCode
+      ? `${courseCode}: ${cleanTopic}`.slice(0, 75)
+      : `Syllabus: ${cleanTopic}`.slice(0, 75);
+
+    return {
+      topic: cleanTopic,
+      courseCode,
+      suggestedFolioName,
+      summary: `Generated a ${weeks.length}-week curriculum for "${cleanTopic}" drawn from ${candidates.length} matching volumes in the AthenaLib archive.`,
+      weeks,
+      totalCatalogMatches: candidates.length,
+    };
+  }
+
+  async saveSyllabusAsFolio(
+    userId: string,
+    input: { name: string; description?: string; bookIds: string[] }
+  ) {
+    const baseName = input.name.trim().slice(0, 80);
+    if (baseName.length < 2) {
+      throw new AppError('Folio name must be at least 2 characters', 400);
+    }
+    const uniqueBookIds = Array.from(new Set(input.bookIds.filter(Boolean)));
+    if (uniqueBookIds.length === 0) {
+      throw new AppError('Select at least one book to save into the syllabus folio', 400);
+    }
+
+    const existing = await this.prisma.folio.findUnique({
+      where: { userId_name: { userId, name: baseName } },
+      select: { id: true },
+    });
+
+    const finalName = existing
+      ? `${baseName.slice(0, 68)} (${new Date().toISOString().slice(5, 10)})`
+      : baseName;
+
+    const folio = await this.prisma.folio.create({
+      data: {
+        userId,
+        name: finalName,
+        description: input.description?.trim() || 'Generated via Librarian AI Syllabus Builder',
+        books: {
+          create: uniqueBookIds.map((bookId) => ({ bookId })),
+        },
+      },
+      include: {
+        books: { select: { bookId: true } },
+      },
+    });
+
+    return {
+      id: folio.id,
+      name: folio.name,
+      description: folio.description,
+      bookCount: folio.books.length,
     };
   }
 }
