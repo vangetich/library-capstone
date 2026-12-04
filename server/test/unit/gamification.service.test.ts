@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
 import { PrismaClient } from '@prisma/client';
 import {
+  BADGE_DEFINITIONS,
+  buildActivityHeatmap,
   GamificationService,
   resolveLevel,
   computeNextStreak,
@@ -175,5 +177,45 @@ describe('GamificationService & Reading Progress (Unit Tests)', () => {
     });
     expect(repeatUpdate.xpAwarded).toBe(0);
     expect(mockGamification.recordActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('defines 13 tiered badges including African heritage, streak, and habit distinctions', () => {
+    const codes = BADGE_DEFINITIONS.map((b) => b.code);
+    expect(codes).toHaveLength(13);
+    expect(codes).toContain('HABIT_BUILDER');
+    expect(codes).toContain('SEVEN_DAY_FLAME');
+    expect(codes).toContain('GRIOTS_EAR');
+    expect(codes).toContain('TIMBUKTU_SCHOLAR');
+    expect(codes).toContain('POLYMATH');
+    for (const b of BADGE_DEFINITIONS) {
+      expect(['BRONZE', 'SILVER', 'GOLD']).toContain(b.tier);
+      expect(b.target).toBeGreaterThanOrEqual(1);
+      expect(b.xpBonus).toBeGreaterThan(0);
+    }
+  });
+
+  it('builds an 84-day reading rhythm heatmap with intensity levels 0-3', () => {
+    const now = new Date('2026-12-04T12:00:00.000Z');
+    const heatmap = buildActivityHeatmap(
+      [
+        new Date('2026-12-04T08:00:00.000Z'),
+        new Date('2026-12-04T09:00:00.000Z'),
+        new Date('2026-12-04T10:00:00.000Z'),
+        new Date('2026-12-04T11:00:00.000Z'),
+        new Date('2026-12-03T10:00:00.000Z'),
+      ],
+      now,
+      84
+    );
+
+    expect(heatmap).toHaveLength(84);
+    const todayCell = heatmap[heatmap.length - 1];
+    const yesterdayCell = heatmap[heatmap.length - 2];
+    const olderEmpty = heatmap[0];
+
+    expect(todayCell).toEqual({ date: '2026-12-04', count: 4, level: 3 });
+    expect(yesterdayCell).toEqual({ date: '2026-12-03', count: 1, level: 1 });
+    expect(olderEmpty.count).toBe(0);
+    expect(olderEmpty.level).toBe(0);
   });
 });

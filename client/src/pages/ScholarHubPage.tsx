@@ -17,6 +17,20 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { MembershipPanel } from '../components/membership/MembershipPanel';
 import { ErrorState } from '../components/ui/StateViews';
+import { BadgeSeal } from '../components/scholar/BadgeSeal';
+import {
+  GamifiedBadgeItem,
+  ScholarBadgesShowcase,
+} from '../components/scholar/ScholarBadgesShowcase';
+import {
+  HabitAndQuestsSection,
+  HabitChallengeData,
+  WeeklyQuestItem,
+} from '../components/scholar/HabitAndQuestsSection';
+import {
+  ActivityHeatmapCell,
+  ReadingRhythmHeatmap,
+} from '../components/scholar/ReadingRhythmHeatmap';
 
 interface ScholarDashboardData {
   gamification: {
@@ -40,15 +54,10 @@ interface ScholarDashboardData {
     foliosCount: number;
     readingListCount: number;
   };
-  badges: Array<{
-    id: string;
-    code: string;
-    name: string;
-    description: string;
-    category: string;
-    earned: boolean;
-    earnedAt: string | null;
-  }>;
+  badges: GamifiedBadgeItem[];
+  habitChallenge?: HabitChallengeData;
+  weeklyQuests?: WeeklyQuestItem[];
+  activityHeatmap?: ActivityHeatmapCell[];
   currentReading: Array<{
     bookId: string;
     title: string;
@@ -142,6 +151,37 @@ export const ScholarHubPage: React.FC = () => {
   const [draftPages, setDraftPages] = useState<
     Record<string, { currentPage: string; totalPages: string }>
   >({});
+
+  const pinStorageKey = `athena_pinned_badges_${user?.id || 'guest'}`;
+  const [pinnedCodes, setPinnedCodes] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(pinStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 3) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleTogglePin = (code: string) => {
+    setPinnedCodes((prev) => {
+      let next: string[];
+      if (prev.includes(code)) {
+        next = prev.filter((c) => c !== code);
+      } else if (prev.length >= 3) {
+        toast('You can pin up to 3 distinctions on your Member Card. Unpin one first.');
+        return prev;
+      } else {
+        next = [...prev, code];
+      }
+      try {
+        localStorage.setItem(pinStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -252,8 +292,20 @@ export const ScholarHubPage: React.FC = () => {
     );
   }
 
-  const { gamification, stats, badges, currentReading, completedBooks, upcomingBookings, categoryBreakdown } =
-    dashboard;
+  const {
+    gamification,
+    stats,
+    badges,
+    habitChallenge,
+    weeklyQuests,
+    activityHeatmap,
+    currentReading,
+    completedBooks,
+    upcomingBookings,
+    categoryBreakdown,
+  } = dashboard;
+
+  const pinnedBadges = badges.filter((b) => b.earned && pinnedCodes.includes(b.code));
 
   const xpProgressPct = gamification.nextXp
     ? Math.min(
@@ -306,6 +358,28 @@ export const ScholarHubPage: React.FC = () => {
                 {recalculating ? 'Syncing...' : 'Sync XP'}
               </button>
             </div>
+
+            {pinnedBadges.length > 0 && (
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
+                  Pinned Seals:
+                </span>
+                {pinnedBadges.map((b) => (
+                  <span
+                    key={b.code}
+                    className="inline-flex items-center gap-1.5 border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/60 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-primary)]"
+                  >
+                    <BadgeSeal
+                      tier={b.tier || 'BRONZE'}
+                      category={b.category}
+                      earned
+                      size="sm"
+                    />
+                    {b.name}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="w-full lg:w-80">
@@ -386,6 +460,17 @@ export const ScholarHubPage: React.FC = () => {
 
       {/* Library Credential, 14-Day Trial & One-Time Membership Settlement */}
       <MembershipPanel />
+
+      {/* 14-Day Reading Habit Builder & Weekly Quests */}
+      <HabitAndQuestsSection habitChallenge={habitChallenge} weeklyQuests={weeklyQuests} />
+
+      {/* 12-Week Archival Reading Rhythm Heatmap & Personal Monthly Goal */}
+      <ReadingRhythmHeatmap
+        cells={activityHeatmap}
+        pagesReadThisMonth={stats.pagesReadThisMonth}
+        streakDays={gamification.streakDays}
+        userId={user?.id}
+      />
 
       {/* 02 / CURRENT READING & PROGRESS TRACKING */}
       <section className="space-y-4">
@@ -569,63 +654,12 @@ export const ScholarHubPage: React.FC = () => {
         )}
       </section>
 
-      {/* 03 / ACHIEVEMENT BADGES */}
-      <section className="space-y-4">
-        <div className="flex items-end justify-between border-b border-[var(--hairline-rule)] pb-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-              03 / ACHIEVEMENT DISTINCTIONS
-            </p>
-            <h2 className="mt-1 font-serif text-2xl font-normal text-[var(--ink-primary)]">
-              Scholarly Badges
-            </h2>
-          </div>
-          <span className="tabular-mono font-mono text-[11px] text-[var(--ink-secondary)]">
-            {earnedBadgesCount} OF {badges.length} UNLOCKED
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] sm:grid-cols-2 lg:grid-cols-4">
-          {badges.map((badge) => (
-            <div
-              key={badge.id}
-              className={`flex flex-col justify-between border-b border-r border-[var(--hairline-rule)] p-5 ${
-                badge.earned
-                  ? 'border-l-2 border-l-[var(--accent-olive)] bg-[var(--accent-olive)]/[0.03]'
-                  : 'opacity-65'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    {badge.category}
-                  </span>
-                  {badge.earned ? (
-                    <span className="font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-[var(--accent-olive)]">
-                      EARNED
-                    </span>
-                  ) : (
-                    <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                      LOCKED
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-2 font-serif text-xl font-normal text-[var(--ink-primary)]">
-                  {badge.name}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  {badge.description}
-                </p>
-              </div>
-              {badge.earnedAt && (
-                <p className="tabular-mono mt-4 font-mono text-[10px] text-[var(--ink-secondary)]">
-                  Awarded {new Date(badge.earnedAt).toLocaleDateString()}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* 03 / ACHIEVEMENT BADGES 2.0 */}
+      <ScholarBadgesShowcase
+        badges={badges}
+        pinnedCodes={pinnedCodes}
+        onTogglePin={handleTogglePin}
+      />
 
       {/* 04 / UPCOMING BOOKINGS, CATEGORY BREAKDOWN & LEADERBOARD */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">

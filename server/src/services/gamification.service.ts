@@ -35,56 +35,200 @@ export const LEVELS: LevelDefinition[] = [
   { level: 5, title: 'Master Reader', minXp: 1500, nextXp: null },
 ];
 
-export const BADGE_DEFINITIONS = [
+export type BadgeTier = 'BRONZE' | 'SILVER' | 'GOLD';
+
+export interface BadgeDefinitionMeta {
+  code: string;
+  name: string;
+  description: string;
+  category: string;
+  tier: BadgeTier;
+  xpBonus: number;
+  target: number;
+  unit: string;
+}
+
+export const BADGE_DEFINITIONS: readonly BadgeDefinitionMeta[] = [
   {
     code: 'FIRST_CHECKOUT',
     name: 'First Checkout',
     description: 'Borrow your first volume from the archive.',
     category: 'BORROWING',
+    tier: 'BRONZE',
+    xpBonus: 25,
+    target: 1,
+    unit: 'volume',
   },
   {
     code: 'BOOKWORM',
     name: 'Bookworm',
     description: 'Borrow 10 volumes across your scholarly journey.',
     category: 'BORROWING',
+    tier: 'SILVER',
+    xpBonus: 75,
+    target: 10,
+    unit: 'volumes',
   },
   {
     code: 'KNOWLEDGE_HUNTER',
     name: 'Knowledge Hunter',
     description: 'Borrow 50 volumes from the library stacks.',
     category: 'BORROWING',
+    tier: 'GOLD',
+    xpBonus: 200,
+    target: 50,
+    unit: 'volumes',
   },
   {
     code: 'CRITIC',
     name: 'Critic',
     description: 'Publish 5 critical reader reviews.',
     category: 'REVIEWING',
+    tier: 'SILVER',
+    xpBonus: 75,
+    target: 5,
+    unit: 'reviews',
   },
   {
     code: 'TOP_REVIEWER',
     name: 'Top Reviewer',
     description: 'Publish 20 critical reader reviews.',
     category: 'REVIEWING',
+    tier: 'GOLD',
+    xpBonus: 200,
+    target: 20,
+    unit: 'reviews',
   },
   {
     code: 'STUDY_CHAMPION',
     name: 'Study Champion',
     description: 'Reserve 10 study room sessions.',
     category: 'BOOKING',
+    tier: 'SILVER',
+    xpBonus: 100,
+    target: 10,
+    unit: 'sessions',
   },
   {
     code: 'FIRST_COMPLETION',
     name: 'Finis Operis',
     description: 'Complete your first volume at 100% reading progress.',
     category: 'READING',
+    tier: 'BRONZE',
+    xpBonus: 50,
+    target: 1,
+    unit: 'volume',
   },
   {
     code: 'PATIENCE_BADGE',
     name: 'Patience Badge',
     description: 'Waited in queue for a high-demand volume.',
     category: 'WAITLIST',
+    tier: 'BRONZE',
+    xpBonus: 40,
+    target: 1,
+    unit: 'waitlist',
+  },
+  {
+    code: 'HABIT_BUILDER',
+    name: 'Habit Builder',
+    description: 'Complete all 4 milestones of the 14-Day Reading Habit Challenge.',
+    category: 'HABIT',
+    tier: 'BRONZE',
+    xpBonus: 60,
+    target: 4,
+    unit: 'milestones',
+  },
+  {
+    code: 'SEVEN_DAY_FLAME',
+    name: 'Seven-Day Flame',
+    description: 'Maintain a 7-day reading & library activity streak.',
+    category: 'STREAK',
+    tier: 'SILVER',
+    xpBonus: 100,
+    target: 7,
+    unit: 'days',
+  },
+  {
+    code: 'GRIOTS_EAR',
+    name: "Griot's Ear",
+    description: 'Engage with 2 volumes in African Music, Instruments, or Oral Traditions.',
+    category: 'COLLECTION',
+    tier: 'BRONZE',
+    xpBonus: 75,
+    target: 2,
+    unit: 'volumes',
+  },
+  {
+    code: 'TIMBUKTU_SCHOLAR',
+    name: 'Timbuktu Scholar',
+    description: 'Engage with 3 volumes in African Art, Ancient Culture, History, or Languages.',
+    category: 'COLLECTION',
+    tier: 'SILVER',
+    xpBonus: 90,
+    target: 3,
+    unit: 'volumes',
+  },
+  {
+    code: 'POLYMATH',
+    name: 'Archival Polymath',
+    description: 'Explore volumes across 4 or more distinct archive categories.',
+    category: 'COLLECTION',
+    tier: 'GOLD',
+    xpBonus: 150,
+    target: 4,
+    unit: 'categories',
   },
 ] as const;
+
+const BADGE_META_BY_CODE = new Map<string, BadgeDefinitionMeta>(
+  BADGE_DEFINITIONS.map((b) => [b.code, b])
+);
+
+const GRIOT_CATEGORIES = new Set([
+  'African Music',
+  'African Instruments',
+  'African Oral Traditions',
+  'African Dance',
+]);
+
+const TIMBUKTU_CATEGORIES = new Set([
+  'African Art',
+  'African History',
+  'African Ancient Culture',
+  'African Languages',
+  'African Philosophy',
+  'African Architecture & Design',
+  'African Textiles & Crafts',
+  'African Literature',
+  'West African Studies',
+  'East & Horn of Africa',
+  'Southern & Central Africa',
+  'North African & Saharan Studies',
+  'African Cinema, Cuisine & Science',
+]);
+
+export function buildActivityHeatmap(timestamps: Date[], now = new Date(), totalDays = 84) {
+  const countsByDay = new Map<string, number>();
+  for (const ts of timestamps) {
+    const key = ts.toISOString().split('T')[0];
+    countsByDay.set(key, (countsByDay.get(key) || 0) + 1);
+  }
+
+  const days: Array<{ date: string; count: number; level: 0 | 1 | 2 | 3 }> = [];
+  const baseUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const msDay = 86_400_000;
+
+  for (let offset = totalDays - 1; offset >= 0; offset -= 1) {
+    const d = new Date(baseUtc - offset * msDay);
+    const key = d.toISOString().split('T')[0];
+    const count = countsByDay.get(key) || 0;
+    const level: 0 | 1 | 2 | 3 = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : 3;
+    days.push({ date: key, count, level });
+  }
+
+  return days;
+}
 
 export function resolveLevel(xp: number): LevelDefinition {
   let current = LEVELS[0];
@@ -222,6 +366,7 @@ export class GamificationService {
       booksReviewed: number;
       booksCompleted: number;
       roomsBooked: number;
+      streakDays?: number;
     },
     extraCodes: string[] = []
   ) {
@@ -233,6 +378,7 @@ export class GamificationService {
     if (profile.booksReviewed >= 20) eligibleCodes.add('TOP_REVIEWER');
     if (profile.roomsBooked >= 10) eligibleCodes.add('STUDY_CHAMPION');
     if (profile.booksCompleted >= 1) eligibleCodes.add('FIRST_COMPLETION');
+    if ((profile.streakDays ?? 0) >= 7) eligibleCodes.add('SEVEN_DAY_FLAME');
 
     if (eligibleCodes.size === 0) return [];
 
@@ -273,15 +419,19 @@ export class GamificationService {
     const levelInfo = resolveLevel(profile.xp);
     const now = new Date();
 
+    const eightyFourDaysAgo = new Date(now.getTime() - 84 * 86_400_000);
+
     const [
       allBadges,
       earnedBadges,
       scholarlyStates,
       activeBorrows,
       upcomingBookings,
-      marginaliaCount,
+      marginaliaRecent,
       foliosCount,
-      readingListCount,
+      readingListItems,
+      recentReviews,
+      recentBookings,
     ] = await Promise.all([
       this.prisma.badge.findMany({ orderBy: { createdAt: 'asc' } }),
       this.prisma.userBadge.findMany({
@@ -326,22 +476,215 @@ export class GamificationService {
         orderBy: { startTime: 'asc' },
         take: 3,
       }),
-      this.prisma.marginaliaNote.count({ where: { userId } }),
+      this.prisma.marginaliaNote.findMany({
+        where: { userId },
+        select: { createdAt: true },
+      }),
       this.prisma.folio.count({ where: { userId } }),
-      this.prisma.readingList.count({ where: { userId } }),
+      this.prisma.readingList.findMany({
+        where: { userId },
+        include: { book: { select: { id: true, category: true } } },
+      }),
+      this.prisma.review.findMany({
+        where: { userId, createdAt: { gte: eightyFourDaysAgo } },
+        select: { createdAt: true },
+      }),
+      this.prisma.booking.findMany({
+        where: { userId, createdAt: { gte: eightyFourDaysAgo } },
+        select: { createdAt: true },
+      }),
     ]);
 
-    const earnedMap = new Map(earnedBadges.map((eb) => [eb.badge.code, eb.earnedAt.toISOString()]));
+    const marginaliaCount = marginaliaRecent.length;
+    const readingListCount = readingListItems.length;
 
-    const badgeCatalog = allBadges.map((b) => ({
-      id: b.id,
-      code: b.code,
-      name: b.name,
-      description: b.description,
-      category: b.category,
-      earned: earnedMap.has(b.code),
-      earnedAt: earnedMap.get(b.code) || null,
-    }));
+    // Aggregate engaged books & categories across reading list, scholarly states, and active borrows
+    const engagedBooks = new Map<string, string>();
+    for (const st of scholarlyStates) engagedBooks.set(st.bookId, st.book.category);
+    for (const b of activeBorrows) engagedBooks.set(b.bookId, b.book.category);
+    for (const rl of readingListItems) engagedBooks.set(rl.bookId, rl.book.category);
+
+    let griotCount = 0;
+    let timbuktuCount = 0;
+    const distinctCategories = new Set<string>();
+    for (const cat of engagedBooks.values()) {
+      distinctCategories.add(cat);
+      if (GRIOT_CATEGORIES.has(cat)) griotCount += 1;
+      if (TIMBUKTU_CATEGORIES.has(cat)) timbuktuCount += 1;
+    }
+
+    const completedCount = Math.max(
+      profile.booksCompleted,
+      scholarlyStates.filter((s) => s.percentComplete === 100 || s.status === 'Completed').length
+    );
+
+    // 14-Day Reading Habit Challenge (4 milestones)
+    const habitMilestones = [
+      {
+        code: 'FIRST_BOOKMARK',
+        title: 'Save a Volume to Reading List',
+        description: 'Bookmark any book you want to explore during your trial.',
+        completed: readingListCount >= 1,
+        actionLabel: 'Browse Catalog',
+        actionTo: '/catalog',
+      },
+      {
+        code: 'ACTIVE_STUDY',
+        title: 'Start a Reading Session',
+        description: 'Borrow a volume or log your first pages on the Reading Desk.',
+        completed: profile.booksBorrowed >= 1 || scholarlyStates.length >= 1,
+        actionLabel: 'Classic Library Session',
+        actionTo: '/app',
+      },
+      {
+        code: 'FIRST_REFLECTION',
+        title: 'Record a Note or Review',
+        description: 'Capture 1 marginalia footnote or publish a book review.',
+        completed: marginaliaCount >= 1 || profile.booksReviewed >= 1,
+        actionLabel: 'Add Marginalia',
+        actionTo: '/app',
+      },
+      {
+        code: 'THREE_DAY_STREAK',
+        title: 'Build a 3-Day Reading Streak',
+        description: 'Visit and engage with the library on 3 consecutive days.',
+        completed: profile.streakDays >= 3,
+        actionLabel: 'Keep Streak Going',
+        actionTo: '/catalog',
+      },
+    ];
+    const habitCompletedCount = habitMilestones.filter((m) => m.completed).length;
+
+    // Auto-grant any newly qualified collection, streak, or habit badges
+    const dynamicExtraCodes: string[] = [];
+    if (habitCompletedCount >= 4) dynamicExtraCodes.push('HABIT_BUILDER');
+    if (profile.streakDays >= 7) dynamicExtraCodes.push('SEVEN_DAY_FLAME');
+    if (griotCount >= 2) dynamicExtraCodes.push('GRIOTS_EAR');
+    if (timbuktuCount >= 3) dynamicExtraCodes.push('TIMBUKTU_SCHOLAR');
+    if (distinctCategories.size >= 4) dynamicExtraCodes.push('POLYMATH');
+
+    const earnedMap = new Map(earnedBadges.map((eb) => [eb.badge.code, eb.earnedAt.toISOString()]));
+    const ungrantedDynamic = dynamicExtraCodes.filter((c) => !earnedMap.has(c));
+    if (ungrantedDynamic.length > 0) {
+      try {
+        const granted = await this.evaluateAndAwardBadges(userId, profile, ungrantedDynamic);
+        for (const g of granted) {
+          earnedMap.set(g.code, now.toISOString());
+        }
+      } catch {
+        // Non-blocking auto-grant
+      }
+    }
+
+    const computeBadgeProgress = (code: string, target: number): number => {
+      switch (code) {
+        case 'FIRST_CHECKOUT':
+        case 'BOOKWORM':
+        case 'KNOWLEDGE_HUNTER':
+          return Math.min(target, profile.booksBorrowed);
+        case 'CRITIC':
+        case 'TOP_REVIEWER':
+          return Math.min(target, profile.booksReviewed);
+        case 'STUDY_CHAMPION':
+          return Math.min(target, profile.roomsBooked);
+        case 'FIRST_COMPLETION':
+          return Math.min(target, completedCount);
+        case 'PATIENCE_BADGE':
+          return earnedMap.has('PATIENCE_BADGE') ? 1 : 0;
+        case 'HABIT_BUILDER':
+          return Math.min(target, habitCompletedCount);
+        case 'SEVEN_DAY_FLAME':
+          return Math.min(target, profile.streakDays);
+        case 'GRIOTS_EAR':
+          return Math.min(target, griotCount);
+        case 'TIMBUKTU_SCHOLAR':
+          return Math.min(target, timbuktuCount);
+        case 'POLYMATH':
+          return Math.min(target, distinctCategories.size);
+        default:
+          return earnedMap.has(code) ? target : 0;
+      }
+    };
+
+    // Merge DB badges with BADGE_DEFINITIONS so new distinctions always render with progress
+    const dbBadgeByCode = new Map(allBadges.map((b) => [b.code, b]));
+    const orderedCodes = [
+      ...BADGE_DEFINITIONS.map((b) => b.code),
+      ...allBadges.map((b) => b.code).filter((c) => !BADGE_META_BY_CODE.has(c)),
+    ];
+
+    const badgeCatalog = orderedCodes.map((code) => {
+      const dbBadge = dbBadgeByCode.get(code);
+      const meta = BADGE_META_BY_CODE.get(code);
+      const target = meta?.target ?? 1;
+      const earned = earnedMap.has(code);
+      const current = earned ? target : computeBadgeProgress(code, target);
+      const progressPct = Math.min(100, Math.round((current / Math.max(1, target)) * 100));
+
+      return {
+        id: dbBadge?.id || `virtual-${code}`,
+        code,
+        name: dbBadge?.name || meta?.name || code,
+        description: dbBadge?.description || meta?.description || '',
+        category: dbBadge?.category || meta?.category || 'GENERAL',
+        tier: meta?.tier || 'BRONZE',
+        xpBonus: meta?.xpBonus || 25,
+        unit: meta?.unit || 'items',
+        progressCurrent: current,
+        progressTarget: target,
+        progressPct,
+        earned,
+        earnedAt: earnedMap.get(code) || null,
+      };
+    });
+
+    const africanTotalCount = griotCount + timbuktuCount;
+    const weeklyQuests = [
+      {
+        id: 'quest-african-archive',
+        title: 'Explore an African Heritage Volume',
+        description: 'Bookmark or study a book in African Art, Music, History, Dance, or Languages.',
+        xpReward: 50,
+        progressCurrent: Math.min(1, africanTotalCount),
+        progressTarget: 1,
+        completed: africanTotalCount >= 1,
+        actionLabel: 'Explore African Art',
+        actionTo: '/catalog?category=African%20Art',
+      },
+      {
+        id: 'quest-pages-25',
+        title: 'Log 25 Pages of Active Reading',
+        description: 'Update your page progress on any active volume this month.',
+        xpReward: 40,
+        progressCurrent: Math.min(25, profile.pagesReadThisMonth),
+        progressTarget: 25,
+        completed: profile.pagesReadThisMonth >= 25,
+        actionLabel: 'Open Study Desk',
+        actionTo: '/app',
+      },
+      {
+        id: 'quest-study-space',
+        title: 'Reserve a Quiet Study Space',
+        description: 'Book a study pod or group room to lock in focused reading time.',
+        xpReward: 30,
+        progressCurrent: Math.min(1, profile.roomsBooked),
+        progressTarget: 1,
+        completed: profile.roomsBooked >= 1,
+        actionLabel: 'Book Space',
+        actionTo: '/bookings',
+      },
+    ];
+
+    const heatmapTimestamps: Date[] = [
+      ...scholarlyStates.map((s) => s.updatedAt),
+      ...activeBorrows.map((b) => b.requestDate),
+      ...readingListItems.map((r) => r.createdAt),
+      ...marginaliaRecent.map((m) => m.createdAt),
+      ...recentReviews.map((r) => r.createdAt),
+      ...recentBookings.map((b) => b.createdAt),
+      ...(profile.lastActivityDate ? [profile.lastActivityDate] : []),
+    ];
+    const activityHeatmap = buildActivityHeatmap(heatmapTimestamps, now, 84);
 
     // Build unified "Current Reading" list from ScholarlyState + Active Approved Borrows
     const stateByBookId = new Map(scholarlyStates.map((s) => [s.bookId, s]));
@@ -450,6 +793,14 @@ export class GamificationService {
         readingListCount,
       },
       badges: badgeCatalog,
+      habitChallenge: {
+        completedCount: habitCompletedCount,
+        totalCount: habitMilestones.length,
+        percentComplete: Math.round((habitCompletedCount / habitMilestones.length) * 100),
+        milestones: habitMilestones,
+      },
+      weeklyQuests,
+      activityHeatmap,
       currentReading: Array.from(currentReadingMap.values()),
       completedBooks: completedBooks.slice(0, 8),
       upcomingBookings: upcomingBookings.map((b) => ({
