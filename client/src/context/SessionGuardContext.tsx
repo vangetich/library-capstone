@@ -13,6 +13,10 @@ interface SessionGuardContextType {
   requestSessionExit: (destination: string, external?: boolean) => void;
   /** Perform an intentional logout (e.g. dedicated Logout button) without triggering the exit warning. */
   beginIntentionalLogout: (redirectTo?: string) => void;
+  /** Register or clear unsaved form/draft state in the active user or admin session. */
+  setUnsavedWork: (sourceId: string, dirty: boolean) => void;
+  /** Whether any active workspace currently has unsaved changes. */
+  hasUnsavedWork: boolean;
   /** Whether the session boundary guard is currently armed. */
   isGuarded: boolean;
 }
@@ -28,18 +32,32 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const [pendingExit, setPendingExit] = useState<PendingExit | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
+  const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
 
   const allowExitRef = useRef(false);
   const wasOnSafeRouteRef = useRef(false);
   const lastSafePathRef = useRef<string>('/catalog');
+  const dirtySourcesRef = useRef<Set<string>>(new Set());
 
   const isGuarded = Boolean(user && !loading);
 
-  // Reset exit flags when user signs out completely
+  const setUnsavedWork = useCallback((sourceId: string, dirty: boolean) => {
+    const set = dirtySourcesRef.current;
+    const prevSize = set.size;
+    if (dirty) set.add(sourceId);
+    else set.delete(sourceId);
+    if (set.size !== prevSize) {
+      setHasUnsavedWork(set.size > 0);
+    }
+  }, []);
+
+  // Reset exit flags & unsaved state when user signs out completely
   useEffect(() => {
     if (!user) {
       allowExitRef.current = false;
       wasOnSafeRouteRef.current = false;
+      dirtySourcesRef.current.clear();
+      setHasUnsavedWork(false);
       setPendingExit(null);
       setStep(1);
     }
@@ -118,22 +136,6 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, [isGuarded]);
 
-  // Guard against browser Refresh / Reload / Tab close while an active session is open
-  useEffect(() => {
-    if (!isGuarded) return;
-
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (allowExitRef.current) return;
-      e.preventDefault();
-      e.returnValue = '';
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [isGuarded]);
-
   // Escape key closes the modal and keeps user in session
   useEffect(() => {
     if (!pendingExit) return;
@@ -146,6 +148,16 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pendingExit]);
+
+  const closeSessionAndClear = useCallback(() => {
+    allowExitRef.current = true;
+    dirtySourcesRef.current.clear();
+    setHasUnsavedWork(false);
+    setPendingExit(null);
+    setStep(1);
+    logout();
+    window.dispatchEvent(new CustomEvent('athena:session-closed'));
+  }, [logout]);
 
   const requestSessionExit = useCallback(
     (destination: string, external = false) => {
@@ -165,29 +177,20 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const beginIntentionalLogout = useCallback(
     (redirectTo = '/login') => {
-      allowExitRef.current = true;
-      setPendingExit(null);
-      setStep(1);
-      logout();
+      closeSessionAndClear();
       navigate(redirectTo, { replace: true });
     },
-    [logout, navigate]
+    [closeSessionAndClear, navigate]
   );
 
   const handleConfirmLogoutAndLeave = () => {
     if (!pendingExit) return;
     const target = pendingExit;
-    allowExitRef.current = true;
-    setPendingExit(null);
-    setStep(1);
+    closeSessionAndClear();
     if (target.external) {
-      logout();
       window.location.assign(target.destination);
     } else {
-      localStorage.removeItem('library_token');
-      localStorage.removeItem('library_user');
       navigate(target.destination, { replace: true });
-      setTimeout(() => logout(), 50);
     }
   };
 
@@ -201,6 +204,8 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
       value={{
         requestSessionExit,
         beginIntentionalLogout,
+        setUnsavedWork,
+        hasUnsavedWork,
         isGuarded,
       }}
     >
@@ -225,14 +230,14 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 <p className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--accent-oxblood)]">
                   <ShieldAlert strokeWidth={1.35} className="h-3.5 w-3.5" />
                   {step === 1
-                    ? 'STEP 01 / SESSION BOUNDARY WARNING'
-                    : 'STEP 02 / CONFIRM SESSION TERMINATION'}
+                    ? 'STEP 01 / IN-APP SESSION BOUNDARY'
+                    : 'STEP 02 / CLOSE SESSION & DISCARD'}
                 </p>
                 <h2
                   id="session-guard-title"
                   className="mt-2 font-serif text-2xl font-normal leading-[1.15] text-[var(--ink-primary)]"
                 >
-                  {step === 1 ? 'Active Session Protection' : 'Sign Out Before Leaving'}
+                  {step === 1 ? 'Active Session Protection' : 'Close Active Session'}
                 </h2>
               </div>
               <button
@@ -270,28 +275,36 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
             {step === 1 ? (
               <div className="mt-4 space-y-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
                 <p>
-                  You attempted to navigate outside your authenticated workspace to{' '}
+                  You navigated toward{' '}
                   <code className="border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)] px-1.5 py-0.5 font-mono text-xs text-[var(--ink-primary)]">
                     {pendingExit.destination}
-                  </code>
-                  .
+                  </code>{' '}
+                  outside your active workspace.
                 </p>
+                {hasUnsavedWork && (
+                  <div className="flex items-start gap-2.5 border-l-2 border-[var(--oxblood)] bg-[var(--canvas-secondary)]/80 px-3.5 py-2.5 text-xs text-[var(--ink-primary)]">
+                    <AlertTriangle strokeWidth={1.35} className="mt-0.5 h-4 w-4 shrink-0 text-[var(--oxblood)]" />
+                    <p>
+                      <strong>Unsaved work detected:</strong> Returning to your session lets you save
+                      your entry. Cancelling or leaving now will discard unsaved changes and close your
+                      session.
+                    </p>
+                  </div>
+                )}
                 <div className="flex items-start gap-2.5 border-l-2 border-[var(--accent-ochre)] bg-[var(--canvas-secondary)]/60 px-3.5 py-2.5 text-xs text-[var(--ink-primary)]">
                   <AlertTriangle strokeWidth={1.35} className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ochre)]" />
                   <p>
-                    Leaving an active session via homepage links, browser Back/Forward, or browser
-                    reload can cause session creep. Use the in-app{' '}
-                    <span className="font-mono uppercase tracking-[0.06em]">Refresh Session</span>{' '}
-                    control while working, or sign out first before exiting.
+                    This in-app guard prevents accidental session drift on Back/Forward navigation.
+                    Return to save your work, or close your session cleanly before leaving.
                   </p>
                 </div>
               </div>
             ) : (
               <div className="mt-4 space-y-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
                 <p>
-                  Confirming below will sign out of{' '}
+                  Closing the session will sign out of{' '}
                   <span className="font-medium text-[var(--ink-primary)]">{user.email}</span>,
-                  clear your active session token from this browser, and redirect safely to{' '}
+                  clear your active token, discard any unsaved entries, and redirect to{' '}
                   <code className="border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)] px-1.5 py-0.5 font-mono text-xs text-[var(--ink-primary)]">
                     {pendingExit.destination}
                   </code>
@@ -309,7 +322,7 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
                     onClick={handleStayInSession}
                     className="swiss-btn-ghost h-10"
                   >
-                    Stay in Session
+                    Stay &amp; Save Work
                   </button>
                   <button
                     type="button"
@@ -329,23 +342,14 @@ export const SessionGuardProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   >
                     Back
                   </button>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleStayInSession}
-                      className="swiss-btn-ghost h-10"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleConfirmLogoutAndLeave}
-                      className="swiss-btn-destructive h-10 gap-2 px-5"
-                    >
-                      <LogOut strokeWidth={1.35} className="h-3.5 w-3.5" />
-                      Sign Out & Leave Session
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleConfirmLogoutAndLeave}
+                    className="swiss-btn-destructive h-10 gap-2 px-5"
+                  >
+                    <LogOut strokeWidth={1.35} className="h-3.5 w-3.5" />
+                    Cancel &amp; Close Session
+                  </button>
                 </>
               )}
             </div>

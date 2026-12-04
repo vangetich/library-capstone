@@ -33,6 +33,7 @@ interface ClassificationRailProps {
   };
   isAuthenticated: boolean;
   isAdmin: boolean;
+  onLogout?: () => void;
 }
 
 const TRADITION_ITEMS: { key: TraditionFilterKey; label: string }[] = [
@@ -58,6 +59,7 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
   counts,
   isAuthenticated,
   isAdmin,
+  onLogout,
 }) => {
   const [showNewFolioForm, setShowNewFolioForm] = useState(false);
   const [newFolioName, setNewFolioName] = useState('');
@@ -279,14 +281,26 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
       </div>
 
       {/* Bottom Session Link */}
-      <div className="mt-6 border-t border-stone-300/80 pt-4 dark:border-obsidian-border">
+      <div className="mt-6 space-y-2.5 border-t border-stone-300/80 pt-4 dark:border-obsidian-border">
         {isAuthenticated ? (
-          <Link
-            to="/catalog"
-            className="swiss-index block text-ink-muted transition-colors hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]"
-          >
-            CLASSIC CATALOG VIEW →
-          </Link>
+          <>
+            <Link
+              to="/catalog"
+              className="swiss-index block text-ink-muted transition-colors hover:text-ink dark:text-[#9A958C] dark:hover:text-[#F2EFE9]"
+            >
+              CLASSIC CATALOG VIEW →
+            </Link>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                data-session-guard-bypass="true"
+                className="swiss-index block text-[var(--oxblood)] transition-colors hover:underline"
+              >
+                SIGN OUT OF SESSION →
+              </button>
+            )}
+          </>
         ) : (
           <Link
             to="/login"

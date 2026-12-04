@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book, BookSuggestion, Role, BorrowStatus, BookingStatus, SuggestionStatus } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useSessionGuard } from '../context/SessionGuardContext';
 import { FormField, Input, Select, Textarea, extractFieldErrors } from '../components/ui/FormControls';
 import {
   LibraryAnalyticsPanel,
@@ -68,6 +69,7 @@ const BOOK_CATEGORIES = [
 
 export const AdminDashboardPage: React.FC = () => {
   const { user: currentUser } = useAuth();
+  const { beginIntentionalLogout, setUnsavedWork } = useSessionGuard();
   const [activeTab, setActiveTab] = useState<Tab>('borrows');
   const [circulationFilter, setCirculationFilter] = useState<CirculationFilter>('all');
   const [processingLoanId, setProcessingLoanId] = useState<string | null>(null);
@@ -110,7 +112,9 @@ export const AdminDashboardPage: React.FC = () => {
   const [batchEnriching, setBatchEnriching] = useState(false);
 
   const [showAddBook, setShowAddBook] = useState(false);
+  const [showCancelAddConfirm, setShowCancelAddConfirm] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [showCancelEditConfirm, setShowCancelEditConfirm] = useState(false);
   const [editBookErrors, setEditBookErrors] = useState<Record<string, string>>({});
   const [savingEditBook, setSavingEditBook] = useState(false);
   const [editBookForm, setEditBookForm] = useState({
@@ -143,6 +147,33 @@ export const AdminDashboardPage: React.FC = () => {
     imageUrl: '',
     totalCopies: 3,
   });
+
+  const isAddBookDirty = Boolean(
+    showAddBook &&
+      (newBook.title.trim() ||
+        newBook.author.trim() ||
+        newBook.isbn.trim() ||
+        newBook.publisher.trim() ||
+        newBook.description.trim())
+  );
+
+  useEffect(() => {
+    setUnsavedWork('admin-catalog-form', isAddBookDirty || Boolean(editingBook));
+    return () => setUnsavedWork('admin-catalog-form', false);
+  }, [isAddBookDirty, editingBook, setUnsavedWork]);
+
+  useEffect(() => {
+    const onSessionClosed = () => {
+      setShowAddBook(false);
+      setShowCancelAddConfirm(false);
+      setEditingBook(null);
+      setShowCancelEditConfirm(false);
+      setPendingDeleteBook(null);
+      setPendingCancelBooking(null);
+    };
+    window.addEventListener('athena:session-closed', onSessionClosed);
+    return () => window.removeEventListener('athena:session-closed', onSessionClosed);
+  }, []);
 
   const loadAll = async () => {
     setLoading(true);
@@ -1177,11 +1208,56 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {showCancelAddConfirm && (
+                    <div className="border-l-2 border-[var(--oxblood)] bg-[var(--canvas-secondary)] px-6 py-4 text-xs">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--oxblood)]">
+                        UNSAVED CATALOG ENTRY
+                      </p>
+                      <p className="mt-1 text-[var(--ink-secondary)]">
+                        You have unsaved catalog details. Keep editing to save, discard the draft,
+                        or cancel and close your admin session.
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowCancelAddConfirm(false)}
+                          className="swiss-btn-ghost h-8 px-3 text-[10px]"
+                        >
+                          Keep Editing
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCancelAddConfirm(false);
+                            setShowAddBook(false);
+                          }}
+                          className="swiss-btn-ghost h-8 px-3 text-[10px]"
+                        >
+                          Discard Draft
+                        </button>
+                        <button
+                          type="button"
+                          data-session-guard-bypass="true"
+                          onClick={() => beginIntentionalLogout('/login')}
+                          className="swiss-btn-destructive h-8 px-3 text-[10px]"
+                        >
+                          Cancel &amp; Close Session
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Action Hierarchy */}
                   <div className="flex flex-wrap items-center justify-end gap-3 bg-[var(--canvas-secondary)] px-6 py-4">
                     <button
                       type="button"
-                      onClick={() => setShowAddBook(false)}
+                      onClick={() => {
+                        if (isAddBookDirty) {
+                          setShowCancelAddConfirm(true);
+                        } else {
+                          setShowAddBook(false);
+                        }
+                      }}
                       className="swiss-btn-ghost h-10"
                     >
                       Cancel
@@ -2189,10 +2265,49 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
+              {showCancelEditConfirm && (
+                <div className="border-t border-[var(--hairline-rule)] border-l-2 border-l-[var(--oxblood)] bg-[var(--canvas-secondary)] px-6 py-4 text-xs">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--oxblood)]">
+                    UNSAVED VOLUME EDITS
+                  </p>
+                  <p className="mt-1 text-[var(--ink-secondary)]">
+                    Closing without saving will discard your edits. Keep editing to save, discard
+                    changes, or cancel and close your admin session.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelEditConfirm(false)}
+                      className="swiss-btn-ghost h-8 px-3 text-[10px]"
+                    >
+                      Keep Editing
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCancelEditConfirm(false);
+                        setEditingBook(null);
+                      }}
+                      className="swiss-btn-ghost h-8 px-3 text-[10px]"
+                    >
+                      Discard Changes
+                    </button>
+                    <button
+                      type="button"
+                      data-session-guard-bypass="true"
+                      onClick={() => beginIntentionalLogout('/login')}
+                      className="swiss-btn-destructive h-8 px-3 text-[10px]"
+                    >
+                      Cancel &amp; Close Session
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] bg-[var(--canvas-secondary)] px-6 py-4">
                 <button
                   type="button"
-                  onClick={() => setEditingBook(null)}
+                  onClick={() => setShowCancelEditConfirm(true)}
                   className="swiss-btn-ghost h-10"
                 >
                   Cancel

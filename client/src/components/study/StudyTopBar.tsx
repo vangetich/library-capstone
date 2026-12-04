@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Inbox, PanelLeft, Plus, Search } from 'lucide-react';
+import { Inbox, LogOut, PanelLeft, Plus, Search } from 'lucide-react';
 import { FOCUS_RING } from '../landing/types';
 
 interface StudyTopBarProps {
@@ -12,8 +12,10 @@ interface StudyTopBarProps {
   onToggleRail: () => void;
   darkMode: boolean;
   onToggleTheme: () => void;
+  isAuthenticated?: boolean;
   isAdmin: boolean;
   onAcquireClick: () => void;
+  onLogout?: () => void;
   suggestionUnreadCount?: number;
   onOpenSuggestionsClick?: () => void;
 }
@@ -27,8 +29,10 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
   onToggleRail,
   darkMode,
   onToggleTheme,
+  isAuthenticated = false,
   isAdmin,
   onAcquireClick,
+  onLogout,
   suggestionUnreadCount = 0,
   onOpenSuggestionsClick,
 }) => {
@@ -120,6 +124,26 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
           <span className="hidden sm:inline">{isAdmin ? 'Acquire / Entry' : 'New Entry'}</span>
           <span className="sm:hidden">Entry</span>
         </button>
+
+        {isAuthenticated && onLogout ? (
+          <button
+            type="button"
+            onClick={onLogout}
+            data-session-guard-bypass="true"
+            aria-label="Logout"
+            className={`swiss-btn-destructive inline-flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-[10px] ${FOCUS_RING}`}
+          >
+            <LogOut strokeWidth={1.25} className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Logout</span>
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            className={`swiss-btn-ghost inline-flex h-8 shrink-0 items-center px-2.5 text-[10px] ${FOCUS_RING}`}
+          >
+            Sign In
+          </Link>
+        )}
       </div>
     </header>
   );

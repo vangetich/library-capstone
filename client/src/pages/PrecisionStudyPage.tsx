@@ -6,6 +6,7 @@ import api from '../api/axios';
 import { Book, BookSuggestion, SuggestionStatus } from '../types';
 import { MarginaliaNote, ReadingStatus, StudyFolio } from '../types/classical';
 import { useAuth } from '../context/AuthContext';
+import { useSessionGuard } from '../context/SessionGuardContext';
 import { AthenaBackdrop } from '../components/AthenaBackdrop';
 import { StudyTopBar } from '../components/study/StudyTopBar';
 import { CommandIndexModal } from '../components/study/CommandIndexModal';
@@ -78,6 +79,7 @@ function loadStoredMap<T>(key: string): Record<string, T> {
 
 export const PrecisionStudyPage: React.FC = () => {
   const { user, isAdmin } = useAuth();
+  const { beginIntentionalLogout, setUnsavedWork } = useSessionGuard();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -150,6 +152,7 @@ export const PrecisionStudyPage: React.FC = () => {
   const [suggestionUnreadCount, setSuggestionUnreadCount] = useState(0);
   const [showSuggestionsDrawer, setShowSuggestionsDrawer] = useState(false);
   const [submittingSuggestion, setSubmittingSuggestion] = useState(false);
+  const [showCancelAcquireConfirm, setShowCancelAcquireConfirm] = useState(false);
 
   const [newBook, setNewBook] = useState({
     title: '',
@@ -687,6 +690,54 @@ export const PrecisionStudyPage: React.FC = () => {
     }
   };
 
+  const isAcquireDirty = Boolean(
+    showAcquireModal &&
+      (newBook.title.trim() ||
+        newBook.author.trim() ||
+        newBook.isbn.trim() ||
+        newBook.description.trim() ||
+        newBook.justification.trim())
+  );
+
+  useEffect(() => {
+    setUnsavedWork('precision-acquire-drawer', isAcquireDirty);
+    return () => setUnsavedWork('precision-acquire-drawer', false);
+  }, [isAcquireDirty, setUnsavedWork]);
+
+  // Reset active entry/suggestion drawers cleanly whenever the session closes
+  useEffect(() => {
+    const resetSessionDrawers = () => {
+      setShowAcquireModal(false);
+      setShowCancelAcquireConfirm(false);
+      setShowSuggestionsDrawer(false);
+      setNewBook((prev) => ({
+        ...prev,
+        title: '',
+        author: '',
+        isbn: '',
+        description: '',
+        justification: '',
+        totalCopies: 1,
+      }));
+    };
+
+    if (!user) {
+      resetSessionDrawers();
+    }
+
+    window.addEventListener('athena:session-closed', resetSessionDrawers);
+    return () => window.removeEventListener('athena:session-closed', resetSessionDrawers);
+  }, [user]);
+
+  const requestCloseAcquireModal = () => {
+    if (isAcquireDirty) {
+      setShowCancelAcquireConfirm(true);
+      return;
+    }
+    setShowCancelAcquireConfirm(false);
+    setShowAcquireModal(false);
+  };
+
   const resetAllFilters = () => {
     setSearch('');
     setSelectedEra('All');
@@ -803,6 +854,7 @@ export const PrecisionStudyPage: React.FC = () => {
           onToggleRail={() => setRailOpen((prev) => !prev)}
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((prev) => !prev)}
+          isAuthenticated={Boolean(user)}
           isAdmin={isAdmin}
           onAcquireClick={() => {
             if (!user) {
@@ -810,8 +862,10 @@ export const PrecisionStudyPage: React.FC = () => {
               navigate('/login');
               return;
             }
+            setShowCancelAcquireConfirm(false);
             setShowAcquireModal(true);
           }}
+          onLogout={() => beginIntentionalLogout('/login')}
           suggestionUnreadCount={suggestionUnreadCount}
           onOpenSuggestionsClick={user ? handleOpenSuggestionsDrawer : undefined}
         />
@@ -839,6 +893,7 @@ export const PrecisionStudyPage: React.FC = () => {
             }}
             isAuthenticated={Boolean(user)}
             isAdmin={isAdmin}
+            onLogout={() => beginIntentionalLogout('/login')}
           />
 
           {/* Primary Catalog Viewport */}
@@ -1250,7 +1305,7 @@ export const PrecisionStudyPage: React.FC = () => {
       {showAcquireModal && (
         <div
           className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex justify-end"
-          onClick={() => setShowAcquireModal(false)}
+          onClick={requestCloseAcquireModal}
         >
           <aside
             role="dialog"
@@ -1265,7 +1320,7 @@ export const PrecisionStudyPage: React.FC = () => {
               </span>
               <button
                 type="button"
-                onClick={() => setShowAcquireModal(false)}
+                onClick={requestCloseAcquireModal}
                 aria-label="Close entry drawer"
                 className="flex h-7 w-7 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
               >
@@ -1361,10 +1416,58 @@ export const PrecisionStudyPage: React.FC = () => {
                   </FormField>
                 )}
               </div>
+              {showCancelAcquireConfirm && (
+                <div className="mt-4 border-l-2 border-[var(--oxblood)] bg-[var(--canvas-secondary)] p-3.5 text-xs">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--oxblood)]">
+                    UNSAVED ENTRY DRAFT
+                  </p>
+                  <p className="mt-1 text-[var(--ink-secondary)]">
+                    You have unsaved changes in this entry. Keep editing to save, discard the draft,
+                    or cancel and close your active session.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelAcquireConfirm(false)}
+                      className="swiss-btn-ghost h-8 px-3 text-[10px]"
+                    >
+                      Keep Editing
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCancelAcquireConfirm(false);
+                        setShowAcquireModal(false);
+                        setNewBook((prev) => ({
+                          ...prev,
+                          title: '',
+                          author: '',
+                          isbn: '',
+                          description: '',
+                          justification: '',
+                          totalCopies: 1,
+                        }));
+                      }}
+                      className="swiss-btn-ghost h-8 px-3 text-[10px]"
+                    >
+                      Discard Draft
+                    </button>
+                    <button
+                      type="button"
+                      data-session-guard-bypass="true"
+                      onClick={() => beginIntentionalLogout('/login')}
+                      className="swiss-btn-destructive h-8 px-3 text-[10px]"
+                    >
+                      Cancel &amp; Close Session
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
                 <button
                   type="button"
-                  onClick={() => setShowAcquireModal(false)}
+                  onClick={requestCloseAcquireModal}
                   className="swiss-btn-ghost h-11"
                 >
                   Cancel
