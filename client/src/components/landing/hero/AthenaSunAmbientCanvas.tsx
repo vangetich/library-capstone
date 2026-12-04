@@ -1075,15 +1075,14 @@ export const AthenaSunAmbientCanvas = forwardRef<
           metrics.sunY,
           metrics.startRadius
         );
-        const featherPct = Math.min(40, Math.max(4, settings.firstWaveArcFeatherPct));
-        const edgeFadeXStart = Math.max(
-          55,
-          100 - (Math.max(0, settings.firstWaveEdgeFadePx) / Math.max(1, metrics.width)) * 100
+        const edgeFadeFar = Math.min(
+          settings.firstWaveEdgeFadePx,
+          metrics.width * 0.16,
+          metrics.height * 0.16
         );
-        const edgeFadeYStart = Math.max(
-          55,
-          100 - (Math.max(0, settings.firstWaveEdgeFadePx) / Math.max(1, metrics.height)) * 100
-        );
+        // Slightly tighter feather along the top/left edges so text emerges swiftly from the sun
+        const edgeFadeNear = edgeFadeFar * 0.72;
+        const arcFeatherPct = Math.min(40, Math.max(4, settings.firstWaveArcFeatherPct));
         return (
         <svg
           width={metrics.width}
@@ -1127,102 +1126,103 @@ export const AthenaSunAmbientCanvas = forwardRef<
               <feGaussianBlur id="ochre-blur-node" stdDeviation={initial.blurStdDev} />
             </filter>
 
-            <linearGradient
-              ref={poeticArcGradRef}
-              id="first-shimmer-mask-grad"
-              gradientUnits="userSpaceOnUse"
-              x1={initialArc.x1}
-              y1={initialArc.y1}
-              x2={initialArc.x2}
-              y2={initialArc.y2}
-            >
-              <stop offset="0%" stopColor="#000000" />
-              <stop offset={`${featherPct}%`} stopColor="#FFFFFF" />
-              <stop offset={`${100 - featherPct}%`} stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#000000" />
-            </linearGradient>
+            {initialArc && (
+              <>
+                <path
+                  ref={poeticArcPathRef}
+                  id="first-shimmer-arc-path"
+                  d={initialArc.d}
+                  fill="none"
+                />
 
-            <linearGradient
-              id="first-wave-edge-x"
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1="0"
-              x2={metrics.width}
-              y2="0"
-            >
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset={`${edgeFadeXStart.toFixed(2)}%`} stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#000000" />
-            </linearGradient>
+                {/* 1. Dynamic gradient tracking the two live ends of the expanding arc */}
+                <linearGradient
+                  ref={poeticArcGradRef}
+                  id="poetic-arc-ends-grad"
+                  gradientUnits="userSpaceOnUse"
+                  x1={initialArc.x1}
+                  y1={initialArc.y1}
+                  x2={initialArc.x2}
+                  y2={initialArc.y2}
+                >
+                  <stop offset="0%" stopColor="#000000" />
+                  <stop offset={`${arcFeatherPct}%`} stopColor="#FFFFFF" />
+                  <stop offset={`${100 - arcFeatherPct}%`} stopColor="#FFFFFF" />
+                  <stop offset="100%" stopColor="#000000" />
+                </linearGradient>
 
-            <linearGradient
-              id="first-wave-edge-y"
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1="0"
-              x2="0"
-              y2={metrics.height}
-            >
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset={`${edgeFadeYStart.toFixed(2)}%`} stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#000000" />
-            </linearGradient>
+                <mask
+                  id="poetic-arc-ends-mask"
+                  maskUnits="userSpaceOnUse"
+                  x="0"
+                  y="0"
+                  width={metrics.width}
+                  height={metrics.height}
+                >
+                  <rect
+                    x="0"
+                    y="0"
+                    width={metrics.width}
+                    height={metrics.height}
+                    fill="url(#poetic-arc-ends-grad)"
+                  />
+                </mask>
 
-            <mask
-              id="first-shimmer-arc-mask"
-              maskUnits="userSpaceOnUse"
-              x="0"
-              y="0"
-              width={metrics.width}
-              height={metrics.height}
-            >
-              <rect
-                x="0"
-                y="0"
-                width={metrics.width}
-                height={metrics.height}
-                fill="url(#first-shimmer-mask-grad)"
-              />
-            </mask>
+                {/* 2. Four-sided viewport edge feather gradients (black-to-transparent over white) */}
+                <linearGradient id="poetic-edge-top" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#000000" stopOpacity="1" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="poetic-edge-bottom" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="1" />
+                </linearGradient>
+                <linearGradient id="poetic-edge-left" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#000000" stopOpacity="1" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="poetic-edge-right" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="1" />
+                </linearGradient>
 
-            <mask
-              id="first-wave-viewport-edge-mask"
-              maskUnits="userSpaceOnUse"
-              x="0"
-              y="0"
-              width={metrics.width}
-              height={metrics.height}
-            >
-              <rect
-                x="0"
-                y="0"
-                width={metrics.width}
-                height={metrics.height}
-                fill="url(#first-wave-edge-x)"
-              />
-              <rect
-                x="0"
-                y="0"
-                width={metrics.width}
-                height={metrics.height}
-                fill="url(#first-wave-edge-y)"
-                style={{ mixBlendMode: 'multiply' }}
-              />
-            </mask>
-
-            <path
-              ref={poeticArcPathRef}
-              id="first-shimmer-arc-path"
-              d={initialArc.d}
-              fill="none"
-            />
+                <mask
+                  id="poetic-viewport-edge-mask"
+                  maskUnits="userSpaceOnUse"
+                  x="0"
+                  y="0"
+                  width={metrics.width}
+                  height={metrics.height}
+                >
+                  {/* Full visibility in the interior */}
+                  <rect x="0" y="0" width={metrics.width} height={metrics.height} fill="#FFFFFF" />
+                  {/* Soft fade bands along all four viewport borders */}
+                  <rect x="0" y="0" width={metrics.width} height={edgeFadeNear} fill="url(#poetic-edge-top)" />
+                  <rect
+                    x="0"
+                    y={metrics.height - edgeFadeFar}
+                    width={metrics.width}
+                    height={edgeFadeFar}
+                    fill="url(#poetic-edge-bottom)"
+                  />
+                  <rect x="0" y="0" width={edgeFadeNear} height={metrics.height} fill="url(#poetic-edge-left)" />
+                  <rect
+                    x={metrics.width - edgeFadeFar}
+                    y="0"
+                    width={edgeFadeFar}
+                    height={metrics.height}
+                    fill="url(#poetic-edge-right)"
+                  />
+                </mask>
+              </>
+            )}
           </defs>
 
           {/* Opening shimmer wave rendered as small curved poetry (plays once) */}
-          <g mask="url(#first-wave-viewport-edge-mask)">
+          <g mask="url(#poetic-viewport-edge-mask)">
             <text
               ref={poeticTextRef}
-              mask="url(#first-shimmer-arc-mask)"
+              mask="url(#poetic-arc-ends-mask)"
               fill="url(#ochre-shimmer-gradient)"
               fontSize={settings.firstWaveFontSize}
               opacity="0"
