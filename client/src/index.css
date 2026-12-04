@@ -7,6 +7,7 @@
   :root,
   [data-theme="vellum"] {
     --font-serif: 'Instrument Serif';
+    --font-cormorant: 'Cormorant Garamond';
     --font-sans: 'Inter';
     --font-mono: 'JetBrains Mono';
     --canvas-primary: #F5F2EB;

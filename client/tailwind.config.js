@@ -41,6 +41,7 @@ export default {
       },
       fontFamily: {
         serif: ['var(--font-serif)', '"Instrument Serif"', 'Georgia', 'serif'],
+        cormorant: ['var(--font-cormorant)', '"Cormorant Garamond"', 'Georgia', 'serif'],
         sans: ['var(--font-sans)', '"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['var(--font-mono)', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },

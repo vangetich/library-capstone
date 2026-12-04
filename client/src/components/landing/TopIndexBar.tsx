@@ -3,16 +3,27 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { FOCUS_RING } from './types';
 import { ThemeToggleButton } from './ThemeToggleButton';
+import { RayTextMode } from './hero/classicalRaysText';
+
+const RAY_MODES: { value: RayTextMode; label: string }[] = [
+  { value: 'latin', label: 'Latin' },
+  { value: 'oldEnglish', label: 'Old English' },
+  { value: 'mixed', label: 'Mixed' },
+];
 
 interface TopIndexBarProps {
   darkMode: boolean;
   onToggleTheme: () => void;
+  rayTextMode: RayTextMode;
+  onChangeRayTextMode: (mode: RayTextMode) => void;
   onEnterApp: (target: string) => void;
 }
 
 export const TopIndexBar: React.FC<TopIndexBarProps> = ({
   darkMode,
   onToggleTheme,
+  rayTextMode,
+  onChangeRayTextMode,
   onEnterApp,
 }) => {
   return (
@@ -60,6 +71,36 @@ export const TopIndexBar: React.FC<TopIndexBarProps> = ({
         </nav>
 
         <div className="flex items-center gap-3">
+          <div
+            role="group"
+            aria-label="Sun ray text script"
+            className={`hidden items-center rounded-full border p-0.5 text-[11px] tracking-[0.14em] uppercase backdrop-blur-sm transition-colors duration-700 ease-in-out lg:inline-flex ${
+              darkMode
+                ? 'border-[#DE7E5D]/25 bg-[#1F1A18]/70 text-[#B2A59D]'
+                : 'border-[#C96A4B]/25 bg-[#FAF7F2]/70 text-[#6B5E57]'
+            }`}
+          >
+            {RAY_MODES.map((mode) => {
+              const active = rayTextMode === mode.value;
+              return (
+                <button
+                  key={mode.value}
+                  type="button"
+                  onClick={() => onChangeRayTextMode(mode.value)}
+                  className={`rounded-full px-3 py-1.5 transition-colors duration-500 ${
+                    active
+                      ? darkMode
+                        ? 'bg-[#DE7E5D]/20 text-[#F3ECE6]'
+                        : 'bg-[#C96A4B]/15 text-[#241E1B]'
+                      : 'hover:opacity-80'
+                  } ${FOCUS_RING}`}
+                >
+                  {mode.label}
+                </button>
+              );
+            })}
+          </div>
+
           <ThemeToggleButton
             theme={darkMode ? 'dark' : 'light'}
             onToggle={onToggleTheme}

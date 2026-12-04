@@ -143,7 +143,7 @@ export const SunSilhouette: React.FC<SunSilhouetteProps> = ({
         fill={secondaryRayColor}
         opacity={secondaryRayOpacity}
         style={{
-          fontFamily: '"Cormorant Garamond", "EB Garamond", Georgia, serif',
+          fontFamily: 'var(--font-cormorant), "Cormorant Garamond", "EB Garamond", Georgia, serif',
           fontWeight: 300,
           letterSpacing: '0.24em',
         }}
@@ -172,7 +172,7 @@ export const SunSilhouette: React.FC<SunSilhouetteProps> = ({
         fill={firstRayColor}
         opacity={firstRayOpacity}
         style={{
-          fontFamily: '"Cormorant Garamond", "EB Garamond", Georgia, serif',
+          fontFamily: 'var(--font-cormorant), "Cormorant Garamond", "EB Garamond", Georgia, serif',
           fontWeight: 400,
           letterSpacing: '0.2em',
         }}

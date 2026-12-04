@@ -7,10 +7,18 @@ import {
   AthenaSunAmbientCanvas,
   AthenaSunAmbientHandle,
 } from '../components/landing/hero/AthenaSunAmbientCanvas';
+import { RayTextMode } from '../components/landing/hero/classicalRaysText';
 import { HeroThreshold } from '../components/landing/HeroThreshold';
 import { ExposedGridIndex } from '../components/landing/ExposedGridIndex';
 import { ManifestoGrid } from '../components/landing/ManifestoGrid';
 import { ClosingEntryBand } from '../components/landing/ClosingEntryBand';
+
+const BLAKE_OPENING_WAVE = [
+  'TO SEE A WORLD IN A GRAIN OF SAND',
+  'AND A HEAVEN IN A WILD FLOWER',
+  'HOLD INFINITY IN THE PALM OF YOUR HAND',
+  'AND ETERNITY IN AN HOUR',
+].join('  ·  ');
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -18,6 +26,7 @@ export const LandingPage: React.FC = () => {
   const [books, setBooks] = useState<Book[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [exiting, setExiting] = useState(false);
+  const [rayTextMode, setRayTextMode] = useState<RayTextMode>('latin');
   const [darkMode, setDarkMode] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
   );
@@ -67,6 +76,15 @@ export const LandingPage: React.FC = () => {
         theme={darkMode ? 'dark' : 'light'}
         transitionDurationMs={700}
         config={{
+          rayTextMode,
+          waveDuration: 5.2,
+          rayDriftDuration: 13,
+          restDelay: 1.8,
+          firstWavePoemText: BLAKE_OPENING_WAVE,
+          firstWaveFontSize: 8.2,
+          firstWaveSlowdown: 1.25,
+          enableClickTrigger: true,
+          enableScrollTrigger: true,
           ignoreInteractiveTargets: true,
         }}
       />
@@ -75,6 +93,8 @@ export const LandingPage: React.FC = () => {
         <TopIndexBar
           darkMode={darkMode}
           onToggleTheme={handleToggleTheme}
+          rayTextMode={rayTextMode}
+          onChangeRayTextMode={setRayTextMode}
           onEnterApp={enterApp}
         />
 
