@@ -55,7 +55,16 @@ export const LandingPage: React.FC = () => {
 
   const handleToggleTheme = () => {
     setDarkMode((prev) => !prev);
-    ambientRef.current?.triggerShimmer();
+    ambientRef.current?.triggerShimmer({ bypassCooldown: true });
+  };
+
+  const handleChangeRayTextMode = (mode: RayTextMode) => {
+    if (mode === rayTextMode) return;
+    setRayTextMode(mode);
+    // Defer one frame so languageModeRef updates before emitting the preview wave
+    requestAnimationFrame(() => {
+      ambientRef.current?.triggerShimmer({ bypassCooldown: true });
+    });
   };
 
   return (
@@ -70,13 +79,12 @@ export const LandingPage: React.FC = () => {
         transitionDurationMs={700}
         config={{
           rayTextMode,
+          shimmerLanguageMode: rayTextMode,
           waveDuration: 6.0,
           rayDriftDuration: 13,
-          restDelay: 1.8,
           verseCycleMode: 'sequential',
-          poeticWaveFontSize: 8.4,
+          poeticWaveFontSize: 8.6,
           poeticWaveEdgeFadePx: 88,
-          poeticWaveArcFeatherPct: 18,
           enableTouchTrigger: true,
           enableScrollTrigger: true,
           ignoreInteractiveTargets: true,
@@ -89,7 +97,7 @@ export const LandingPage: React.FC = () => {
           darkMode={darkMode}
           onToggleTheme={handleToggleTheme}
           rayTextMode={rayTextMode}
-          onChangeRayTextMode={setRayTextMode}
+          onChangeRayTextMode={handleChangeRayTextMode}
           onEnterApp={enterApp}
         />
 
