@@ -59,14 +59,8 @@ export const LandingPage: React.FC = () => {
     >
       <AthenaSunAmbientCanvas
         ref={ambientRef}
+        theme={darkMode ? 'dark' : 'light'}
         config={{
-          shimmerColor: '#C96A4B',
-          baseOpacity: 0.22,
-          waveDuration: 3.4,
-          enableClickTrigger: true,
-          enableScrollTrigger: true,
-          scrollStepPx: 420,
-          triggerCooldownMs: 900,
           ignoreInteractiveTargets: true,
         }}
       />

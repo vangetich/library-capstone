@@ -49,6 +49,19 @@ export const DEFAULT_ANIMATION_CONFIG: AmbientAnimationConfig = {
   ignoreInteractiveTargets: false,
 };
 
+export const LIGHT_ANIMATION_CONFIG: AmbientAnimationConfig = {
+  ...DEFAULT_ANIMATION_CONFIG,
+};
+
+export const DARK_ANIMATION_CONFIG: AmbientAnimationConfig = {
+  ...DEFAULT_ANIMATION_CONFIG,
+  shimmerColor: '#DE7E5D',       // Luminous light reddish ochre
+  shimmerHighlight: '#F3B39B',   // Warm sunlit spear glint
+  shimmerEchoColor: '#B55D41',   // Deep ember trailing echo
+  silhouetteColor: '#D88A6E',    // Lifted warm clay hairline
+  baseOpacity: 0.28,             // Slightly higher so thin strokes stay crisp
+};
+
 export interface AthenaSunAmbientHandle {
   /** Manually summon a single reddish ochre shimmer wave */
   triggerShimmer: () => void;
@@ -72,6 +85,7 @@ interface WaveSlotRefs {
 }
 
 interface AthenaSunAmbientCanvasProps {
+  theme?: 'light' | 'dark' | 'system';
   config?: Partial<AmbientAnimationConfig>;
   className?: string;
 }
@@ -79,9 +93,46 @@ interface AthenaSunAmbientCanvasProps {
 export const AthenaSunAmbientCanvas = forwardRef<
   AthenaSunAmbientHandle,
   AthenaSunAmbientCanvasProps
->(({ config, className = '' }, ref) => {
+>(({ theme = 'system', config, className = '' }, ref) => {
+  const [isDark, setIsDark] = useState<boolean>(theme === 'dark');
+
+  useEffect(() => {
+    if (theme === 'dark') {
+      setIsDark(true);
+      return;
+    }
+    if (theme === 'light') {
+      setIsDark(false);
+      return;
+    }
+
+    // 'system': watch both Tailwind's .dark class and OS color scheme
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const root = document.documentElement;
+
+    const syncTheme = () => {
+      const hasDarkClass = root.classList.contains('dark');
+      const hasLightClass = root.classList.contains('light');
+      if (hasDarkClass) setIsDark(true);
+      else if (hasLightClass) setIsDark(false);
+      else setIsDark(mediaQuery.matches);
+    };
+
+    syncTheme();
+
+    const classObserver = new MutationObserver(syncTheme);
+    classObserver.observe(root, { attributes: true, attributeFilter: ['class'] });
+    mediaQuery.addEventListener('change', syncTheme);
+
+    return () => {
+      classObserver.disconnect();
+      mediaQuery.removeEventListener('change', syncTheme);
+    };
+  }, [theme]);
+
+  const basePreset = isDark ? DARK_ANIMATION_CONFIG : LIGHT_ANIMATION_CONFIG;
   const settings: AmbientAnimationConfig = {
-    ...DEFAULT_ANIMATION_CONFIG,
+    ...basePreset,
     ...config,
   };
 
@@ -528,7 +579,9 @@ export const AthenaSunAmbientCanvas = forwardRef<
           height={metrics.height}
           viewBox={`0 0 ${metrics.width} ${metrics.height}`}
           fill="none"
-          className="absolute inset-0 h-full w-full"
+          className={`absolute inset-0 h-full w-full ${
+            isDark ? 'mix-blend-screen' : 'mix-blend-normal'
+          }`}
         >
           <defs>
             <linearGradient
