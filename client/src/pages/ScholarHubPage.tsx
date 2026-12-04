@@ -262,7 +262,7 @@ export const ScholarHubPage: React.FC = () => {
         <div className="flex flex-col justify-between gap-6 border-b border-[var(--hairline-rule)] pb-6 lg:flex-row lg:items-end">
           <div>
             <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-              01 / SCHOLAR PROFILE · DIGITAL LEARNING PLATFORM
+              01 / USER · SCHOLAR PROFILE
             </p>
             <h1 className="mt-2 font-serif text-4xl font-normal leading-[1.1] tracking-[-0.015em] text-[var(--ink-primary)]">
               Welcome Back, {user?.name}

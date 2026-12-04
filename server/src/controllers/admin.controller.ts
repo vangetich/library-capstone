@@ -24,6 +24,7 @@ const bookSchema = z.object({
   format: z.string().optional(),
   bilingualFacingText: z.boolean().optional(),
   provenanceNote: z.string().optional(),
+  folios: z.array(z.string()).optional(),
   description: z.string().optional(),
   imageUrl: z.string().url().optional().or(z.literal('')),
   totalCopies: z.number().int().min(1),

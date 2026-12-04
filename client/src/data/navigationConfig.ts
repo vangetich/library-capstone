@@ -20,7 +20,7 @@ export interface NavLinkConfig {
 export const USER_PRIMARY_LINKS: NavLinkConfig[] = [
   {
     to: '/catalog',
-    label: 'Catalog',
+    label: 'Library Catalog',
     icon: BookOpen,
     matchPrefix: '/books',
   },
@@ -34,12 +34,12 @@ export const USER_SECONDARY_LINKS: NavLinkConfig[] = [
   },
   {
     to: '/scholar',
-    label: 'Scholar Hub',
+    label: 'User',
     icon: Award,
   },
   {
     to: '/reading-list',
-    label: 'Reading List',
+    label: 'Reading',
     icon: Bookmark,
   },
   {
@@ -61,7 +61,7 @@ export const USER_SECONDARY_LINKS: NavLinkConfig[] = [
 
 export const ADMIN_LINK: NavLinkConfig = {
   to: '/admin',
-  label: 'Admin Dashboard',
+  label: 'Admin',
   icon: ShieldCheck,
 };
 

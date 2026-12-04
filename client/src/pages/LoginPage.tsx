@@ -140,15 +140,16 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        <p className="mt-6 text-center text-sm text-[var(--ink-secondary)]">
-          Don&apos;t have an account?{' '}
-          <Link
-            to="/register"
-            className="font-medium text-[var(--ink-primary)] underline decoration-[var(--hairline-rule)] underline-offset-4 hover:decoration-[var(--ink-primary)]"
+        <div className="mt-6 flex items-center justify-center gap-3 text-sm text-[var(--ink-secondary)]">
+          <span>Don&apos;t have an account?</span>
+          <button
+            type="button"
+            onClick={() => navigate('/register')}
+            className="athena-btn-primary h-8 px-4 text-[10px]"
           >
-            Create one
-          </Link>
-        </p>
+            Join
+          </button>
+        </div>
       </div>
     </div>
   );

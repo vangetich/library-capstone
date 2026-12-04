@@ -19,6 +19,7 @@ export interface CreateBookInput {
   format?: string;
   bilingualFacingText?: boolean;
   provenanceNote?: string;
+  folios?: string[];
   description?: string;
   imageUrl?: string;
   totalCopies: number;
@@ -53,6 +54,7 @@ export class AdminService {
         format: input.format?.trim() || null,
         bilingualFacingText: Boolean(input.bilingualFacingText),
         provenanceNote: input.provenanceNote?.trim() || null,
+        folios: input.folios ? input.folios.map((f) => f.trim()).filter(Boolean) : [],
         description: input.description?.trim(),
         imageUrl: input.imageUrl?.trim() || null,
         totalCopies: input.totalCopies,

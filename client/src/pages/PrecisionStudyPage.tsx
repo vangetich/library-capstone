@@ -16,7 +16,9 @@ import {
   TraditionFilterKey,
 } from '../components/study/ClassificationRail';
 import { EditionInspector, InspectorTab } from '../components/study/EditionInspector';
-import { FormField, Input, Select, Textarea } from '../components/ui/FormControls';
+import { AcquireEntryDrawer } from '../components/study/AcquireEntryDrawer';
+import { FormField, Select } from '../components/ui/FormControls';
+import { BookEntryDraft, createEmptyBookEntryDraft } from '../utils/catalogAiAssistant';
 
 interface FacetOption {
   value: string;
@@ -154,18 +156,7 @@ export const PrecisionStudyPage: React.FC = () => {
   const [submittingSuggestion, setSubmittingSuggestion] = useState(false);
   const [showCancelAcquireConfirm, setShowCancelAcquireConfirm] = useState(false);
 
-  const [newBook, setNewBook] = useState({
-    title: '',
-    author: '',
-    isbn: '',
-    category: 'Classics',
-    era: 'Ancient World',
-    region: 'Mediterranean & Greece',
-    literaryTradition: 'Classical Greek Tradition',
-    description: '',
-    justification: '',
-    totalCopies: 3,
-  });
+  const [newBook, setNewBook] = useState<BookEntryDraft>(() => createEmptyBookEntryDraft());
 
   useEffect(() => {
     if (darkMode) {
@@ -638,12 +629,38 @@ export const PrecisionStudyPage: React.FC = () => {
 
     if (isAdmin) {
       try {
+        const parsedFolios = newBook.foliosInput
+          .split(',')
+          .map((f) => f.trim())
+          .filter(Boolean);
         const res = await api.post('/admin/books', {
-          ...newBook,
-          totalCopies: Number(newBook.totalCopies),
+          title: newBook.title.trim(),
+          author: newBook.author.trim(),
+          isbn: newBook.isbn.trim(),
+          category: newBook.category.trim(),
+          era: newBook.era || undefined,
+          century: newBook.century.trim() || undefined,
+          region: newBook.region || undefined,
+          literaryTradition: newBook.literaryTradition || undefined,
+          callNumber: newBook.callNumber.trim() || undefined,
+          originalTitle: newBook.originalTitle.trim() || undefined,
+          translator: newBook.translator.trim() || undefined,
+          publisher: newBook.publisher.trim() || undefined,
+          publicationYear: newBook.publicationYear.trim()
+            ? Number(newBook.publicationYear)
+            : null,
+          format: newBook.format || undefined,
+          bilingualFacingText: newBook.bilingualFacingText,
+          provenanceNote: newBook.provenanceNote.trim() || undefined,
+          folios: parsedFolios,
+          imageUrl: newBook.imageUrl.trim() || '',
+          description: newBook.description.trim() || undefined,
+          totalCopies: Number(newBook.totalCopies) || 1,
         });
         toast.success('Volume cataloged in archive');
         setShowAcquireModal(false);
+        setShowCancelAcquireConfirm(false);
+        setNewBook(createEmptyBookEntryDraft());
         setSelectedBookId(res.data.book.id);
         setInspectorTab('EDITION');
         setSearch('');
@@ -670,15 +687,8 @@ export const PrecisionStudyPage: React.FC = () => {
       });
       toast.success('Entry suggestion submitted for Librarian review');
       setShowAcquireModal(false);
-      setNewBook((prev) => ({
-        ...prev,
-        title: '',
-        author: '',
-        isbn: '',
-        description: '',
-        justification: '',
-        totalCopies: 1,
-      }));
+      setShowCancelAcquireConfirm(false);
+      setNewBook(createEmptyBookEntryDraft());
       await fetchMySuggestions();
       if (res.data?.suggestion) {
         setShowSuggestionsDrawer(true);
@@ -710,15 +720,7 @@ export const PrecisionStudyPage: React.FC = () => {
       setShowAcquireModal(false);
       setShowCancelAcquireConfirm(false);
       setShowSuggestionsDrawer(false);
-      setNewBook((prev) => ({
-        ...prev,
-        title: '',
-        author: '',
-        isbn: '',
-        description: '',
-        justification: '',
-        totalCopies: 1,
-      }));
+      setNewBook(createEmptyBookEntryDraft());
     };
 
     if (!user) {
@@ -1301,193 +1303,24 @@ export const PrecisionStudyPage: React.FC = () => {
         onClearAndShowAll={resetAllFilters}
       />
 
-      {/* + New Catalog Entry Slide-Over Drawer */}
-      {showAcquireModal && (
-        <div
-          className="swiss-scrim archival-scrim-enter fixed inset-0 z-50 flex justify-end"
-          onClick={requestCloseAcquireModal}
-        >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="New Catalog Entry"
-            onClick={(e) => e.stopPropagation()}
-            className="archival-drawer-enter flex h-full w-full max-w-md flex-col border-l border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-6"
-          >
-            <div className="mb-5 flex items-center justify-between border-b border-[var(--hairline-rule)] pb-3">
-              <span className="swiss-index">
-                {isAdmin ? '+ NEW CATALOG ENTRY' : '+ SUGGEST NEW ENTRY · LIBRARIAN REVIEW'}
-              </span>
-              <button
-                type="button"
-                onClick={requestCloseAcquireModal}
-                aria-label="Close entry drawer"
-                className="flex h-7 w-7 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
-              >
-                <X strokeWidth={1.25} className="h-4 w-4" />
-              </button>
-            </div>
-            {!isAdmin && (
-              <p className="mb-4 border-l-2 border-[var(--accent-olive)] bg-[var(--canvas-secondary)]/60 px-3 py-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                Suggestions enter the Curated Archive queue. The Librarian will review archival
-                merit and send stage updates (Pending, Under Consideration, Updating Soon, or
-                Approved) directly to your account.
-              </p>
-            )}
-            <form
-              onSubmit={handleAcquireSubmit}
-              className="flex flex-1 flex-col justify-between overflow-y-auto"
-            >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField label="Canonical Title" htmlFor="acqTitle" className="sm:col-span-2">
-                  <Input
-                    id="acqTitle"
-                    required
-                    value={newBook.title}
-                    onChange={(e) => setNewBook({ ...newBook, title: e.target.value })}
-                    placeholder="e.g. Histories"
-                  />
-                </FormField>
-                <FormField label="Author" htmlFor="acqAuthor">
-                  <Input
-                    id="acqAuthor"
-                    required
-                    value={newBook.author}
-                    onChange={(e) => setNewBook({ ...newBook, author: e.target.value })}
-                    placeholder="e.g. Herodotus"
-                  />
-                </FormField>
-                <FormField label="ISBN / Call No." htmlFor="acqIsbn">
-                  <Input
-                    id="acqIsbn"
-                    required={isAdmin}
-                    value={newBook.isbn}
-                    onChange={(e) => setNewBook({ ...newBook, isbn: e.target.value })}
-                    placeholder="978-0140449082 (optional for suggestions)"
-                  />
-                </FormField>
-                <FormField label="Era" htmlFor="acqEra">
-                  <Select
-                    id="acqEra"
-                    value={newBook.era}
-                    onChange={(e) => setNewBook({ ...newBook, era: e.target.value })}
-                  >
-                    <option value="Ancient World">Ancient World</option>
-                    <option value="Medieval">Medieval</option>
-                    <option value="19th Century">19th Century</option>
-                    <option value="20th Century">20th Century</option>
-                  </Select>
-                </FormField>
-                <FormField label={isAdmin ? 'Copies' : 'Requested Copies'} htmlFor="acqCopies">
-                  <Input
-                    id="acqCopies"
-                    type="number"
-                    min={1}
-                    max={20}
-                    required
-                    value={newBook.totalCopies}
-                    onChange={(e) =>
-                      setNewBook({ ...newBook, totalCopies: Number(e.target.value) })
-                    }
-                  />
-                </FormField>
-                <FormField label="Synopsis" htmlFor="acqDesc" className="sm:col-span-2">
-                  <Textarea
-                    id="acqDesc"
-                    rows={3}
-                    value={newBook.description}
-                    onChange={(e) => setNewBook({ ...newBook, description: e.target.value })}
-                    placeholder="Edition details, translator notes, or provenance..."
-                  />
-                </FormField>
-                {!isAdmin && (
-                  <FormField
-                    label="Justification / Archival Merit"
-                    htmlFor="acqJustification"
-                    className="sm:col-span-2"
-                  >
-                    <Textarea
-                      id="acqJustification"
-                      rows={2}
-                      value={newBook.justification}
-                      onChange={(e) => setNewBook({ ...newBook, justification: e.target.value })}
-                      placeholder="Why this volume merits inclusion in the curated archive..."
-                    />
-                  </FormField>
-                )}
-              </div>
-              {showCancelAcquireConfirm && (
-                <div className="mt-4 border-l-2 border-[var(--oxblood)] bg-[var(--canvas-secondary)] p-3.5 text-xs">
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--oxblood)]">
-                    UNSAVED ENTRY DRAFT
-                  </p>
-                  <p className="mt-1 text-[var(--ink-secondary)]">
-                    You have unsaved changes in this entry. Keep editing to save, discard the draft,
-                    or cancel and close your active session.
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowCancelAcquireConfirm(false)}
-                      className="swiss-btn-ghost h-8 px-3 text-[10px]"
-                    >
-                      Keep Editing
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowCancelAcquireConfirm(false);
-                        setShowAcquireModal(false);
-                        setNewBook((prev) => ({
-                          ...prev,
-                          title: '',
-                          author: '',
-                          isbn: '',
-                          description: '',
-                          justification: '',
-                          totalCopies: 1,
-                        }));
-                      }}
-                      className="swiss-btn-ghost h-8 px-3 text-[10px]"
-                    >
-                      Discard Draft
-                    </button>
-                    <button
-                      type="button"
-                      data-session-guard-bypass="true"
-                      onClick={() => beginIntentionalLogout('/login')}
-                      className="swiss-btn-destructive h-8 px-3 text-[10px]"
-                    >
-                      Cancel &amp; Close Session
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-6 flex items-center justify-end gap-3 border-t border-[var(--hairline-rule)] pt-4">
-                <button
-                  type="button"
-                  onClick={requestCloseAcquireModal}
-                  className="swiss-btn-ghost h-11"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingSuggestion}
-                  className="athena-btn-primary h-11 flex-1 disabled:opacity-50"
-                >
-                  {submittingSuggestion
-                    ? 'Submitting...'
-                    : isAdmin
-                      ? 'Catalog Volume'
-                      : 'Submit Suggestion'}
-                </button>
-              </div>
-            </form>
-          </aside>
-        </div>
-      )}
+      {/* + New Catalog Entry AI Assistant Slide-Over Drawer */}
+      <AcquireEntryDrawer
+        open={showAcquireModal}
+        isAdmin={isAdmin}
+        draft={newBook}
+        onChangeDraft={setNewBook}
+        onSubmit={handleAcquireSubmit}
+        submitting={submittingSuggestion}
+        showCancelConfirm={showCancelAcquireConfirm}
+        onRequestClose={requestCloseAcquireModal}
+        onKeepEditing={() => setShowCancelAcquireConfirm(false)}
+        onDiscardDraft={() => {
+          setShowCancelAcquireConfirm(false);
+          setShowAcquireModal(false);
+          setNewBook(createEmptyBookEntryDraft());
+        }}
+        onCloseSession={() => beginIntentionalLogout('/login')}
+      />
 
       {/* My Entry Suggestions & Librarian Stage Messages Drawer */}
       {showSuggestionsDrawer && (

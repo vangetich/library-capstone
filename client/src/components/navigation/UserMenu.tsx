@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LogOut, Moon, RefreshCw, Sun, User as UserIcon } from 'lucide-react';
 import type { User } from '../../types';
 
@@ -22,6 +22,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   onLogout,
   variant = 'user',
 }) => {
+  const navigate = useNavigate();
+
   return (
     <div className="flex items-center gap-1.5 sm:gap-2">
       {/* Theme Toggle */}
@@ -86,12 +88,20 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         </>
       ) : (
         <div className="hidden items-center gap-2 sm:flex">
-          <Link to="/login" className="swiss-btn-ghost h-8 px-3">
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="swiss-btn-ghost h-8 px-3"
+          >
             Sign In
-          </Link>
-          <Link to="/register" className="swiss-btn-primary h-8 px-3">
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/register')}
+            className="athena-btn-primary h-8 px-3.5"
+          >
             Join
-          </Link>
+          </button>
         </div>
       )}
     </div>

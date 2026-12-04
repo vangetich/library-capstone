@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Inbox, LogOut, PanelLeft, Plus, Search } from 'lucide-react';
 import { FOCUS_RING } from '../landing/types';
 
@@ -36,6 +36,8 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
   suggestionUnreadCount = 0,
   onOpenSuggestionsClick,
 }) => {
+  const navigate = useNavigate();
+
   return (
     <header className="z-30 flex h-12 shrink-0 items-center justify-between border-b border-stone-300/80 bg-canvas/95 px-3 backdrop-blur-md sm:px-4 dark:border-obsidian-border dark:bg-obsidian/95">
       {/* Left: Rail toggle + Return to Landing + Breadcrumb */}
@@ -137,12 +139,22 @@ export const StudyTopBar: React.FC<StudyTopBarProps> = ({
             <span className="hidden md:inline">Logout</span>
           </button>
         ) : (
-          <Link
-            to="/login"
-            className={`swiss-btn-ghost inline-flex h-8 shrink-0 items-center px-2.5 text-[10px] ${FOCUS_RING}`}
-          >
-            Sign In
-          </Link>
+          <>
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className={`swiss-btn-ghost inline-flex h-8 shrink-0 items-center px-2.5 text-[10px] ${FOCUS_RING}`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/register')}
+              className={`athena-btn-primary hidden h-8 shrink-0 items-center px-3 text-[10px] sm:inline-flex ${FOCUS_RING}`}
+            >
+              Join
+            </button>
+          </>
         )}
       </div>
     </header>

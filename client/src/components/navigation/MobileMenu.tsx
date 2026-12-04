@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Home, LogOut, RefreshCw, User as UserIcon } from 'lucide-react';
 import type { NavLinkConfig } from '../../data/navigationConfig';
 import type { User } from '../../types';
@@ -24,6 +24,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   refreshingSession,
   onLogout,
 }) => {
+  const navigate = useNavigate();
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -99,12 +101,26 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2">
-            <Link to="/login" onClick={onClose} className="swiss-btn-ghost min-h-[40px]">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/login');
+              }}
+              className="swiss-btn-ghost min-h-[40px]"
+            >
               Sign In
-            </Link>
-            <Link to="/register" onClick={onClose} className="swiss-btn-primary min-h-[40px]">
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/register');
+              }}
+              className="athena-btn-primary min-h-[40px]"
+            >
               Join
-            </Link>
+            </button>
           </div>
         )}
       </div>

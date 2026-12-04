@@ -1,5 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { bookService, BookSortOption } from '../services/book.service';
+import { enrichmentService } from '../services/enrichment.service';
+
+const lookupSchema = z.object({
+  isbn: z.string().optional(),
+  title: z.string().optional(),
+  author: z.string().optional(),
+});
 
 const VALID_SORTS = new Set<BookSortOption>([
   'default',
@@ -131,6 +139,16 @@ export class BookController {
         req.user?.userId
       );
       res.status(200).json({ prediction });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async lookupMetadata(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const query = lookupSchema.parse(req.body || {});
+      const metadata = await enrichmentService.lookupMetadata(query);
+      res.status(200).json({ metadata });
     } catch (error) {
       next(error);
     }
