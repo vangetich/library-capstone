@@ -4,6 +4,7 @@ import { Send, Sparkles, BookOpen, Star, ArrowUpRight, Compass } from 'lucide-re
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { BookCover } from '../components/ui/BookCover';
 
 interface AssistantBookHit {
   id: string;
@@ -38,10 +39,11 @@ interface ChatMessage {
 }
 
 const STARTER_PROMPTS = [
-  'I want beginner JavaScript books',
-  'I want to become a backend developer',
-  'Find me books on networking',
+  'Show me books on African art, sculpture, and textiles',
+  'Recommend books on African music, kora, and drumming',
+  'Find books on Ancient African civilizations and history',
   'Which Stoic philosophy book should I read first?',
+  'I want to become a backend developer',
   'What should I read next for me?',
 ];
 
@@ -208,17 +210,12 @@ export const AssistantPage: React.FC = () => {
                     >
                       <div className="flex items-start gap-3">
                         <div className="h-16 w-12 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
-                          {book.imageUrl ? (
-                            <img
-                              src={book.imageUrl}
-                              alt={book.title}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-[var(--ink-secondary)]/40">
-                              <BookOpen strokeWidth={1.25} className="h-4 w-4" />
-                            </div>
-                          )}
+                          <BookCover
+                            src={book.imageUrl}
+                            alt={book.title}
+                            category={book.category}
+                            iconSize="sm"
+                          />
                         </div>
                         <div className="min-w-0">
                           <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">

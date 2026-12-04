@@ -41,7 +41,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onToggleMobileMenu,
 }) => {
   return (
-    <div className="mx-auto flex h-12 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+    <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 md:h-12 lg:px-8">
       {/* Left: Brand + Dashboard Title / Primary Links */}
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         {variant === 'admin' && onToggleRail && (
@@ -143,7 +143,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-navigation-menu"
-          className="flex h-8 w-8 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-primary)] transition-colors hover:border-[var(--ink-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-olive)] md:hidden"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-primary)] transition-colors hover:border-[var(--ink-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-olive)] md:hidden"
         >
           {mobileMenuOpen ? (
             <X strokeWidth={1.25} className="h-4 w-4" />

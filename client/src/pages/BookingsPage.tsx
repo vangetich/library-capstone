@@ -16,6 +16,7 @@ import api from '../api/axios';
 import { BookingStatus } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Input } from '../components/ui/FormControls';
+import { ErrorState } from '../components/ui/StateViews';
 
 interface BookingRecord {
   id: string;
@@ -79,8 +80,10 @@ export const BookingsPage: React.FC = () => {
   const [timeFieldError, setTimeFieldError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const loadData = async () => {
+    setLoadError('');
     try {
       const [mineRes, scheduleRes, weeklyRes] = await Promise.all([
         api.get('/bookings/me'),
@@ -93,6 +96,7 @@ export const BookingsPage: React.FC = () => {
       setRoomSchedule(scheduleRes.data.schedule);
       setWeeklySchedule(weeklyRes.data.schedule || []);
     } catch {
+      setLoadError('Unable to load study space bookings. Please retry.');
       toast.error('Failed to load bookings');
     } finally {
       setLoading(false);
@@ -208,6 +212,14 @@ export const BookingsPage: React.FC = () => {
           Book With Study Group →
         </Link>
       </div>
+
+      {loadError && (
+        <ErrorState
+          title="Room Schedule Unavailable"
+          message={loadError}
+          onRetry={loadData}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Booking Form */}

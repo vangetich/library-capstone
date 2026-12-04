@@ -44,7 +44,7 @@ export const LandingPage: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const totalVolumes = totalCount > 0 ? totalCount : books.length > 0 ? books.length : 3350;
+  const totalVolumes = totalCount > 0 ? totalCount : books.length > 0 ? books.length : 4650;
 
   const enterApp = (target: string) => {
     setExiting(true);

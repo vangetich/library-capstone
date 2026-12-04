@@ -1111,7 +1111,8 @@ export const PrecisionStudyPage: React.FC = () => {
                   )}
                 </div>
               ) : viewMode === 'LEDGER' ? (
-                <table className="w-full text-left text-sm">
+                <div className="w-full overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-sm">
                   <thead className="border-b border-stone-300/80 bg-surface/50 dark:border-obsidian-border dark:bg-obsidian-surface/70">
                     <tr>
                       <th className="px-5 py-3">
@@ -1200,6 +1201,7 @@ export const PrecisionStudyPage: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+                </div>
               ) : (
                 /* ARCHIVAL CARDS VIEW (Shared 1px Swiss Grid) */
                 <div className="grid grid-cols-1 border-b border-stone-300/80 sm:grid-cols-2 lg:grid-cols-3 dark:border-obsidian-border">

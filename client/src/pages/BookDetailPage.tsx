@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { BookCover } from '../components/ui/BookCover';
 import { Book, Review } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Textarea } from '../components/ui/FormControls';
@@ -391,17 +392,13 @@ export const BookDetailPage: React.FC = () => {
 
       {/* Main Book Card */}
       <div className="athena-card grid grid-cols-1 gap-8 p-6 md:grid-cols-3 md:p-8">
-        <div className="overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
-          {book.imageUrl ? (
-            <img src={book.imageUrl} alt={book.title} className="h-80 w-full object-cover" />
-          ) : (
-            <div className="flex h-80 flex-col items-center justify-center gap-2 text-[var(--ink-secondary)]/45">
-              <BookOpen strokeWidth={1.25} className="h-12 w-12" />
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em]">
-                NO COVER PLATE
-              </span>
-            </div>
-          )}
+        <div className="h-80 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
+          <BookCover
+            src={book.imageUrl}
+            alt={book.title}
+            category={book.category}
+            iconSize="lg"
+          />
         </div>
 
         <div className="flex flex-col md:col-span-2">

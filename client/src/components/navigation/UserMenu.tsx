@@ -32,7 +32,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         onClick={onToggleTheme}
         aria-label={darkMode ? 'Switch to Vellum light theme' : 'Switch to Nocturne dark theme'}
         title={darkMode ? 'Light Vellum mode' : 'Dark Nocturne mode'}
-        className="inline-flex h-8 items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:bg-[var(--ink-primary)] hover:text-[var(--canvas-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-olive)]"
+        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--ink-primary)] hover:bg-[var(--ink-primary)] hover:text-[var(--canvas-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-olive)] md:min-h-[32px] md:min-w-[32px]"
       >
         {variant === 'admin' ? (
           <span>{darkMode ? 'VELLUM' : 'NOCTURNE'}</span>
@@ -65,7 +65,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             disabled={refreshingSession}
             aria-label="Session Refresh"
             title="Refresh active session without reloading the browser"
-            className="inline-flex h-8 items-center gap-1.5 border border-[var(--hairline-rule)] px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-olive)] hover:text-[var(--accent-olive)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-olive)] disabled:opacity-50"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[var(--hairline-rule)] px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-olive)] hover:text-[var(--accent-olive)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-olive)] disabled:opacity-50 md:min-h-[32px] md:min-w-0"
           >
             <RefreshCw
               strokeWidth={1.25}

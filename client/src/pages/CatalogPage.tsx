@@ -14,6 +14,22 @@ import api from '../api/axios';
 import { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Input, Select } from '../components/ui/FormControls';
+import { SearchableFilterDropdown } from '../components/study/SearchableFilterDropdown';
+import { BookCover } from '../components/ui/BookCover';
+import { ErrorState } from '../components/ui/StateViews';
+
+const FEATURED_COLLECTIONS = [
+  { label: 'African Art', category: 'African Art' },
+  { label: 'African History', category: 'African History' },
+  { label: 'Ancient Culture', category: 'African Ancient Culture' },
+  { label: 'African Music', category: 'African Music' },
+  { label: 'Instruments', category: 'African Instruments' },
+  { label: 'African Dance', category: 'African Dance' },
+  { label: 'Languages', category: 'African Languages' },
+  { label: 'Oral Traditions', category: 'African Oral Traditions' },
+  { label: 'Classics', category: 'Classics' },
+  { label: 'Philosophy', category: 'Philosophy' },
+];
 
 interface FacetOption {
   value: string;
@@ -96,9 +112,10 @@ export const CatalogPage: React.FC = () => {
       book: Book;
     }>
   >([]);
-  const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [fetchingPage, setFetchingPage] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -132,6 +149,7 @@ export const CatalogPage: React.FC = () => {
         setFetchingPage(true);
       }
       try {
+        setLoadError('');
         const filterParams: Record<string, string> = {};
         if (search.trim()) filterParams.search = search.trim();
         if (selectedCategory !== 'All') filterParams.category = selectedCategory;
@@ -186,6 +204,7 @@ export const CatalogPage: React.FC = () => {
         );
       } catch (err: any) {
         if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
+        setLoadError('Unable to reach the catalog server. Please retry.');
         toast.error('Failed to load catalog');
       } finally {
         if (!cancelled) {
@@ -209,6 +228,7 @@ export const CatalogPage: React.FC = () => {
     selectedSort,
     availableOnly,
     page,
+    reloadTick,
     setSearchParams,
   ]);
 
@@ -343,8 +363,8 @@ export const CatalogPage: React.FC = () => {
             Library Catalog
           </h1>
           <p className="mt-2 font-sans text-sm text-[var(--ink-secondary)]">
-            Server-indexed search across classical editions, world history, philosophy, science, and
-            design.
+            Server-indexed search across classical editions, African art, history, music,
+            instruments, dance, ancient culture, languages, philosophy, science, and design.
           </p>
         </div>
 
@@ -407,9 +427,9 @@ export const CatalogPage: React.FC = () => {
             </div>
             <Link
               to="/scholar"
-              className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             >
-              SCHOLAR HUB →
+              USER PORTAL →
             </Link>
           </div>
           <div className="grid grid-cols-1 divide-y divide-[var(--hairline-rule)] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
@@ -442,7 +462,45 @@ export const CatalogPage: React.FC = () => {
         </section>
       )}
 
-      {/* Reading Roadmap & Sort Bar: Exposed 4-Column 1px Hairline Bar on Desktop + Collapsible Toggle on Mobile */}
+      {/* Featured Collections Quick-Entry Strip */}
+      <section aria-label="Featured Collections" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+            Featured Collections · African Heritage &amp; World Classics
+          </p>
+          {selectedCategory !== 'All' && (
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('All')}
+              className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--accent-olive)] hover:underline"
+            >
+              All Collections
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {FEATURED_COLLECTIONS.map((col) => {
+            const active = selectedCategory === col.category;
+            return (
+              <button
+                key={col.category}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleCategoryChange(active ? 'All' : col.category)}
+                className={`min-h-[38px] border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors ${
+                  active
+                    ? 'border-[var(--accent-olive)] bg-[var(--accent-olive)] text-[var(--canvas-primary)]'
+                    : 'border-[var(--hairline-rule)] bg-[var(--canvas-primary)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)]'
+                }`}
+              >
+                {col.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Reading Roadmap & Sort Bar: Unified Searchable Dropdowns */}
       {hasRoadmapFilters && (
         <div className="border border-[var(--hairline-rule)] bg-surface/35 dark:bg-obsidian-surface/60">
           {/* Mobile Collapsible Header */}
@@ -455,7 +513,7 @@ export const CatalogPage: React.FC = () => {
               type="button"
               onClick={() => setMobileFiltersOpen((prev) => !prev)}
               aria-expanded={mobileFiltersOpen}
-              className="swiss-index border border-[var(--hairline-rule)] px-2.5 py-1 text-[var(--ink-primary)]"
+              className="swiss-index min-h-[44px] border border-[var(--hairline-rule)] px-3.5 text-[var(--ink-primary)]"
             >
               {mobileFiltersOpen ? 'HIDE' : 'FILTERS'}
             </button>
@@ -468,63 +526,45 @@ export const CatalogPage: React.FC = () => {
             } grid-cols-1 divide-y divide-[var(--hairline-rule)] border-t border-[var(--hairline-rule)] sm:grid sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:border-t-0 lg:grid-cols-4`}
           >
             <div className="p-3">
-              <FormField label="Era" htmlFor="filterEra">
-                <Select
-                  id="filterEra"
-                  value={selectedEra}
-                  onChange={(e) => {
-                    setSelectedEra(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="All">All Eras</option>
-                  {eras.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+              <SearchableFilterDropdown
+                id="filterEra"
+                label="Era"
+                allLabel="All Eras"
+                options={eras}
+                value={selectedEra}
+                onChange={(val) => {
+                  setSelectedEra(val);
+                  setPage(1);
+                }}
+              />
             </div>
 
             <div className="p-3">
-              <FormField label="Region" htmlFor="filterRegion">
-                <Select
-                  id="filterRegion"
-                  value={selectedRegion}
-                  onChange={(e) => {
-                    setSelectedRegion(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="All">All Regions</option>
-                  {regions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+              <SearchableFilterDropdown
+                id="filterRegion"
+                label="Region"
+                allLabel="All Regions"
+                options={regions}
+                value={selectedRegion}
+                onChange={(val) => {
+                  setSelectedRegion(val);
+                  setPage(1);
+                }}
+              />
             </div>
 
             <div className="p-3">
-              <FormField label="Literary Tradition" htmlFor="filterTradition">
-                <Select
-                  id="filterTradition"
-                  value={selectedTradition}
-                  onChange={(e) => {
-                    setSelectedTradition(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="All">All Traditions</option>
-                  {traditions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.count > 0 ? `${opt.value} (${opt.count})` : opt.value}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+              <SearchableFilterDropdown
+                id="filterTradition"
+                label="Literary Tradition"
+                allLabel="All Traditions"
+                options={traditions}
+                value={selectedTradition}
+                onChange={(val) => {
+                  setSelectedTradition(val);
+                  setPage(1);
+                }}
+              />
             </div>
 
             <div className="p-3">
@@ -628,6 +668,12 @@ export const CatalogPage: React.FC = () => {
             />
           ))}
         </div>
+      ) : loadError ? (
+        <ErrorState
+          title="Catalog Temporarily Unavailable"
+          message={loadError}
+          onRetry={() => setReloadTick((t) => t + 1)}
+        />
       ) : books.length === 0 ? (
         <div className="border border-[var(--hairline-rule)] bg-surface/35 p-12 text-center dark:bg-obsidian-surface/60">
           <p className="swiss-index">NO VOLUMES FOUND IN THIS LEDGER</p>
@@ -654,7 +700,6 @@ export const CatalogPage: React.FC = () => {
             {books.map((book) => {
               const isAvailable = book.availableCopies > 0;
               const isSaved = savedBookIds.has(book.id);
-              const showImage = Boolean(book.imageUrl) && !brokenImages.has(book.id);
               const isNewEntry = !book.averageRating;
               const footerLine =
                 [book.era, book.region].filter(Boolean).join(' · ') ||
@@ -691,26 +736,13 @@ export const CatalogPage: React.FC = () => {
 
                     {/* Sharp 0px Aspect-[2/3] Cover Plate or Warm Archival Plate */}
                     <div className="mb-4 aspect-[2/3] w-full overflow-hidden border border-[var(--hairline-rule)] bg-surface dark:bg-obsidian-surface">
-                      {showImage ? (
-                        <img
-                          src={book.imageUrl}
-                          alt={book.title}
-                          loading="lazy"
-                          onError={() =>
-                            setBrokenImages((prev) => new Set(prev).add(book.id))
-                          }
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                        />
-                      ) : (
-                        <div className="flex h-full flex-col items-center justify-center p-5 text-center">
-                          <p className="line-clamp-3 font-serif text-xl font-normal leading-[1.12] tracking-[-0.015em] text-[var(--ink-primary)]">
-                            {book.title}
-                          </p>
-                          <p className="mt-2 font-sans text-xs text-[var(--ink-secondary)]">
-                            {book.author}
-                          </p>
-                        </div>
-                      )}
+                      <BookCover
+                        src={book.imageUrl}
+                        alt={book.title}
+                        category={book.category}
+                        imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        iconSize="lg"
+                      />
                     </div>
 
                     {/* Quiet Bibliographic Title & Author */}

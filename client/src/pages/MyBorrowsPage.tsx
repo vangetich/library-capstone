@@ -11,6 +11,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { BorrowStatus } from '../types';
+import { ErrorState } from '../components/ui/StateViews';
 
 interface BorrowItem {
   id: string;
@@ -67,11 +68,14 @@ export const MyBorrowsPage: React.FC = () => {
   } | null>(null);
   const [filter, setFilter] = useState<'ALL' | BorrowStatus>('ALL');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [returningId, setReturningId] = useState<string | null>(null);
   const [renewingId, setRenewingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const loadBorrows = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const [borrowsRes, finesRes] = await Promise.all([
         api.get('/borrows/me'),
@@ -80,6 +84,7 @@ export const MyBorrowsPage: React.FC = () => {
       setRequests(borrowsRes.data.requests);
       setFinesSummary(finesRes.data || null);
     } catch {
+      setLoadError('Unable to reach the circulation ledger. Please retry.');
       toast.error('Failed to load borrow history');
     } finally {
       setLoading(false);
@@ -309,6 +314,12 @@ export const MyBorrowsPage: React.FC = () => {
             <div key={i} className="h-24 animate-pulse bg-surface/40" />
           ))}
         </div>
+      ) : loadError ? (
+        <ErrorState
+          title="Circulation Ledger Unavailable"
+          message={loadError}
+          onRetry={loadBorrows}
+        />
       ) : filteredRequests.length === 0 ? (
         <div className="athena-card p-12 text-center">
           <Clock strokeWidth={1.25} className="mx-auto h-8 w-8 text-[var(--ink-secondary)]/50" />

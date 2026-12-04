@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { MembershipPanel } from '../components/membership/MembershipPanel';
+import { ErrorState } from '../components/ui/StateViews';
 
 interface ScholarDashboardData {
   gamification: {
@@ -135,6 +136,7 @@ export const ScholarHubPage: React.FC = () => {
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [recalculating, setRecalculating] = useState(false);
   const [updatingBookId, setUpdatingBookId] = useState<string | null>(null);
   const [draftPages, setDraftPages] = useState<
@@ -142,6 +144,8 @@ export const ScholarHubPage: React.FC = () => {
   >({});
 
   const loadData = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const [dashRes, lbRes, wlRes, recRes] = await Promise.all([
         api.get('/scholar/dashboard'),
@@ -163,6 +167,7 @@ export const ScholarHubPage: React.FC = () => {
       }
       setDraftPages(nextDrafts);
     } catch {
+      setLoadError('Unable to load your User Portal profile. Please try again.');
       toast.error('Failed to load scholar profile');
     } finally {
       setLoading(false);
@@ -224,7 +229,7 @@ export const ScholarHubPage: React.FC = () => {
     }
   };
 
-  if (loading || !dashboard) {
+  if (loading) {
     return (
       <div className="space-y-6">
         <div className="h-28 animate-pulse border border-[var(--hairline-rule)] bg-surface/40" />
@@ -234,6 +239,16 @@ export const ScholarHubPage: React.FC = () => {
           ))}
         </div>
       </div>
+    );
+  }
+
+  if (loadError || !dashboard) {
+    return (
+      <ErrorState
+        title="User Portal Unavailable"
+        message={loadError || 'Unable to load your dashboard metrics.'}
+        onRetry={loadData}
+      />
     );
   }
 
