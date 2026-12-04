@@ -60,9 +60,12 @@ async function main() {
       memberId: 'ATH-2026-100201',
       pinHash: userPinHash,
       pinSetAt: now,
-      membershipStatus: MembershipStatus.TRIAL,
+      failedPinAttempts: 0,
+      pinLockedUntil: null,
+      membershipStatus: MembershipStatus.ACTIVE,
       trialStartedAt: now,
       trialEndsAt,
+      membershipPaidAt: now,
     },
     create: {
       name: 'Alex Morgan',
@@ -72,9 +75,10 @@ async function main() {
       memberId: 'ATH-2026-100201',
       pinHash: userPinHash,
       pinSetAt: now,
-      membershipStatus: MembershipStatus.TRIAL,
+      membershipStatus: MembershipStatus.ACTIVE,
       trialStartedAt: now,
       trialEndsAt,
+      membershipPaidAt: now,
     },
   });
 

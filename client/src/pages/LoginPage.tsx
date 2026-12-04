@@ -68,23 +68,16 @@ export const LoginPage: React.FC = () => {
   const fillDemo = (role: 'USER' | 'ADMIN') => {
     setError('');
     setFieldErrors({});
-    if (mode === 'memberId') {
-      if (role === 'ADMIN') {
-        setMemberId('ATH-2026-000001');
-        setPin('135790');
-      } else {
-        setMemberId('ATH-2026-100201');
-        setPin('246810');
-      }
-      return;
-    }
-
     if (role === 'ADMIN') {
       setEmail('admin@library.com');
       setPassword('Admin123!');
+      setMemberId('ATH-2026-000001');
+      setPin('135790');
     } else {
       setEmail('user@library.com');
       setPassword('User123!');
+      setMemberId('ATH-2026-100201');
+      setPin('246810');
     }
   };
 
@@ -254,18 +247,26 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => fillDemo('USER')}
-              className="swiss-btn-ghost h-9 px-3 text-[10px]"
+              className="swiss-btn-ghost min-h-[44px] px-3 text-[10px] md:min-h-[36px]"
             >
               Fill Member Demo
             </button>
             <button
               type="button"
               onClick={() => fillDemo('ADMIN')}
-              className="swiss-btn-ghost h-9 border-[var(--accent-olive)] px-3 text-[10px] text-[var(--accent-olive)]"
+              className="swiss-btn-ghost min-h-[44px] border-[var(--accent-olive)] px-3 text-[10px] text-[var(--accent-olive)] md:min-h-[36px]"
             >
               Fill Admin Demo
             </button>
           </div>
+          {mode === 'memberId' && (
+            <p className="mt-2.5 text-center font-mono text-[10px] leading-relaxed text-[var(--ink-secondary)]">
+              Member: <span className="text-[var(--ink-primary)]">ATH-2026-100201</span> /{' '}
+              <span className="text-[var(--ink-primary)]">246810</span> · Admin:{' '}
+              <span className="text-[var(--ink-primary)]">ATH-2026-000001</span> /{' '}
+              <span className="text-[var(--ink-primary)]">135790</span>
+            </p>
+          )}
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-3 text-sm text-[var(--ink-secondary)]">

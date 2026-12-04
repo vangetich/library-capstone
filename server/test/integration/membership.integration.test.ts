@@ -97,4 +97,26 @@ describe('Membership, 14-Day Trial, Permanent PIN & One-Time Fee API (Integratio
     expect(replayRes.body.idempotentReplay).toBe(true);
     expect(replayRes.body.payment.receiptNumber).toBe(activateRes.body.payment.receiptNumber);
   });
+
+  it('signs in Demo Member and Demo Admin via ID & Permanent PIN as ACTIVE accounts', async () => {
+    const memberRes = await request(app).post('/api/auth/login-pin').send({
+      memberId: 'ATH-2026-100201',
+      pin: '246810',
+    });
+    expect(memberRes.status).toBe(200);
+    expect(memberRes.body.token).toBeTruthy();
+    expect(memberRes.body.user.email).toBe('user@library.com');
+    expect(memberRes.body.user.role).toBe('USER');
+    expect(memberRes.body.user.membershipStatus).toBe('ACTIVE');
+
+    const adminRes = await request(app).post('/api/auth/login-pin').send({
+      memberId: 'ATH-2026-000001',
+      pin: '135790',
+    });
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.body.token).toBeTruthy();
+    expect(adminRes.body.user.email).toBe('admin@library.com');
+    expect(adminRes.body.user.role).toBe('ADMIN');
+    expect(adminRes.body.user.membershipStatus).toBe('ACTIVE');
+  });
 });
