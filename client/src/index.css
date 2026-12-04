@@ -90,7 +90,8 @@
     @apply w-full rounded-none border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3.5 py-2 text-sm text-[var(--ink-primary)] transition-colors duration-150 placeholder:text-[var(--ink-secondary)]/60 focus:border-[var(--ink-primary)] focus:outline-none;
   }
 
-  .athena-btn-primary {
+  .athena-btn-primary,
+  .swiss-btn-primary {
     @apply inline-flex items-center justify-center rounded-none bg-[var(--ink-primary)] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--canvas-primary)] transition-colors duration-150 hover:bg-[var(--accent-olive)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] disabled:opacity-50;
   }
 
