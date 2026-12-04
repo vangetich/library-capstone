@@ -10,6 +10,7 @@ import { FormField, Input, Textarea } from '../ui/FormControls';
 import { FOCUS_RING } from '../landing/types';
 import { LibrarianStudyDrawer } from './LibrarianStudyDrawer';
 import { SpaceBookingConnectorModal } from './SpaceBookingConnectorModal';
+import { CommonplaceReflectionCard } from './CommonplaceReflectionCard';
 
 export type InspectorTab = 'EDITION' | 'MARGINALIA' | 'PROVENANCE';
 
@@ -530,6 +531,13 @@ export const EditionInspector: React.FC<EditionInspectorProps> = ({
                 ))}
               </ol>
             )}
+
+            {/* Collision #1: Living Commonplace Reflection & Curator's Deep-Dive Unlock */}
+            <CommonplaceReflectionCard
+              book={book}
+              marginalia={marginalia}
+              onOpenAiStudy={() => setAiStudyOpen(true)}
+            />
           </div>
         ) : (
           /* PROVENANCE TAB */

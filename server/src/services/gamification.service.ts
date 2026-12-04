@@ -925,6 +925,140 @@ export class GamificationService {
       newlyUnlockedBadges,
     };
   }
+
+  /**
+   * Collision #4: Compiles a permanent, printable Personal Study Dossier
+   * combining the member's Folios, Marginalia citations, Completed Volumes,
+   * and Earned Archival Seals.
+   */
+  async getPersonalDossier(userId: string) {
+    const profile = await this.ensureProfile(userId);
+    const levelInfo = resolveLevel(profile.xp);
+
+    const [user, earnedBadges, folios, marginalia, completedStates] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          memberId: true,
+          membershipStatus: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.userBadge.findMany({
+        where: { userId },
+        include: { badge: true },
+        orderBy: { earnedAt: 'desc' },
+      }),
+      this.prisma.folio.findMany({
+        where: { userId },
+        include: {
+          books: {
+            include: {
+              book: {
+                select: {
+                  id: true,
+                  title: true,
+                  author: true,
+                  category: true,
+                  era: true,
+                  region: true,
+                  callNumber: true,
+                  isbn: true,
+                },
+              },
+            },
+            orderBy: { addedAt: 'asc' },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.marginaliaNote.findMany({
+        where: { userId },
+        include: {
+          book: {
+            select: {
+              id: true,
+              title: true,
+              author: true,
+              callNumber: true,
+              category: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.scholarlyState.findMany({
+        where: {
+          userId,
+          OR: [{ percentComplete: 100 }, { status: 'Completed' }],
+        },
+        include: {
+          book: {
+            select: {
+              id: true,
+              title: true,
+              author: true,
+              category: true,
+              callNumber: true,
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+    ]);
+
+    return {
+      generatedAt: new Date().toISOString(),
+      scholar: {
+        name: user?.name || 'AthenaLib Scholar',
+        memberId: user?.memberId || null,
+        membershipStatus: user?.membershipStatus || 'TRIAL',
+        level: levelInfo.level,
+        levelTitle: levelInfo.title,
+        xp: profile.xp,
+        streakDays: profile.streakDays,
+        pagesReadThisMonth: profile.pagesReadThisMonth,
+      },
+      earnedSeals: earnedBadges.map((eb) => {
+        const meta = BADGE_META_BY_CODE.get(eb.badge.code);
+        return {
+          code: eb.badge.code,
+          name: eb.badge.name,
+          category: eb.badge.category,
+          tier: meta?.tier || 'BRONZE',
+          earnedAt: eb.earnedAt.toISOString(),
+        };
+      }),
+      folios: folios.map((f) => ({
+        id: f.id,
+        name: f.name,
+        description: f.description,
+        books: f.books.map((fb) => fb.book),
+      })),
+      marginalia: marginalia.map((m) => ({
+        id: m.id,
+        bookId: m.bookId,
+        bookTitle: m.book.title,
+        bookAuthor: m.book.author,
+        callNumber: m.book.callNumber,
+        category: m.book.category,
+        citation: m.citation,
+        note: m.note,
+        createdAt: m.createdAt.toISOString(),
+      })),
+      completedVolumes: completedStates.map((cs) => ({
+        bookId: cs.bookId,
+        title: cs.book.title,
+        author: cs.book.author,
+        category: cs.book.category,
+        callNumber: cs.book.callNumber,
+        completedAt: (cs.completedAt || cs.updatedAt).toISOString(),
+      })),
+    };
+  }
 }
 
 export const gamificationService = new GamificationService();

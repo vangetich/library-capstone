@@ -218,4 +218,81 @@ describe('GamificationService & Reading Progress (Unit Tests)', () => {
     expect(olderEmpty.count).toBe(0);
     expect(olderEmpty.level).toBe(0);
   });
+
+  it('compiles a Personal Study Dossier combining folios, marginalia citations, and earned seals', async () => {
+    prismaMock.userGamification.findUnique.mockResolvedValue({
+      id: 'g1',
+      userId: 'u1',
+      xp: 350,
+      level: 3,
+      booksBorrowed: 3,
+      booksReviewed: 1,
+      booksCompleted: 1,
+      roomsBooked: 1,
+      pagesReadThisMonth: 180,
+      streakDays: 5,
+      lastActivityDate: new Date(),
+      updatedAt: new Date(),
+    });
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      name: 'Ada Scholar',
+      email: 'ada@library.com',
+      memberId: 'ATH-2026-100201',
+      membershipStatus: 'ACTIVE',
+      createdAt: new Date(),
+    } as any);
+    prismaMock.userBadge.findMany.mockResolvedValue([
+      {
+        earnedAt: new Date('2026-12-01T00:00:00Z'),
+        badge: { code: 'GRIOTS_EAR', name: "Griot's Ear", category: 'COLLECTION' },
+      },
+    ] as any);
+    prismaMock.folio.findMany.mockResolvedValue([
+      {
+        id: 'f1',
+        name: 'MUS-204: African Music & Rhythm',
+        description: '6-week syllabus',
+        books: [
+          {
+            book: {
+              id: 'b1',
+              title: 'Kora Traditions of Mali',
+              author: 'Eric Charry',
+              category: 'African Instruments',
+              era: '20th Century',
+              region: 'West Africa',
+              callNumber: 'AFR-INS-05002',
+              isbn: '978-0-1',
+            },
+          },
+        ],
+      },
+    ] as any);
+    prismaMock.marginaliaNote.findMany.mockResolvedValue([
+      {
+        id: 'm1',
+        bookId: 'b1',
+        citation: 'Ch. 2, p. 42',
+        note: 'Explains 21-string kora bridge tuning.',
+        createdAt: new Date('2026-12-03T00:00:00Z'),
+        book: {
+          id: 'b1',
+          title: 'Kora Traditions of Mali',
+          author: 'Eric Charry',
+          callNumber: 'AFR-INS-05002',
+          category: 'African Instruments',
+        },
+      },
+    ] as any);
+    prismaMock.scholarlyState.findMany.mockResolvedValue([] as any);
+
+    const dossier = await gamificationService.getPersonalDossier('u1');
+
+    expect(dossier.scholar.memberId).toBe('ATH-2026-100201');
+    expect(dossier.scholar.levelTitle).toBe('Researcher');
+    expect(dossier.earnedSeals[0]).toMatchObject({ code: 'GRIOTS_EAR', tier: 'BRONZE' });
+    expect(dossier.folios).toHaveLength(1);
+    expect(dossier.marginalia[0].citation).toBe('Ch. 2, p. 42');
+  });
 });

@@ -33,6 +33,7 @@ import {
 } from '../components/scholar/ReadingRhythmHeatmap';
 import { MemberHandbookCard } from '../components/scholar/MemberHandbookCard';
 import { PersonalReadingInsights } from '../components/scholar/PersonalReadingInsights';
+import { PersonalStudyDossierCard } from '../components/scholar/PersonalStudyDossierCard';
 
 interface ScholarDashboardData {
   gamification: {
@@ -468,6 +469,9 @@ export const ScholarHubPage: React.FC = () => {
 
       {/* Downloadable & Printable Member Welcome Package */}
       <MemberHandbookCard />
+
+      {/* Collision #4: Personal Study Dossier & Archival Capstone Publication */}
+      <PersonalStudyDossierCard />
 
       {/* 12-Week Archival Reading Rhythm Heatmap & Personal Monthly Goal */}
       <ReadingRhythmHeatmap

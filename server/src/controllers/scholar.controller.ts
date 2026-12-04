@@ -51,6 +51,15 @@ export class ScholarController {
       next(error);
     }
   }
+
+  async getDossier(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const dossier = await gamificationService.getPersonalDossier(req.user!.userId);
+      res.status(200).json({ dossier });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const scholarController = new ScholarController();
