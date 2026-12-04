@@ -10,6 +10,12 @@ import gsap from 'gsap';
 import { SunSilhouette } from './SunSilhouette';
 import { AthenaSilhouette } from './AthenaSilhouette';
 import { getRayFragments, RayTextMode } from './classicalRaysText';
+import {
+  BLAKE_VERSE_ENTRIES,
+  getBlakeVerse,
+  getNextVerseIndex,
+  VerseCycleMode,
+} from './blakeShimmerVerses';
 
 const WAVE_POOL_SIZE = 4;
 
@@ -23,7 +29,8 @@ interface WaveArcGeometry {
 
 /**
  * Builds a bottom-left -> top-right circular arc centered on the sun
- * and returns its chord endpoints for dynamic directional fade masking.
+ * so SVG <textPath> glyphs stay upright, plus returns its chord endpoints
+ * for per-slot directional end-fade masking.
  */
 function buildWaveArcGeometry(cx: number, cy: number, r: number): WaveArcGeometry {
   const startRad = (92 * Math.PI) / 180;
@@ -50,41 +57,41 @@ export interface AmbientAnimationConfig {
   shimmerEchoColor: string;
   silhouetteColor: string;
   baseOpacity: number;
-  /** Typographic ray language corpus */
+  /** Typographic sun ray language corpus */
   rayTextMode: RayTextMode;
-  /** Lighter reddish ochre tint for the first large diagonal ray */
   firstRayColor: string;
-  /** Subtle reddish ochre tint for flanking secondary rays */
   secondaryRayColor: string;
   firstRayOpacity: number;
   secondaryRayOpacity: number;
-  /** Seconds for one slow radial text drift pass */
   rayDriftDuration: number;
-  /** Seconds for shimmer wave travel across the page */
-  waveDuration: number;
-  /** Verse rendered along the opening shimmer wave only */
-  firstWavePoemText: string;
-  /** Small classical font size in px for the opening poetic wave */
-  firstWaveFontSize: number;
-  /** Slight slowdown multiplier on the opening wave so the verse is unhurried */
-  firstWaveSlowdown: number;
-  /** Pixel distance from viewport edges where the poetic wave fades to 0 */
-  firstWaveEdgeFadePx: number;
+  /** Optional override list of custom verses (defaults to curated William Blake corpus) */
+  poeticWaveVerses?: string[];
+  verseCycleMode: VerseCycleMode;
+  /** Desktop target font size in px (automatically scales down gracefully on mobile) */
+  poeticWaveFontSize: number;
+  /** Pixel fade band along viewport edges before letters reach screen borders */
+  poeticWaveEdgeFadePx: number;
   /** Percentage of each arc tip feathered by the directional arc-end mask (4–40) */
-  firstWaveArcFeatherPct: number;
+  poeticWaveArcFeatherPct: number;
+  /** Base duration (seconds) for an ambient poetic wave to sweep the viewport */
+  waveDuration: number;
   spearLiftPx: number;
   restDelay: number;
-  enableClickTrigger: boolean;
+  /** Emit a poetic wave on screen touch or mouse click (pointerdown) */
+  enableTouchTrigger: boolean;
+  /** Emit a poetic wave every scrollStepPx of vertical scrolling */
   enableScrollTrigger: boolean;
   scrollStepPx: number;
   triggerCooldownMs: number;
   ignoreInteractiveTargets: boolean;
+  /** When prefers-reduced-motion is enabled, display one calm static Blake arc */
+  reducedMotionStaticVerse: boolean;
 }
 
 export const LIGHT_ANIMATION_CONFIG: AmbientAnimationConfig = {
   shimmerColor: '#C96A4B',       // Light reddish ochre core
   shimmerHighlight: '#E29275',   // Soft sunlit highlight
-  shimmerEchoColor: '#B85E42',   // Subtle trailing wave echo
+  shimmerEchoColor: '#B85E42',
   silhouetteColor: '#B86B52',    // Unified minimalist stroke
   baseOpacity: 0.22,
   rayTextMode: 'latin',
@@ -92,31 +99,30 @@ export const LIGHT_ANIMATION_CONFIG: AmbientAnimationConfig = {
   secondaryRayColor: '#C96A4B',
   firstRayOpacity: 0.26,
   secondaryRayOpacity: 0.15,
-  rayDriftDuration: 13,          // Unhurried classical drift
-  waveDuration: 5.2,             // Slower contemplative shimmer travel
-  firstWavePoemText:
-    'HOLD INFINITY IN A GRAIN OF LIGHT  ·  TRACE HEAVEN IN THE QUIET BLOOM  ·  WATCH RADIANCE DRIFT ACROSS THE HOUR  ·  AND WAKE THE STEADY SPEAR',
-  firstWaveFontSize: 8.2,
-  firstWaveSlowdown: 1.25,
-  firstWaveEdgeFadePx: 88,
-  firstWaveArcFeatherPct: 18,
+  rayDriftDuration: 13,
+  verseCycleMode: 'sequential',
+  poeticWaveFontSize: 8.4,
+  poeticWaveEdgeFadePx: 88,
+  poeticWaveArcFeatherPct: 18,
+  waveDuration: 6.0,             // Meditative ambient poetic sweep
   spearLiftPx: 16,
-  restDelay: 1.8,
-  enableClickTrigger: true,
+  restDelay: 1.9,
+  enableTouchTrigger: true,
   enableScrollTrigger: true,
-  scrollStepPx: 420,
-  triggerCooldownMs: 900,
+  scrollStepPx: 480,             // Anti-clutter spacing on rapid scroll
+  triggerCooldownMs: 1400,       // Anti-clutter spacing on rapid taps
   ignoreInteractiveTargets: false,
+  reducedMotionStaticVerse: true,
 };
 
 export const DARK_ANIMATION_CONFIG: AmbientAnimationConfig = {
   ...LIGHT_ANIMATION_CONFIG,
   shimmerColor: '#DE7E5D',       // Luminous light reddish ochre
   shimmerHighlight: '#F3B39B',   // Warm sunlit spear glint
-  shimmerEchoColor: '#B55D41',   // Deep ember trailing echo
+  shimmerEchoColor: '#B55D41',
   silhouetteColor: '#D88A6E',    // Lifted warm clay hairline
   baseOpacity: 0.28,
-  firstRayColor: '#F2BCAA',      // Soft pale ochre for first large ray in dusk
+  firstRayColor: '#F2BCAA',      // Pale warm ochre for first large ray in dusk
   secondaryRayColor: '#DE7E5D',
   firstRayOpacity: 0.3,
   secondaryRayOpacity: 0.18,
@@ -125,6 +131,7 @@ export const DARK_ANIMATION_CONFIG: AmbientAnimationConfig = {
 export const DEFAULT_ANIMATION_CONFIG = LIGHT_ANIMATION_CONFIG;
 
 export interface AthenaSunAmbientHandle {
+  /** Manually summon a single feathered William Blake poetry shimmer wave */
   triggerShimmer: () => void;
 }
 
@@ -139,10 +146,12 @@ interface GeometryMetrics {
   startRadius: number;
 }
 
-interface WaveSlotRefs {
+interface PoeticWaveSlotRefs {
+  arcPath: SVGPathElement | null;
+  arcGrad: SVGLinearGradientElement | null;
+  text: SVGTextElement | null;
+  textPath: SVGTextPathElement | null;
   glow: SVGCircleElement | null;
-  primary: SVGCircleElement | null;
-  echo: SVGCircleElement | null;
 }
 
 interface AthenaSunAmbientCanvasProps {
@@ -199,7 +208,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
     silhouetteColor: settings.silhouetteColor,
     shimmerColor: settings.shimmerColor,
     shimmerHighlight: settings.shimmerHighlight,
-    shimmerEchoColor: settings.shimmerEchoColor,
     baseOpacity: settings.baseOpacity,
     firstRayColor: settings.firstRayColor,
     secondaryRayColor: settings.secondaryRayColor,
@@ -210,19 +218,18 @@ export const AthenaSunAmbientCanvas = forwardRef<
 
   const containerRef = useRef<HTMLDivElement>(null);
   const athenaWrapperRef = useRef<HTMLDivElement>(null);
-  const poeticArcPathRef = useRef<SVGPathElement>(null);
-  const poeticArcGradRef = useRef<SVGLinearGradientElement>(null);
-  const poeticTextRef = useRef<SVGTextElement>(null);
-  const wavePoolRefs = useRef<WaveSlotRefs[]>(
+  const wavePoolRefs = useRef<PoeticWaveSlotRefs[]>(
     Array.from({ length: WAVE_POOL_SIZE }, () => ({
+      arcPath: null,
+      arcGrad: null,
+      text: null,
+      textPath: null,
       glow: null,
-      primary: null,
-      echo: null,
     }))
   );
 
   const nextSlotIndexRef = useRef(0);
-  const hasPlayedPoeticWaveRef = useRef(false);
+  const verseIndexRef = useRef(-1);
   const activeTimelinesRef = useRef<Set<gsap.core.Timeline>>(new Set());
   const rayTimelinesRef = useRef<Set<gsap.core.Timeline>>(new Set());
   const isSpearBusyRef = useRef(false);
@@ -311,7 +318,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
     };
   }, []);
 
-  // 3. Seamless 700ms GSAP cross-fade of silhouettes, typographic rays, & active waves
+  // 3. Seamless 700ms GSAP cross-fade of silhouettes, sun rays, & in-flight poetic waves
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -321,7 +328,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
       settings.silhouetteColor,
       settings.shimmerColor,
       settings.shimmerHighlight,
-      settings.shimmerEchoColor,
       settings.baseOpacity,
       settings.firstRayColor,
       settings.secondaryRayColor,
@@ -390,7 +396,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
       });
     }
 
-    // Typographic rays (first large ray & secondary flanking rays)
+    // Typographic sun rays
     const primaryRays = container.querySelector('#sun-primary-rays');
     const secondaryRays = container.querySelector('#sun-secondary-rays');
     const rayGuides = container.querySelectorAll('.sun-ray-guide');
@@ -422,13 +428,13 @@ export const AthenaSunAmbientCanvas = forwardRef<
       });
     }
 
-    // Active shimmer wave gradient stops, glow blur, & echo strokes
+    // Shared poetic wave gradient stops, aura glow strokes, & layer opacity parity
     const stop0 = container.querySelector('#ochre-stop-0');
     const stop55 = container.querySelector('#ochre-stop-55');
     const stop100 = container.querySelector('#ochre-stop-100');
     const blurNode = container.querySelector('#ochre-blur-node');
     const glowCircles = container.querySelectorAll('.ochre-wave-glow');
-    const echoCircles = container.querySelectorAll('.ochre-wave-echo');
+    const poeticWaveLayer = container.querySelector('#poetic-waves-theme-layer');
 
     if (stop0 && stop100) {
       gsap.to([stop0, stop100], {
@@ -454,17 +460,18 @@ export const AthenaSunAmbientCanvas = forwardRef<
         overwrite: 'auto',
       });
     }
-    if (echoCircles.length) {
-      gsap.to(echoCircles, {
-        stroke: settings.shimmerEchoColor,
+    if (blurNode) {
+      gsap.to(blurNode, {
+        attr: { stdDeviation: isDark ? 3.4 : 2.6 },
         duration,
         ease,
         overwrite: 'auto',
       });
     }
-    if (blurNode) {
-      gsap.to(blurNode, {
-        attr: { stdDeviation: isDark ? 3.4 : 2.6 },
+    // Gently scale overall poetic text visibility between Dawn (0.86) and Dusk (1.0)
+    if (poeticWaveLayer) {
+      gsap.to(poeticWaveLayer, {
+        opacity: isDark ? 1 : 0.86,
         duration,
         ease,
         overwrite: 'auto',
@@ -481,12 +488,11 @@ export const AthenaSunAmbientCanvas = forwardRef<
     settings.secondaryRayColor,
     settings.secondaryRayOpacity,
     settings.shimmerColor,
-    settings.shimmerEchoColor,
     settings.shimmerHighlight,
     settings.silhouetteColor,
   ]);
 
-  // 4. Slow radial drift & silent phrase cycling for Latin / Old English textPath rays
+  // 4. Slow radial drift & phrase cycling for the Latin / Old English sun rays
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -499,7 +505,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
       container.querySelectorAll<SVGTextElement>('.sun-ray-secondary-item')
     );
 
-    // Static graceful placement when reduced motion is enabled
     if (reducedMotion) {
       primaryTexts.forEach((textEl, idx) => {
         const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-primary-text');
@@ -523,7 +528,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
     const baseDrift = Math.max(6, settings.rayDriftDuration);
     const localTimelines: gsap.core.Timeline[] = [];
 
-    // First large diagonal ray: leads slightly ahead, travels further, gentler cadence
     primaryTexts.forEach((textEl, idx) => {
       const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-primary-text');
       if (!tp) return;
@@ -531,7 +535,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
       let phraseIdx = idx % corpus.primaryRayLines.length;
       tp.textContent = corpus.primaryRayLines[phraseIdx];
 
-      // Center beam (idx 1) leads softly; outer flanks trail by a staggered offset
       const duration = baseDrift + (idx === 1 ? 0 : idx === 0 ? 1.8 : 2.6);
       const startOffset = idx === 1 ? 58 : 66;
       const endOffset = idx === 1 ? 255 : 225;
@@ -562,7 +565,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
           duration * 0.74
         );
 
-      // Start already gracefully mid-radiance so the page feels alive on first paint
       tl.progress(idx === 1 ? 0.24 : idx === 0 ? 0.56 : 0.82);
 
       if (isTabHiddenRef.current) tl.pause();
@@ -570,7 +572,6 @@ export const AthenaSunAmbientCanvas = forwardRef<
       localTimelines.push(tl);
     });
 
-    // Secondary flanking rays: slightly slower & shorter travel
     secondaryTexts.forEach((textEl, idx) => {
       const tp = textEl.querySelector<SVGTextPathElement>('.sun-ray-secondary-text');
       if (!tp) return;
@@ -631,7 +632,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
     return tl;
   }, []);
 
-  // 5. Spear lift-and-thud choreography
+  // 5. Athena's spear lift-and-thud choreography (with mid-motion glint guard)
   const handleSpearContact = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -711,7 +712,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
       );
   }, []);
 
-  // 6. Pooled wave emitter (gently breathes sun rim & first large ray without disturbing text drift)
+  // 6. Universal pooled William Blake poetry wave emitter (ambient, touch, click, & scroll)
   const emitWave = useCallback(
     (source: 'ambient' | 'interactive') => {
       const currentMetrics = metricsRef.current;
@@ -725,47 +726,59 @@ export const AthenaSunAmbientCanvas = forwardRef<
       nextSlotIndexRef.current += 1;
 
       const slot = wavePoolRefs.current[slotIndex];
-      if (!slot?.primary || !slot?.glow || !slot?.echo) return;
+      if (!slot?.arcPath || !slot?.arcGrad || !slot?.text || !slot?.textPath || !slot?.glow) {
+        return;
+      }
 
-      const { impactRadius, startRadius } = currentMetrics;
+      // Advance verse index cleanly (sequential or non-repeating shuffle)
+      const customList =
+        cfg.poeticWaveVerses && cfg.poeticWaveVerses.length > 0 ? cfg.poeticWaveVerses : undefined;
+      const totalVerses = customList ? customList.length : BLAKE_VERSE_ENTRIES.length;
+      const nextVerseIdx = getNextVerseIndex(verseIndexRef.current, totalVerses, cfg.verseCycleMode);
+      verseIndexRef.current = nextVerseIdx;
+
+      const isCompactViewport = currentMetrics.width < 640;
+      const verseText = getBlakeVerse(nextVerseIdx, isCompactViewport, customList);
+      slot.textPath.textContent = verseText;
+
+      const { impactRadius, startRadius, sunX, sunY } = currentMetrics;
       const endRadius = impactRadius * 1.15;
       const hitRadius = impactRadius * 0.96;
 
-      // Exact analytical inversion of GSAP power1.out easing
+      // Exact analytical inversion of GSAP power1.out easing so spear lifts on touch
       const normalizedHit = Math.min(
         0.99,
         Math.max(0.05, (hitRadius - startRadius) / Math.max(1, endRadius - startRadius))
       );
       const power1HitProgress = 1 - Math.sqrt(1 - normalizedHit);
 
-      const isOpeningPoeticWave =
-        source === 'ambient' &&
-        !hasPlayedPoeticWaveRef.current &&
-        Boolean(cfg.firstWavePoemText.trim()) &&
-        Boolean(poeticArcPathRef.current) &&
-        Boolean(poeticTextRef.current);
-
-      const duration =
-        source === 'interactive'
-          ? cfg.waveDuration * 0.82
-          : isOpeningPoeticWave
-            ? cfg.waveDuration * cfg.firstWaveSlowdown
-            : cfg.waveDuration;
-      const peakPrimaryOpacity = source === 'interactive' ? 0.52 : 0.42;
-      const peakGlowOpacity = source === 'interactive' ? 0.38 : 0.32;
-      const waveStartTime = source === 'interactive' ? 0.08 : 0.32;
+      const duration = source === 'interactive' ? cfg.waveDuration * 0.84 : cfg.waveDuration;
+      const peakTextOpacity = source === 'interactive' ? 0.58 : 0.49;
+      const peakGlowOpacity = source === 'interactive' ? 0.24 : 0.18;
+      const waveStartTime = source === 'interactive' ? 0.08 : 0.3;
       const impactTime = waveStartTime + power1HitProgress * duration;
 
       const sunGeometry = container.querySelector('#sun-geometry');
       const sunRimExhale = container.querySelector('#sun-rim-exhale');
       const primaryRayPulse = container.querySelector('#sun-primary-rays-pulse');
 
-      gsap.killTweensOf([slot.primary, slot.glow, slot.echo], 'attr,opacity');
+      // Reset this pool slot cleanly before launching its new arc
+      gsap.killTweensOf([slot.text, slot.glow], 'opacity,attr');
+      const initialArc = buildWaveArcGeometry(sunX, sunY, startRadius);
+      slot.arcPath.setAttribute('d', initialArc.d);
+      slot.arcGrad.setAttribute('x1', String(initialArc.x1));
+      slot.arcGrad.setAttribute('y1', String(initialArc.y1));
+      slot.arcGrad.setAttribute('x2', String(initialArc.x2));
+      slot.arcGrad.setAttribute('y2', String(initialArc.y2));
+
+      const radiusProxy = { r: startRadius };
+      const arcPathEl = slot.arcPath;
+      const arcGradEl = slot.arcGrad;
 
       const waveTl = gsap.timeline();
       registerTimeline(waveTl);
 
-      // Sun rim exhale + gentle brightness swell in the first large typographic ray
+      // Sun rim exhale + subtle swell in the first large typographic ray
       if (sunGeometry) {
         waveTl
           .to(
@@ -791,7 +804,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
           .to(
             sunRimExhale,
             {
-              opacity: source === 'interactive' ? 0.72 : 0.52,
+              opacity: source === 'interactive' ? 0.68 : 0.5,
               duration: 0.55,
               ease: 'sine.out',
               overwrite: 'auto',
@@ -819,122 +832,52 @@ export const AthenaSunAmbientCanvas = forwardRef<
           );
       }
 
-      if (isOpeningPoeticWave && poeticArcPathRef.current && poeticTextRef.current) {
-        const arcPathEl = poeticArcPathRef.current;
-        const textEl = poeticTextRef.current;
-        const radiusProxy = { r: startRadius };
-
-        // Mark consumed 0.3s in so React Strict Mode dev remounts don't skip the opening wave
-        waveTl.call(
-          () => {
-            hasPlayedPoeticWaveRef.current = true;
-          },
-          [],
-          0.3
+      // Whisper-soft reddish ochre aura gliding behind the curved Blake poetry
+      waveTl
+        .fromTo(
+          slot.glow,
+          { attr: { r: startRadius }, opacity: 0 },
+          { attr: { r: endRadius }, duration, ease: 'power1.out' },
+          waveStartTime
+        )
+        .to(slot.glow, { opacity: peakGlowOpacity, duration: 0.65, ease: 'sine.out' }, waveStartTime)
+        .to(
+          slot.glow,
+          { opacity: 0, duration: duration * 0.36, ease: 'sine.in' },
+          waveStartTime + duration * 0.64
         );
 
-        // Subtle reddish-ochre halo arc riding behind the small poetry
-        waveTl
-          .fromTo(
-            slot.glow,
-            { attr: { r: startRadius }, opacity: 0 },
-            { attr: { r: endRadius }, duration, ease: 'power1.out' },
-            waveStartTime
-          )
-          .to(slot.glow, { opacity: 0.24, duration: 0.7, ease: 'sine.out' }, waveStartTime)
-          .to(
-            slot.glow,
-            { opacity: 0, duration: duration * 0.35, ease: 'sine.in' },
-            waveStartTime + duration * 0.65
-          );
-
-        // Expanding curved text wave (same power1.out curve so Athena's spear triggers on exact touch)
-        waveTl
-          .to(
-            radiusProxy,
-            {
-              r: endRadius,
-              duration,
-              ease: 'power1.out',
-              onUpdate: () => {
-                const geom = buildWaveArcGeometry(
-                  currentMetrics.sunX,
-                  currentMetrics.sunY,
-                  radiusProxy.r
-                );
-                arcPathEl.setAttribute('d', geom.d);
-                if (poeticArcGradRef.current) {
-                  poeticArcGradRef.current.setAttribute('x1', String(geom.x1));
-                  poeticArcGradRef.current.setAttribute('y1', String(geom.y1));
-                  poeticArcGradRef.current.setAttribute('x2', String(geom.x2));
-                  poeticArcGradRef.current.setAttribute('y2', String(geom.y2));
-                }
-              },
+      // Expanding curved William Blake poetry wave + synced directional end-fade gradient
+      waveTl
+        .to(
+          radiusProxy,
+          {
+            r: endRadius,
+            duration,
+            ease: 'power1.out',
+            onUpdate: () => {
+              const arc = buildWaveArcGeometry(sunX, sunY, radiusProxy.r);
+              arcPathEl.setAttribute('d', arc.d);
+              arcGradEl.setAttribute('x1', String(arc.x1));
+              arcGradEl.setAttribute('y1', String(arc.y1));
+              arcGradEl.setAttribute('x2', String(arc.x2));
+              arcGradEl.setAttribute('y2', String(arc.y2));
             },
-            waveStartTime
-          )
-          .fromTo(
-            textEl,
-            { opacity: 0 },
-            { opacity: isDarkRef.current ? 0.56 : 0.48, duration: 0.75, ease: 'sine.out' },
-            waveStartTime + 0.1
-          )
-          .to(
-            textEl,
-            { opacity: 0, duration: duration * 0.34, ease: 'sine.in' },
-            waveStartTime + duration * 0.66
-          )
-          .call(() => handleSpearContact(), [], impactTime);
-      } else {
-        // Existing standard reddish-ochre shimmer arc + glow + trailing echo
-        waveTl
-          .fromTo(
-            [slot.primary, slot.glow],
-            { attr: { r: startRadius } },
-            { attr: { r: endRadius }, duration, ease: 'power1.out' },
-            waveStartTime
-          )
-          .fromTo(
-            slot.primary,
-            { opacity: 0 },
-            { opacity: peakPrimaryOpacity, duration: 0.6, ease: 'sine.out' },
-            waveStartTime
-          )
-          .to(
-            slot.primary,
-            { opacity: 0, duration: duration * 0.34, ease: 'sine.in' },
-            waveStartTime + duration * 0.66
-          )
-          .fromTo(
-            slot.glow,
-            { opacity: 0 },
-            { opacity: peakGlowOpacity, duration: 0.65, ease: 'sine.out' },
-            waveStartTime
-          )
-          .to(
-            slot.glow,
-            { opacity: 0, duration: duration * 0.36, ease: 'sine.in' },
-            waveStartTime + duration * 0.64
-          )
-          .fromTo(
-            slot.echo,
-            { attr: { r: Math.max(16, startRadius - 14) } },
-            { attr: { r: endRadius * 0.98 }, duration: duration * 1.05, ease: 'power1.out' },
-            waveStartTime + 0.22
-          )
-          .fromTo(
-            slot.echo,
-            { opacity: 0 },
-            { opacity: 0.22, duration: 0.65, ease: 'sine.out' },
-            waveStartTime + 0.22
-          )
-          .to(
-            slot.echo,
-            { opacity: 0, duration: duration * 0.35, ease: 'sine.in' },
-            waveStartTime + duration * 0.65
-          )
-          .call(() => handleSpearContact(), [], impactTime);
-      }
+          },
+          waveStartTime
+        )
+        .fromTo(
+          slot.text,
+          { opacity: 0 },
+          { opacity: peakTextOpacity, duration: 0.75, ease: 'sine.out' },
+          waveStartTime + 0.08
+        )
+        .to(
+          slot.text,
+          { opacity: 0, duration: duration * 0.34, ease: 'sine.in' },
+          waveStartTime + duration * 0.66
+        )
+        .call(() => handleSpearContact(), [], impactTime);
     },
     [handleSpearContact, registerTimeline]
   );
@@ -956,7 +899,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
     [triggerManualShimmer]
   );
 
-  // 7. Continuous ambient scheduler & unified tab visibility pause/resume
+  // 7. Continuous ambient poetic scheduler & unified tab visibility pause/resume
   useEffect(() => {
     if (!metrics || reducedMotion || !containerRef.current) return;
 
@@ -1001,15 +944,17 @@ export const AthenaSunAmbientCanvas = forwardRef<
     };
   }, [metrics, reducedMotion, emitWave, settings.restDelay, settings.waveDuration]);
 
-  // 8. Optional click & scroll triggers
+  // 8. Unified touch/click (pointerdown) & scroll triggers
   useEffect(() => {
     if (reducedMotion || !metrics) return;
 
     lastScrollYRef.current = window.scrollY;
 
-    const handleClick = (e: MouseEvent) => {
+    const handlePointerDown = (e: PointerEvent) => {
       const cfg = settingsRef.current;
-      if (!cfg.enableClickTrigger) return;
+      if (!cfg.enableTouchTrigger) return;
+      // Ignore right/middle mouse clicks while allowing all touch & pen taps
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -1036,16 +981,45 @@ export const AthenaSunAmbientCanvas = forwardRef<
       }
     };
 
-    window.addEventListener('click', handleClick, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     window.addEventListener('scroll', handleScroll, { passive: true });
 
     return () => {
-      window.removeEventListener('click', handleClick);
+      window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('scroll', handleScroll);
     };
   }, [metrics, reducedMotion, triggerManualShimmer]);
 
   const initial = initialTokensRef.current;
+
+  // Responsive typography & viewport-clamped feather masks
+  const isCompactViewport = (metrics?.width ?? 1024) < 640;
+  const responsiveFontSize = metrics
+    ? +Math.min(
+        settings.poeticWaveFontSize,
+        Math.max(7.2, settings.poeticWaveFontSize * (metrics.width / 1024))
+      ).toFixed(2)
+    : settings.poeticWaveFontSize;
+  const responsiveLetterSpacing = isCompactViewport ? '0.15em' : '0.2em';
+
+  const edgeFadeFar = metrics
+    ? Math.min(settings.poeticWaveEdgeFadePx, metrics.width * 0.16, metrics.height * 0.16)
+    : 72;
+  const edgeFadeNear = edgeFadeFar * 0.72;
+  const arcFeatherPct = Math.min(40, Math.max(4, settings.poeticWaveArcFeatherPct));
+
+  const initialArc = metrics
+    ? buildWaveArcGeometry(metrics.sunX, metrics.sunY, metrics.startRadius)
+    : null;
+
+  const staticReducedArc =
+    metrics && reducedMotion && settings.reducedMotionStaticVerse
+      ? buildWaveArcGeometry(metrics.sunX, metrics.sunY, metrics.impactRadius * 0.56)
+      : null;
+
+  const shouldRenderWaveSvg = Boolean(
+    metrics && (!reducedMotion || settings.reducedMotionStaticVerse)
+  );
 
   return (
     <div
@@ -1053,7 +1027,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 z-0 overflow-hidden select-none ${className}`}
     >
-      {/* Top-Left Outlined Sun + Slow Typographic Rays (wider container for 520x520 ray reach) */}
+      {/* Top-Left Outlined Sun + Slow Classical Typographic Rays */}
       <div className="absolute top-0 left-0 w-[340px] sm:w-[440px] md:w-[540px] lg:w-[620px]">
         <SunSilhouette
           className="h-auto w-full"
@@ -1068,22 +1042,8 @@ export const AthenaSunAmbientCanvas = forwardRef<
         />
       </div>
 
-      {/* Pooled Full-Viewport Light Reddish Ochre Shimmer Waves */}
-      {metrics && !reducedMotion && (() => {
-        const initialArc = buildWaveArcGeometry(
-          metrics.sunX,
-          metrics.sunY,
-          metrics.startRadius
-        );
-        const edgeFadeFar = Math.min(
-          settings.firstWaveEdgeFadePx,
-          metrics.width * 0.16,
-          metrics.height * 0.16
-        );
-        // Slightly tighter feather along the top/left edges so text emerges swiftly from the sun
-        const edgeFadeNear = edgeFadeFar * 0.72;
-        const arcFeatherPct = Math.min(40, Math.max(4, settings.firstWaveArcFeatherPct));
-        return (
+      {/* Pooled Full-Viewport Feathered William Blake Poetry Shimmer Waves */}
+      {shouldRenderWaveSvg && metrics && (
         <svg
           width={metrics.width}
           height={metrics.height}
@@ -1094,6 +1054,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
           }`}
         >
           <defs>
+            {/* Shared reddish ochre gradient cross-faded seamlessly between Dawn and Dusk */}
             <linearGradient
               id="ochre-shimmer-gradient"
               gradientUnits="userSpaceOnUse"
@@ -1118,7 +1079,7 @@ export const AthenaSunAmbientCanvas = forwardRef<
                 id="ochre-stop-100"
                 offset="100%"
                 stopColor={initial.shimmerHighlight}
-                stopOpacity="0.9"
+                stopOpacity="0.92"
               />
             </linearGradient>
 
@@ -1126,33 +1087,130 @@ export const AthenaSunAmbientCanvas = forwardRef<
               <feGaussianBlur id="ochre-blur-node" stdDeviation={initial.blurStdDev} />
             </filter>
 
-            {initialArc && (
-              <>
-                <path
-                  ref={poeticArcPathRef}
-                  id="first-shimmer-arc-path"
-                  d={initialArc.d}
-                  fill="none"
-                />
+            {/* Shared four-sided viewport edge feather mask */}
+            <linearGradient id="poetic-edge-top" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#000000" stopOpacity="1" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="poetic-edge-bottom" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="1" />
+            </linearGradient>
+            <linearGradient id="poetic-edge-left" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#000000" stopOpacity="1" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="poetic-edge-right" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="1" />
+            </linearGradient>
 
-                {/* 1. Dynamic gradient tracking the two live ends of the expanding arc */}
+            <mask
+              id="poetic-viewport-edge-mask"
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width={metrics.width}
+              height={metrics.height}
+            >
+              <rect x="0" y="0" width={metrics.width} height={metrics.height} fill="#FFFFFF" />
+              <rect
+                x="0"
+                y="0"
+                width={metrics.width}
+                height={edgeFadeNear}
+                fill="url(#poetic-edge-top)"
+              />
+              <rect
+                x="0"
+                y={metrics.height - edgeFadeFar}
+                width={metrics.width}
+                height={edgeFadeFar}
+                fill="url(#poetic-edge-bottom)"
+              />
+              <rect
+                x="0"
+                y="0"
+                width={edgeFadeNear}
+                height={metrics.height}
+                fill="url(#poetic-edge-left)"
+              />
+              <rect
+                x={metrics.width - edgeFadeFar}
+                y="0"
+                width={edgeFadeFar}
+                height={metrics.height}
+                fill="url(#poetic-edge-right)"
+              />
+            </mask>
+
+            {/* Per-slot dynamic arc paths & directional tip-fade masks */}
+            {!reducedMotion &&
+              initialArc &&
+              Array.from({ length: WAVE_POOL_SIZE }).map((_, idx) => (
+                <React.Fragment key={idx}>
+                  <path
+                    ref={(el) => {
+                      wavePoolRefs.current[idx].arcPath = el;
+                    }}
+                    id={`poetic-arc-path-${idx}`}
+                    d={initialArc.d}
+                    fill="none"
+                  />
+                  <linearGradient
+                    ref={(el) => {
+                      wavePoolRefs.current[idx].arcGrad = el;
+                    }}
+                    id={`poetic-arc-grad-${idx}`}
+                    gradientUnits="userSpaceOnUse"
+                    x1={initialArc.x1}
+                    y1={initialArc.y1}
+                    x2={initialArc.x2}
+                    y2={initialArc.y2}
+                  >
+                    <stop offset="0%" stopColor="#000000" />
+                    <stop offset={`${arcFeatherPct}%`} stopColor="#FFFFFF" />
+                    <stop offset={`${100 - arcFeatherPct}%`} stopColor="#FFFFFF" />
+                    <stop offset="100%" stopColor="#000000" />
+                  </linearGradient>
+                  <mask
+                    id={`poetic-arc-mask-${idx}`}
+                    maskUnits="userSpaceOnUse"
+                    x="0"
+                    y="0"
+                    width={metrics.width}
+                    height={metrics.height}
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width={metrics.width}
+                      height={metrics.height}
+                      fill={`url(#poetic-arc-grad-${idx})`}
+                    />
+                  </mask>
+                </React.Fragment>
+              ))}
+
+            {/* Calm static arc definitions for prefers-reduced-motion */}
+            {staticReducedArc && (
+              <>
+                <path id="poetic-static-arc-path" d={staticReducedArc.d} fill="none" />
                 <linearGradient
-                  ref={poeticArcGradRef}
-                  id="poetic-arc-ends-grad"
+                  id="poetic-static-arc-grad"
                   gradientUnits="userSpaceOnUse"
-                  x1={initialArc.x1}
-                  y1={initialArc.y1}
-                  x2={initialArc.x2}
-                  y2={initialArc.y2}
+                  x1={staticReducedArc.x1}
+                  y1={staticReducedArc.y1}
+                  x2={staticReducedArc.x2}
+                  y2={staticReducedArc.y2}
                 >
                   <stop offset="0%" stopColor="#000000" />
                   <stop offset={`${arcFeatherPct}%`} stopColor="#FFFFFF" />
                   <stop offset={`${100 - arcFeatherPct}%`} stopColor="#FFFFFF" />
                   <stop offset="100%" stopColor="#000000" />
                 </linearGradient>
-
                 <mask
-                  id="poetic-arc-ends-mask"
+                  id="poetic-static-arc-mask"
                   maskUnits="userSpaceOnUse"
                   x="0"
                   y="0"
@@ -1164,88 +1222,18 @@ export const AthenaSunAmbientCanvas = forwardRef<
                     y="0"
                     width={metrics.width}
                     height={metrics.height}
-                    fill="url(#poetic-arc-ends-grad)"
-                  />
-                </mask>
-
-                {/* 2. Four-sided viewport edge feather gradients (black-to-transparent over white) */}
-                <linearGradient id="poetic-edge-top" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#000000" stopOpacity="1" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="poetic-edge-bottom" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#000000" stopOpacity="0" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="1" />
-                </linearGradient>
-                <linearGradient id="poetic-edge-left" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#000000" stopOpacity="1" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="poetic-edge-right" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#000000" stopOpacity="0" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="1" />
-                </linearGradient>
-
-                <mask
-                  id="poetic-viewport-edge-mask"
-                  maskUnits="userSpaceOnUse"
-                  x="0"
-                  y="0"
-                  width={metrics.width}
-                  height={metrics.height}
-                >
-                  {/* Full visibility in the interior */}
-                  <rect x="0" y="0" width={metrics.width} height={metrics.height} fill="#FFFFFF" />
-                  {/* Soft fade bands along all four viewport borders */}
-                  <rect x="0" y="0" width={metrics.width} height={edgeFadeNear} fill="url(#poetic-edge-top)" />
-                  <rect
-                    x="0"
-                    y={metrics.height - edgeFadeFar}
-                    width={metrics.width}
-                    height={edgeFadeFar}
-                    fill="url(#poetic-edge-bottom)"
-                  />
-                  <rect x="0" y="0" width={edgeFadeNear} height={metrics.height} fill="url(#poetic-edge-left)" />
-                  <rect
-                    x={metrics.width - edgeFadeFar}
-                    y="0"
-                    width={edgeFadeFar}
-                    height={metrics.height}
-                    fill="url(#poetic-edge-right)"
+                    fill="url(#poetic-static-arc-grad)"
                   />
                 </mask>
               </>
             )}
           </defs>
 
-          {/* Opening shimmer wave rendered as small curved poetry (plays once) */}
-          <g mask="url(#poetic-viewport-edge-mask)">
-            <text
-              ref={poeticTextRef}
-              mask="url(#poetic-arc-ends-mask)"
-              fill="url(#ochre-shimmer-gradient)"
-              fontSize={settings.firstWaveFontSize}
-              opacity="0"
-              className="pointer-events-none select-none"
-              style={{
-                fontFamily: 'var(--font-cormorant), "Cormorant Garamond", Georgia, serif',
-                fontWeight: 400,
-                letterSpacing: '0.2em',
-              }}
-            >
-              <textPath
-                href="#first-shimmer-arc-path"
-                startOffset="50%"
-                textAnchor="middle"
-              >
-                {settings.firstWavePoemText}
-              </textPath>
-            </text>
-          </g>
-
-          {Array.from({ length: WAVE_POOL_SIZE }).map((_, idx) => (
-            <g key={idx}>
+          {/* Subtle reddish ochre shimmer halos riding behind active poetry arcs */}
+          {!reducedMotion &&
+            Array.from({ length: WAVE_POOL_SIZE }).map((_, idx) => (
               <circle
+                key={`glow-${idx}`}
                 ref={(el) => {
                   wavePoolRefs.current[idx].glow = el;
                 }}
@@ -1254,38 +1242,68 @@ export const AthenaSunAmbientCanvas = forwardRef<
                 cy={metrics.sunY}
                 r={metrics.startRadius}
                 stroke={initial.shimmerColor}
-                strokeWidth="3"
+                strokeWidth="2.8"
                 filter="url(#ochre-shimmer-glow)"
                 opacity="0"
               />
-              <circle
-                ref={(el) => {
-                  wavePoolRefs.current[idx].primary = el;
-                }}
-                cx={metrics.sunX}
-                cy={metrics.sunY}
-                r={metrics.startRadius}
-                stroke="url(#ochre-shimmer-gradient)"
-                strokeWidth="1.25"
-                opacity="0"
-              />
-              <circle
-                ref={(el) => {
-                  wavePoolRefs.current[idx].echo = el;
-                }}
-                className="ochre-wave-echo"
-                cx={metrics.sunX}
-                cy={metrics.sunY}
-                r={metrics.startRadius}
-                stroke={initial.shimmerEchoColor}
-                strokeWidth="0.75"
-                opacity="0"
-              />
+            ))}
+
+          {/* Theme-synced poetry layer with composite viewport + arc-end feathering */}
+          <g id="poetic-waves-theme-layer" opacity={isDark ? 1 : 0.86}>
+            <g mask="url(#poetic-viewport-edge-mask)">
+              {!reducedMotion &&
+                Array.from({ length: WAVE_POOL_SIZE }).map((_, idx) => (
+                  <text
+                    key={`verse-${idx}`}
+                    ref={(el) => {
+                      wavePoolRefs.current[idx].text = el;
+                    }}
+                    mask={`url(#poetic-arc-mask-${idx})`}
+                    fill="url(#ochre-shimmer-gradient)"
+                    fontSize={responsiveFontSize}
+                    opacity="0"
+                    style={{
+                      fontFamily: 'var(--font-cormorant), "Cormorant Garamond", Georgia, serif',
+                      fontWeight: 400,
+                      letterSpacing: responsiveLetterSpacing,
+                    }}
+                  >
+                    <textPath
+                      ref={(el) => {
+                        wavePoolRefs.current[idx].textPath = el;
+                      }}
+                      href={`#poetic-arc-path-${idx}`}
+                      startOffset="50%"
+                      textAnchor="middle"
+                    />
+                  </text>
+                ))}
+
+              {staticReducedArc && (
+                <text
+                  mask="url(#poetic-static-arc-mask)"
+                  fill="url(#ochre-shimmer-gradient)"
+                  fontSize={responsiveFontSize}
+                  opacity="0.34"
+                  style={{
+                    fontFamily: 'var(--font-cormorant), "Cormorant Garamond", Georgia, serif',
+                    fontWeight: 400,
+                    letterSpacing: responsiveLetterSpacing,
+                  }}
+                >
+                  <textPath
+                    href="#poetic-static-arc-path"
+                    startOffset="50%"
+                    textAnchor="middle"
+                  >
+                    {getBlakeVerse(0, isCompactViewport, settings.poeticWaveVerses)}
+                  </textPath>
+                </text>
+              )}
             </g>
-          ))}
+          </g>
         </svg>
-        );
-      })()}
+      )}
 
       {/* Bottom-Right Outlined Athena Silhouette */}
       <div

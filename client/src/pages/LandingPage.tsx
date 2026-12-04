@@ -13,13 +13,6 @@ import { ExposedGridIndex } from '../components/landing/ExposedGridIndex';
 import { ManifestoGrid } from '../components/landing/ManifestoGrid';
 import { ClosingEntryBand } from '../components/landing/ClosingEntryBand';
 
-const BLAKE_OPENING_WAVE = [
-  'TO SEE A WORLD IN A GRAIN OF SAND',
-  'AND A HEAVEN IN A WILD FLOWER',
-  'HOLD INFINITY IN THE PALM OF YOUR HAND',
-  'AND ETERNITY IN AN HOUR',
-].join('  ·  ');
-
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const ambientRef = useRef<AthenaSunAmbientHandle>(null);
@@ -77,15 +70,17 @@ export const LandingPage: React.FC = () => {
         transitionDurationMs={700}
         config={{
           rayTextMode,
-          waveDuration: 5.2,
+          waveDuration: 6.0,
           rayDriftDuration: 13,
           restDelay: 1.8,
-          firstWavePoemText: BLAKE_OPENING_WAVE,
-          firstWaveFontSize: 8.2,
-          firstWaveSlowdown: 1.25,
-          enableClickTrigger: true,
+          verseCycleMode: 'sequential',
+          poeticWaveFontSize: 8.4,
+          poeticWaveEdgeFadePx: 88,
+          poeticWaveArcFeatherPct: 18,
+          enableTouchTrigger: true,
           enableScrollTrigger: true,
           ignoreInteractiveTargets: true,
+          reducedMotionStaticVerse: true,
         }}
       />
 
