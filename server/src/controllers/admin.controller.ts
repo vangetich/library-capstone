@@ -1,7 +1,7 @@
 // server/src/controllers/admin.controller.ts
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { Role } from '@prisma/client';
+import { MembershipStatus, Role } from '@prisma/client';
 import { adminService } from '../services/admin.service';
 import { enrichmentService } from '../services/enrichment.service';
 import { analyticsService } from '../services/analytics.service';
@@ -173,6 +173,22 @@ export class AdminController {
       const { status, note } = settleFineSchema.parse(req.body);
       const fine = await fineService.settleFine(req.params.id, status, note);
       res.status(200).json({ fine });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateUserMembership(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const schema = z.object({
+        status: z.nativeEnum(MembershipStatus).optional(),
+        extendTrialDays: z.number().int().min(1).max(90).optional(),
+        resetPinLockout: z.boolean().optional(),
+      });
+      const validated = schema.parse(req.body);
+      const { membershipService } = await import('../services/membership.service');
+      const user = await membershipService.adminUpdateMembership(req.params.id, validated);
+      res.status(200).json({ user });
     } catch (error) {
       next(error);
     }

@@ -1,13 +1,22 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { MembershipStatus, PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
+import {
+  computeMembershipSummary,
+  computeTrialEndsAt,
+  generatePermanentPin,
+  MembershipService,
+  ONE_TIME_MEMBERSHIP_FEE_CENTS,
+  validatePermanentPin,
+} from './membership.service';
 
 export interface RegisterInput {
   name: string;
   email: string;
   password: string;
+  pin?: string;
 }
 
 export interface LoginInput {
@@ -15,14 +24,32 @@ export interface LoginInput {
   password: string;
 }
 
+export interface LoginWithPinInput {
+  memberId: string;
+  pin: string;
+}
+
+export interface AuthUserPayload {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  memberId: string | null;
+  hasPermanentPin: boolean;
+  pinSetAt: Date | null;
+  membershipStatus: MembershipStatus;
+  trialStartedAt: Date | null;
+  trialEndsAt: Date | null;
+  trialDaysRemaining: number;
+  membershipPaidAt: Date | null;
+  membershipFeeCents: number;
+  canBorrowOrBook: boolean;
+}
+
 export interface AuthResponse {
   token: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    role: Role;
-  };
+  user: AuthUserPayload;
+  issuedPin?: string;
 }
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-prod';
@@ -35,8 +62,35 @@ function generateToken(payload: { userId: string; email: string; role: Role }): 
   });
 }
 
+function toAuthUserPayload(user: {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  memberId?: string | null;
+  pinHash?: string | null;
+  pinSetAt?: Date | null;
+  membershipStatus?: MembershipStatus;
+  trialStartedAt?: Date | null;
+  trialEndsAt?: Date | null;
+  membershipPaidAt?: Date | null;
+  membershipFeeCents?: number;
+}): AuthUserPayload {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    ...computeMembershipSummary(user),
+  };
+}
+
 export class AuthService {
-  constructor(private prisma: PrismaClient = defaultPrisma) {}
+  private membership: MembershipService;
+
+  constructor(private prisma: PrismaClient = defaultPrisma) {
+    this.membership = new MembershipService(prisma);
+  }
 
   async register(input: RegisterInput): Promise<AuthResponse> {
     const normalizedEmail = input.email.trim().toLowerCase();
@@ -49,7 +103,17 @@ export class AuthService {
       throw new AppError('An account with this email already exists', 409);
     }
 
-    const hashedPassword = await bcrypt.hash(input.password, SALT_ROUNDS);
+    const rawPin = input.pin?.trim() || generatePermanentPin();
+    validatePermanentPin(rawPin);
+
+    const [hashedPassword, hashedPin, memberId] = await Promise.all([
+      bcrypt.hash(input.password, SALT_ROUNDS),
+      bcrypt.hash(rawPin, SALT_ROUNDS),
+      this.membership.createUniqueMemberId(),
+    ]);
+
+    const now = new Date();
+    const trialEndsAt = computeTrialEndsAt(now);
 
     const user = await this.prisma.user.create({
       data: {
@@ -57,6 +121,13 @@ export class AuthService {
         email: normalizedEmail,
         password: hashedPassword,
         role: Role.USER,
+        memberId,
+        pinHash: hashedPin,
+        pinSetAt: now,
+        membershipStatus: MembershipStatus.TRIAL,
+        trialStartedAt: now,
+        trialEndsAt,
+        membershipFeeCents: ONE_TIME_MEMBERSHIP_FEE_CENTS,
       },
     });
 
@@ -68,12 +139,8 @@ export class AuthService {
 
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: toAuthUserPayload(user),
+      issuedPin: input.pin ? undefined : rawPin,
     };
   }
 
@@ -102,12 +169,37 @@ export class AuthService {
 
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: toAuthUserPayload(user),
+    };
+  }
+
+  async loginWithPin(input: LoginWithPinInput): Promise<AuthResponse> {
+    const normalizedMemberId = input.memberId.trim().toUpperCase();
+    const cleanPin = input.pin.trim();
+
+    if (!normalizedMemberId || !/^\d{6}$/.test(cleanPin)) {
+      throw new AppError('Valid Library Member ID and 6-digit permanent PIN are required', 400);
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { memberId: normalizedMemberId },
+    });
+
+    if (!user) {
+      throw new AppError('Invalid Member ID or permanent PIN', 401);
+    }
+
+    await this.membership.verifyPinOrThrow(user, cleanPin);
+
+    const token = generateToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+    });
+
+    return {
+      token,
+      user: toAuthUserPayload(user),
     };
   }
 
@@ -119,6 +211,14 @@ export class AuthService {
         name: true,
         email: true,
         role: true,
+        memberId: true,
+        pinHash: true,
+        pinSetAt: true,
+        membershipStatus: true,
+        trialStartedAt: true,
+        trialEndsAt: true,
+        membershipPaidAt: true,
+        membershipFeeCents: true,
         createdAt: true,
       },
     });
@@ -127,7 +227,10 @@ export class AuthService {
       throw new AppError('User not found', 404);
     }
 
-    return user;
+    return {
+      ...toAuthUserPayload(user),
+      createdAt: user.createdAt,
+    };
   }
 }
 

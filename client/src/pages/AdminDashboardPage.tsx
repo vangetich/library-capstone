@@ -533,6 +533,20 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleMembershipUpdate = async (
+    targetId: string,
+    payload: { status?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'SUSPENDED'; extendTrialDays?: number; resetPinLockout?: boolean },
+    successMessage: string
+  ) => {
+    try {
+      await api.patch(`/admin/users/${targetId}/membership`, payload);
+      toast.success(successMessage);
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to update membership');
+    }
+  };
+
   const handleSettleFine = async (fineId: string, status: 'PAID' | 'WAIVED') => {
     try {
       await api.patch(`/admin/fines/${fineId}/settle`, { status });
@@ -1611,9 +1625,10 @@ export const AdminDashboardPage: React.FC = () => {
                   <thead className="border-b border-[var(--hairline-rule)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
                     <tr>
                       <th className="py-3.5 pr-4 font-medium">Patron</th>
-                      <th className="px-4 py-3.5 font-medium">Email</th>
+                      <th className="px-4 py-3.5 font-medium">Member ID</th>
+                      <th className="px-4 py-3.5 font-medium">Membership</th>
                       <th className="px-4 py-3.5 font-medium">Role</th>
-                      <th className="py-3.5 pl-4 text-right font-medium">Role Control</th>
+                      <th className="py-3.5 pl-4 text-right font-medium">Controls</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--hairline-rule)]">
@@ -1622,11 +1637,25 @@ export const AdminDashboardPage: React.FC = () => {
                         key={u.id}
                         className="group min-h-[54px] transition-colors duration-150 hover:bg-[var(--canvas-secondary)]"
                       >
-                        <td className="py-3.5 pr-4 font-sans font-medium text-[var(--ink-primary)]">
-                          {u.name}
+                        <td className="py-3.5 pr-4">
+                          <div className="font-sans font-medium text-[var(--ink-primary)]">{u.name}</div>
+                          <div className="font-mono text-[11px] text-[var(--ink-secondary)]">{u.email}</div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs text-[var(--ink-secondary)]">
-                          {u.email}
+                        <td className="px-4 py-3.5 font-mono text-xs tracking-[0.06em] text-[var(--ink-primary)]">
+                          {u.memberId || '—'}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={`inline-flex items-center border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                              u.membershipStatus === 'ACTIVE'
+                                ? 'border-[var(--accent-olive)] text-[var(--accent-olive)]'
+                                : u.membershipStatus === 'TRIAL'
+                                ? 'border-[var(--accent-ochre)] text-[var(--accent-ochre)]'
+                                : 'border-[var(--oxblood)] text-[var(--oxblood)]'
+                            }`}
+                          >
+                            {u.membershipStatus || 'TRIAL'}
+                          </span>
                         </td>
                         <td className="px-4 py-3.5">
                           <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-primary)]">
@@ -1642,27 +1671,73 @@ export const AdminDashboardPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3.5 pl-4 text-right">
-                          {u.id !== currentUser?.id ? (
-                            <FormField
-                              label={`Role for ${u.name}`}
-                              htmlFor={`role-${u.id}`}
-                              srOnlyLabel
-                              className="ml-auto w-36"
-                            >
-                              <Select
-                                id={`role-${u.id}`}
-                                value={u.role}
-                                onChange={(e) => handleRoleChange(u.id, e.target.value as Role)}
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {u.membershipStatus !== 'ACTIVE' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleMembershipUpdate(u.id, { status: 'ACTIVE' }, `${u.name} activated`)
+                                }
+                                className="swiss-btn-ghost h-8 border-[var(--accent-olive)] px-2.5 text-[10px] text-[var(--accent-olive)]"
                               >
-                                <option value="USER">USER</option>
-                                <option value="ADMIN">ADMIN</option>
-                              </Select>
-                            </FormField>
-                          ) : (
-                            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]/70">
-                              Current Session
-                            </span>
-                          )}
+                                Activate
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleMembershipUpdate(
+                                  u.id,
+                                  { extendTrialDays: 14 },
+                                  `Extended ${u.name} trial by 14 days`
+                                )
+                              }
+                              className="swiss-btn-ghost h-8 px-2.5 text-[10px]"
+                            >
+                              +14d Trial
+                            </button>
+                            {u.id !== currentUser?.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleMembershipUpdate(
+                                      u.id,
+                                      {
+                                        status:
+                                          u.membershipStatus === 'SUSPENDED' ? 'TRIAL' : 'SUSPENDED',
+                                      },
+                                      u.membershipStatus === 'SUSPENDED'
+                                        ? `${u.name} reinstated`
+                                        : `${u.name} suspended`
+                                    )
+                                  }
+                                  className="swiss-btn-ghost h-8 border-[var(--oxblood)] px-2.5 text-[10px] text-[var(--oxblood)]"
+                                >
+                                  {u.membershipStatus === 'SUSPENDED' ? 'Reinstate' : 'Suspend'}
+                                </button>
+                                <FormField
+                                  label={`Role for ${u.name}`}
+                                  htmlFor={`role-${u.id}`}
+                                  srOnlyLabel
+                                  className="w-28"
+                                >
+                                  <Select
+                                    id={`role-${u.id}`}
+                                    value={u.role}
+                                    onChange={(e) => handleRoleChange(u.id, e.target.value as Role)}
+                                  >
+                                    <option value="USER">USER</option>
+                                    <option value="ADMIN">ADMIN</option>
+                                  </Select>
+                                </FormField>
+                              </>
+                            ) : (
+                              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]/70">
+                                Current Session
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

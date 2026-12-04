@@ -37,12 +37,38 @@ enum FineStatus {
   WAIVED
 }
 
+enum MembershipStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
 model User {
-  id             String          @id @default(cuid())
-  name           String
-  email          String          @unique
-  password       String
-  role           Role            @default(USER)
+  id                  String               @id @default(cuid())
+  name                String
+  email               String               @unique
+  password            String
+  role                Role                 @default(USER)
+
+  memberId            String?              @unique
+  pinHash             String?
+  pinSetAt            DateTime?
+  failedPinAttempts   Int                  @default(0)
+  pinLockedUntil      DateTime?
+  membershipStatus    MembershipStatus     @default(TRIAL)
+  trialStartedAt      DateTime             @default(now())
+  trialEndsAt         DateTime?
+  membershipPaidAt    DateTime?
+  membershipFeeCents  Int                  @default(1500)
+  membershipPayments  MembershipPayment[]
 
   readingLists   ReadingList[]
   borrowRequests BorrowRequest[]
@@ -501,4 +527,22 @@ model SuggestionMessage {
   createdAt    DateTime         @default(now())
 
   @@index([suggestionId])
+}
+
+model MembershipPayment {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  amountCents     Int
+  currency        String        @default("USD")
+  status          PaymentStatus @default(COMPLETED)
+  paymentMethod   String
+  cardLast4       String?
+  receiptNumber   String        @unique
+  idempotencyKey  String?       @unique
+  paidAt          DateTime      @default(now())
+  createdAt       DateTime      @default(now())
+
+  @@index([userId])
 }

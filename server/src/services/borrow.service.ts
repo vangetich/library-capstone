@@ -4,6 +4,7 @@ import { AppError } from '../middleware/error.middleware';
 import { GamificationService, gamificationService } from './gamification.service';
 import { WaitlistService, waitlistService } from './waitlist.service';
 import { FineService, fineService } from './fine.service';
+import { MembershipService } from './membership.service';
 
 export const MAX_RENEWALS = 2;
 export const RENEWAL_EXTENSION_DAYS = 7;
@@ -26,6 +27,7 @@ export class BorrowService {
   private gamification?: GamificationService;
   private waitlist?: WaitlistService;
   private fines?: FineService;
+  private membership: MembershipService;
 
   constructor(
     private prisma: PrismaClient = defaultPrisma,
@@ -36,9 +38,11 @@ export class BorrowService {
     this.gamification = gamification ?? (prisma === defaultPrisma ? gamificationService : undefined);
     this.waitlist = waitlist ?? (prisma === defaultPrisma ? waitlistService : undefined);
     this.fines = fines ?? (prisma === defaultPrisma ? fineService : undefined);
+    this.membership = new MembershipService(prisma);
   }
 
   async createRequest(userId: string, bookId: string) {
+    await this.membership.ensureActiveMembership(userId);
     const book = await this.prisma.book.findUnique({ where: { id: bookId } });
     if (!book) {
       throw new AppError('Book not found', 404);

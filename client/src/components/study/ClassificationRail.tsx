@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUpRight, Plus, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowUpRight, Plus, User as UserIcon, X } from 'lucide-react';
 import { StudyFolio } from '../../types/classical';
 
 export type TraditionFilterKey =
@@ -32,7 +32,9 @@ interface ClassificationRailProps {
     wishlist: number;
   };
   isAuthenticated: boolean;
+  userName?: string | null;
   isAdmin: boolean;
+  onAcquireClick?: () => void;
   onLogout?: () => void;
 }
 
@@ -58,9 +60,12 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
   onDeleteFolio,
   counts,
   isAuthenticated,
+  userName,
   isAdmin,
+  onAcquireClick,
   onLogout,
 }) => {
+  const navigate = useNavigate();
   const [showNewFolioForm, setShowNewFolioForm] = useState(false);
   const [newFolioName, setNewFolioName] = useState('');
   const [creatingFolio, setCreatingFolio] = useState(false);
@@ -278,6 +283,67 @@ export const ClassificationRail: React.FC<ClassificationRailProps> = ({
             )}
           </ul>
         </div>
+      </div>
+
+      {/* Mobile Quick Actions (New Entry + Sign In / Account) */}
+      <div className="mb-5 space-y-2 border-b border-stone-300/80 pb-4 md:hidden dark:border-obsidian-border">
+        {onAcquireClick && (
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onAcquireClick();
+            }}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 border border-ink bg-ink px-3 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-canvas dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-obsidian"
+          >
+            <Plus strokeWidth={1.5} className="h-4 w-4" />
+            <span>{isAdmin ? 'Acquire / Entry' : 'New Entry'}</span>
+          </button>
+        )}
+
+        {isAuthenticated ? (
+          <div className="flex flex-col gap-2">
+            {userName && (
+              <button
+                type="button"
+                onClick={() => {
+                  onCloseMobile();
+                  navigate('/scholar');
+                }}
+                className="inline-flex min-h-[44px] w-full items-center justify-between border border-stone-300/80 px-3 font-mono text-[11px] uppercase tracking-[0.1em] text-ink dark:border-obsidian-border dark:text-[#F2EFE9]"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <UserIcon strokeWidth={1.5} className="h-4 w-4 text-accent dark:text-accent-dark" />
+                  <span className="truncate">{userName}</span>
+                </span>
+                <ArrowUpRight strokeWidth={1.25} className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile();
+                navigate('/login');
+              }}
+              className="swiss-btn-ghost min-h-[44px] text-[11px]"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile();
+                navigate('/register');
+              }}
+              className="athena-btn-primary min-h-[44px] text-[11px]"
+            >
+              Join
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Bottom Session Link */}

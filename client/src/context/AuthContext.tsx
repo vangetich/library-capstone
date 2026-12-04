@@ -7,7 +7,13 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  loginWithPin: (memberId: string, pin: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    pin?: string
+  ) => Promise<{ user: User; issuedPin?: string }>;
   logout: () => void;
   refreshSession: () => Promise<boolean>;
   isAdmin: boolean;
@@ -54,13 +60,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(loggedInUser);
   };
 
-  const register = async (name: string, email: string, password: string) => {
-    const res = await api.post('/auth/register', { name, email, password });
-    const { token: newToken, user: createdUser } = res.data;
+  const loginWithPin = async (memberId: string, pin: string) => {
+    const res = await api.post('/auth/login-pin', { memberId, pin });
+    const { token: newToken, user: loggedInUser } = res.data;
+    localStorage.setItem('library_token', newToken);
+    localStorage.setItem('library_user', JSON.stringify(loggedInUser));
+    setToken(newToken);
+    setUser(loggedInUser);
+  };
+
+  const register = async (name: string, email: string, password: string, pin?: string) => {
+    const res = await api.post('/auth/register', { name, email, password, ...(pin ? { pin } : {}) });
+    const { token: newToken, user: createdUser, issuedPin } = res.data;
     localStorage.setItem('library_token', newToken);
     localStorage.setItem('library_user', JSON.stringify(createdUser));
     setToken(newToken);
     setUser(createdUser);
+    return { user: createdUser as User, issuedPin: issuedPin as string | undefined };
   };
 
   const logout = () => {
@@ -97,6 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         loading,
         login,
+        loginWithPin,
         register,
         logout,
         refreshSession,

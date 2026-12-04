@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role, MembershipStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../src/services/auth.service';
@@ -27,6 +27,16 @@ describe('AuthService (Unit Tests with Mocked Prisma)', () => {
         email: data.email,
         password: data.password,
         role: Role.USER,
+        memberId: data.memberId,
+        pinHash: data.pinHash,
+        pinSetAt: data.pinSetAt,
+        failedPinAttempts: 0,
+        pinLockedUntil: null,
+        membershipStatus: data.membershipStatus ?? MembershipStatus.TRIAL,
+        trialStartedAt: data.trialStartedAt ?? new Date(),
+        trialEndsAt: data.trialEndsAt ?? new Date(Date.now() + 14 * 86400000),
+        membershipPaidAt: null,
+        membershipFeeCents: data.membershipFeeCents ?? 1500,
         createdAt: new Date(),
         updatedAt: new Date(),
       }));
@@ -48,14 +58,21 @@ describe('AuthService (Unit Tests with Mocked Prisma)', () => {
       const isMatch = await bcrypt.compare('Password123!', createCallArg.data.password);
       expect(isMatch).toBe(true);
 
-      // Verifies safe response payload & valid JWT
-      expect(result.user).toEqual({
+      // Verifies Member ID, 14-day trial, permanent PIN hash, and safe payload
+      expect(result.user).toMatchObject({
         id: 'user_123',
         name: 'Jane Doe',
         email: 'jane@library.com',
         role: Role.USER,
+        hasPermanentPin: true,
+        membershipStatus: MembershipStatus.TRIAL,
+        trialDaysRemaining: 14,
+        canBorrowOrBook: true,
       });
+      expect(result.user.memberId).toMatch(/^ATH-\d{4}-\d{6}$/);
+      expect(result.issuedPin).toMatch(/^\d{6}$/);
       expect((result.user as any).password).toBeUndefined();
+      expect((result.user as any).pinHash).toBeUndefined();
       expect(typeof result.token).toBe('string');
 
       const decoded = jwt.decode(result.token) as any;
@@ -108,7 +125,7 @@ describe('AuthService (Unit Tests with Mocked Prisma)', () => {
         password: 'SecretPass1!',
       });
 
-      expect(result.user).toEqual({
+      expect(result.user).toMatchObject({
         id: 'admin_1',
         name: 'Library Admin',
         email: 'admin@library.com',

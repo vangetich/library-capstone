@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Award,
   BookOpen,
@@ -15,6 +15,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { MembershipPanel } from '../components/membership/MembershipPanel';
 
 interface ScholarDashboardData {
   gamification: {
@@ -128,6 +129,7 @@ interface RecommendationItem {
 
 export const ScholarHubPage: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<ScholarDashboardData | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
@@ -367,6 +369,9 @@ export const ScholarHubPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Library Credential, 14-Day Trial & One-Time Membership Settlement */}
+      <MembershipPanel />
+
       {/* 02 / CURRENT READING & PROGRESS TRACKING */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--hairline-rule)] pb-3">
@@ -378,12 +383,13 @@ export const ScholarHubPage: React.FC = () => {
               Current Reading Desk
             </h2>
           </div>
-          <Link
-            to="/app"
-            className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent-olive)] hover:text-[var(--ink-primary)]"
+          <button
+            type="button"
+            onClick={() => navigate('/app')}
+            className="athena-btn-primary h-9 px-4 text-[10px]"
           >
-            OPEN PRECISION STUDY →
-          </Link>
+            Study Classic Library Session →
+          </button>
         </div>
 
         {currentReading.length === 0 ? (

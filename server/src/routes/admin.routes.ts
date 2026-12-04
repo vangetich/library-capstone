@@ -29,6 +29,9 @@ router.get('/users', (req, res, next) => adminController.getUsers(req, res, next
 router.patch('/users/:id/role', (req, res, next) =>
   adminController.updateUserRole(req, res, next)
 );
+router.patch('/users/:id/membership', (req, res, next) =>
+  adminController.updateUserMembership(req, res, next)
+);
 
 // Library Analytics & Overdue Fine Management
 router.get('/analytics', (req, res, next) => adminController.getAnalytics(req, res, next));

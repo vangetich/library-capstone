@@ -2,6 +2,7 @@ import { PrismaClient, BookingStatus, Role } from '@prisma/client';
 import { prisma as defaultPrisma } from '../lib/prisma';
 import { AppError } from '../middleware/error.middleware';
 import { GamificationService, gamificationService } from './gamification.service';
+import { MembershipService } from './membership.service';
 
 export interface CreateBookingInput {
   userId: string;
@@ -13,12 +14,15 @@ export interface CreateBookingInput {
 
 export class BookingService {
   private gamification?: GamificationService;
+  private membership: MembershipService;
 
   constructor(private prisma: PrismaClient = defaultPrisma, gamification?: GamificationService) {
     this.gamification = gamification ?? (prisma === defaultPrisma ? gamificationService : undefined);
+    this.membership = new MembershipService(prisma);
   }
 
   async createBooking(input: CreateBookingInput) {
+    await this.membership.ensureActiveMembership(input.userId);
     const bookingDate = new Date(input.bookingDate);
     const startTime = new Date(input.startTime);
     const endTime = new Date(input.endTime);

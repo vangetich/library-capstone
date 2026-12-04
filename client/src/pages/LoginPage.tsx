@@ -1,18 +1,28 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { BookOpen, AlertCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertCircle, BookOpen, IdCard, KeyRound, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { FormField, Input, extractFieldErrors } from '../components/ui/FormControls';
 
+type LoginMode = 'email' | 'memberId';
+
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, loginWithPin } = useAuth();
   const navigate = useNavigate();
 
+  const [mode, setMode] = useState<LoginMode>('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [memberId, setMemberId] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+    memberId?: string;
+    pin?: string;
+  }>({});
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,9 +30,17 @@ export const LoginPage: React.FC = () => {
     setError('');
     setFieldErrors({});
 
-    const nextErrors: { email?: string; password?: string } = {};
-    if (!email.trim()) nextErrors.email = 'Please enter your email address.';
-    if (!password) nextErrors.password = 'Please enter your password.';
+    const nextErrors: typeof fieldErrors = {};
+    if (mode === 'email') {
+      if (!email.trim()) nextErrors.email = 'Please enter your email address.';
+      if (!password) nextErrors.password = 'Please enter your password.';
+    } else {
+      if (!memberId.trim()) nextErrors.memberId = 'Please enter your Library Member ID.';
+      if (!/^\d{6}$/.test(pin.trim())) {
+        nextErrors.pin = 'Permanent PIN must be exactly 6 digits.';
+      }
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       return;
@@ -31,7 +49,11 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
 
     try {
-      await login(email, password);
+      if (mode === 'email') {
+        await login(email, password);
+      } else {
+        await loginWithPin(memberId, pin);
+      }
       toast.success('Welcome back!');
       navigate('/catalog', { replace: true });
     } catch (err: any) {
@@ -46,6 +68,17 @@ export const LoginPage: React.FC = () => {
   const fillDemo = (role: 'USER' | 'ADMIN') => {
     setError('');
     setFieldErrors({});
+    if (mode === 'memberId') {
+      if (role === 'ADMIN') {
+        setMemberId('ATH-2026-000001');
+        setPin('135790');
+      } else {
+        setMemberId('ATH-2026-100201');
+        setPin('246810');
+      }
+      return;
+    }
+
     if (role === 'ADMIN') {
       setEmail('admin@library.com');
       setPassword('Admin123!');
@@ -66,8 +99,52 @@ export const LoginPage: React.FC = () => {
             Sign in to AthenaLib
           </h1>
           <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-            Access your reading list, book borrows, and study spaces
+            Use your Email or Library Member ID &amp; Permanent PIN
           </p>
+        </div>
+
+        {/* Mode Switcher */}
+        <div
+          role="tablist"
+          aria-label="Sign in method"
+          className="mb-5 grid grid-cols-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'email'}
+            onClick={() => {
+              setMode('email');
+              setError('');
+              setFieldErrors({});
+            }}
+            className={`inline-flex h-8 items-center justify-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] transition-colors ${
+              mode === 'email'
+                ? 'bg-[var(--ink-primary)] text-[var(--canvas-primary)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <Mail strokeWidth={1.25} className="h-3.5 w-3.5" />
+            Email
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'memberId'}
+            onClick={() => {
+              setMode('memberId');
+              setError('');
+              setFieldErrors({});
+            }}
+            className={`inline-flex h-8 items-center justify-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] transition-colors ${
+              mode === 'memberId'
+                ? 'bg-[var(--ink-primary)] text-[var(--canvas-primary)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <IdCard strokeWidth={1.25} className="h-3.5 w-3.5" />
+            ID &amp; PIN
+          </button>
         </div>
 
         {error && (
@@ -78,35 +155,86 @@ export const LoginPage: React.FC = () => {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <FormField label="Email Address" htmlFor="email" error={fieldErrors.email}>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              hasError={Boolean(fieldErrors.email)}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, email: undefined }));
-              }}
-              placeholder="user@library.com"
-            />
-          </FormField>
+          {mode === 'email' ? (
+            <>
+              <FormField label="Email Address" htmlFor="email" error={fieldErrors.email}>
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  hasError={Boolean(fieldErrors.email)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
+                  placeholder="user@library.com"
+                />
+              </FormField>
 
-          <FormField label="Password" htmlFor="password" error={fieldErrors.password}>
-            <Input
-              id="password"
-              type="password"
-              required
-              value={password}
-              hasError={Boolean(fieldErrors.password)}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, password: undefined }));
-              }}
-              placeholder="••••••••"
-            />
-          </FormField>
+              <FormField label="Password" htmlFor="password" error={fieldErrors.password}>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  hasError={Boolean(fieldErrors.password)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
+                  placeholder="••••••••"
+                />
+              </FormField>
+            </>
+          ) : (
+            <>
+              <FormField label="Library Member ID" htmlFor="memberId" error={fieldErrors.memberId}>
+                <Input
+                  id="memberId"
+                  type="text"
+                  required
+                  value={memberId}
+                  hasError={Boolean(fieldErrors.memberId)}
+                  onChange={(e) => {
+                    setMemberId(e.target.value.toUpperCase());
+                    setFieldErrors((prev) => ({ ...prev, memberId: undefined }));
+                  }}
+                  placeholder="ATH-2026-100201"
+                  className="font-mono uppercase tracking-[0.08em]"
+                />
+              </FormField>
+
+              <FormField
+                label="Permanent 6-Digit PIN"
+                htmlFor="login-pin"
+                error={fieldErrors.pin}
+              >
+                <div className="relative">
+                  <KeyRound
+                    strokeWidth={1.25}
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-secondary)]"
+                  />
+                  <Input
+                    id="login-pin"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={pin}
+                    hasError={Boolean(fieldErrors.pin)}
+                    onChange={(e) => {
+                      const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setPin(digitsOnly);
+                      setFieldErrors((prev) => ({ ...prev, pin: undefined }));
+                    }}
+                    placeholder="••••••"
+                    className="pl-9 font-mono tracking-[0.2em]"
+                  />
+                </div>
+              </FormField>
+            </>
+          )}
 
           <button
             type="submit"

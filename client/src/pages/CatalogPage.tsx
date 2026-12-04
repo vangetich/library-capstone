@@ -122,6 +122,9 @@ export const CatalogPage: React.FC = () => {
   }, [user]);
 
   useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+
     const timer = setTimeout(async () => {
       if (books.length === 0) {
         setLoading(true);
@@ -150,9 +153,11 @@ export const CatalogPage: React.FC = () => {
         };
 
         const [booksRes, filtersRes] = await Promise.all([
-          api.get('/books', { params: bookParams }),
-          api.get('/books/filters', { params: filterParams }),
+          api.get('/books', { params: bookParams, signal: controller.signal }),
+          api.get('/books/filters', { params: filterParams, signal: controller.signal }),
         ]);
+
+        if (cancelled) return;
 
         const nextBooks: Book[] = booksRes.data.books || [];
         const nextPagination: PaginationMeta = booksRes.data.pagination || {
@@ -179,15 +184,22 @@ export const CatalogPage: React.FC = () => {
           filtersRes.data.facets?.literaryTraditions ||
             (filtersRes.data.literaryTraditions || []).map((v: string) => ({ value: v, count: 0 }))
         );
-      } catch {
+      } catch (err: any) {
+        if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
         toast.error('Failed to load catalog');
       } finally {
-        setLoading(false);
-        setFetchingPage(false);
+        if (!cancelled) {
+          setLoading(false);
+          setFetchingPage(false);
+        }
       }
-    }, 180);
+    }, 200);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [
     search,
     selectedCategory,

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Book, BookSuggestion, SuggestionStatus } from '../types';
@@ -17,7 +17,11 @@ import {
 } from '../components/study/ClassificationRail';
 import { EditionInspector, InspectorTab } from '../components/study/EditionInspector';
 import { AcquireEntryDrawer } from '../components/study/AcquireEntryDrawer';
-import { FormField, Select } from '../components/ui/FormControls';
+import { SearchableFilterDropdown } from '../components/study/SearchableFilterDropdown';
+import { CatalogSortKey, SortControl } from '../components/study/SortControl';
+import { CatalogViewMode, ViewToggle } from '../components/study/ViewToggle';
+import { ActiveFilterChips, FilterChipItem } from '../components/study/ActiveFilterChips';
+import { MobileFilterDrawer } from '../components/study/MobileFilterDrawer';
 import { BookEntryDraft, createEmptyBookEntryDraft } from '../utils/catalogAiAssistant';
 
 interface FacetOption {
@@ -28,6 +32,7 @@ interface FacetOption {
 const PAGE_SIZE = 30;
 const STATUS_KEY = 'athena_scholarly_statuses';
 const PROGRESS_KEY = 'athena_scholarly_progress';
+const VIEW_MODE_KEY = 'athena_study_view_mode';
 const MARGINALIA_KEY = 'athena_scholarly_marginalia';
 const FOLIOS_KEY = 'athena_scholarly_folios';
 
@@ -120,7 +125,23 @@ export const PrecisionStudyPage: React.FC = () => {
   const [focusMarginaliaSignal, setFocusMarginaliaSignal] = useState(0);
   const [commandOpen, setCommandOpen] = useState(false);
 
-  const [viewMode, setViewMode] = useState<'LEDGER' | 'ARCHIVAL_CARDS'>('LEDGER');
+  const [viewMode, setViewMode] = useState<CatalogViewMode>(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_KEY);
+      return saved === 'ARCHIVAL_CARDS' ? 'ARCHIVAL_CARDS' : 'LEDGER';
+    } catch {
+      return 'LEDGER';
+    }
+  });
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, viewMode);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [viewMode]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [railOpen, setRailOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
@@ -842,8 +863,71 @@ export const PrecisionStudyPage: React.FC = () => {
     );
   };
 
+  const openAcquireDialog = () => {
+    if (!user) {
+      toast.error('Please sign in to submit an entry suggestion');
+      navigate('/login');
+      return;
+    }
+    setShowCancelAcquireConfirm(false);
+    setShowAcquireModal(true);
+  };
+
+  const filterChips: FilterChipItem[] = [];
+  if (selectedEra !== 'All') {
+    filterChips.push({
+      key: 'era',
+      label: `Era: ${selectedEra}`,
+      onRemove: () => setSelectedEra('All'),
+    });
+  }
+  if (selectedRegion !== 'All') {
+    filterChips.push({
+      key: 'region',
+      label: `Region: ${selectedRegion}`,
+      onRemove: () => setSelectedRegion('All'),
+    });
+  }
+  if (selectedTradition !== 'All') {
+    filterChips.push({
+      key: 'tradition',
+      label: `Tradition: ${selectedTradition}`,
+      onRemove: () => setSelectedTradition('All'),
+    });
+  }
+  if (bilingualOnly) {
+    filterChips.push({
+      key: 'bilingual',
+      label: 'Bilingual',
+      onRemove: () => setBilingualOnly(false),
+    });
+  }
+  if (search.trim()) {
+    filterChips.push({
+      key: 'search',
+      label: `Search: "${search.trim()}"`,
+      onRemove: () => setSearch(''),
+    });
+  }
+  if (activeFolio) {
+    filterChips.push({
+      key: 'folio',
+      label: `Folio: ${activeFolio.name}`,
+      onRemove: () => setSelectedFolioId(null),
+    });
+  }
+
+  const mobileFilterCount =
+    (selectedEra !== 'All' ? 1 : 0) +
+    (selectedRegion !== 'All' ? 1 : 0) +
+    (selectedTradition !== 'All' ? 1 : 0) +
+    (bilingualOnly ? 1 : 0);
+
   return (
     <div className="relative flex h-screen flex-col overflow-hidden bg-canvas text-ink dark:bg-obsidian dark:text-[#F2EFE9]">
+      <a href="#study-main-content" className="skip-link">
+        Skip to catalog workspace
+      </a>
       <AthenaBackdrop />
 
       <div className="relative z-10 flex h-full flex-col overflow-hidden">
@@ -857,6 +941,8 @@ export const PrecisionStudyPage: React.FC = () => {
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((prev) => !prev)}
           isAuthenticated={Boolean(user)}
+          userName={user?.name}
+          memberId={user?.memberId}
           isAdmin={isAdmin}
           onAcquireClick={() => {
             if (!user) {
@@ -894,77 +980,67 @@ export const PrecisionStudyPage: React.FC = () => {
               wishlist: savedBookIds.size,
             }}
             isAuthenticated={Boolean(user)}
+            userName={user?.name}
             isAdmin={isAdmin}
+            onAcquireClick={openAcquireDialog}
             onLogout={() => beginIntentionalLogout('/login')}
           />
 
           {/* Primary Catalog Viewport */}
-          <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-            {/* Faceted Controls Sub-Header */}
-            <div className="sticky top-0 z-20 border-b border-stone-300/80 bg-canvas/95 px-5 py-3 backdrop-blur-sm dark:border-obsidian-border dark:bg-obsidian/95">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-                  <FormField label="Era" htmlFor="studyEra">
-                    <Select
-                      id="studyEra"
-                      value={selectedEra}
-                      onChange={(e) => {
-                        setRailTradition('ALL');
-                        setSelectedEra(e.target.value);
-                      }}
-                    >
-                      <option value="All">All Eras</option>
-                      {eras.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.value} ({opt.count})
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
+          <main
+            id="study-main-content"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 flex-col overflow-y-auto pb-20 outline-none md:pb-0"
+          >
+            {/* Faceted Controls Sub-Header (Desktop & Tablet organized toolbar; Chips on all viewports) */}
+            <div className="sticky top-0 z-20 border-b border-stone-300/80 bg-canvas/95 px-3 py-2.5 backdrop-blur-sm md:px-5 md:py-3 dark:border-obsidian-border dark:bg-obsidian/95">
+              {/* Desktop (1280px+: single organized toolbar) & Tablet (768px-1279px: wraps cleanly) */}
+              <div className="hidden flex-wrap items-end justify-between gap-3 md:flex">
+                <div className="grid w-full grid-cols-3 gap-3 xl:w-auto xl:min-w-[540px] xl:flex-1">
+                  <SearchableFilterDropdown
+                    id="studyEra"
+                    label="Era"
+                    allLabel="All Eras"
+                    options={eras}
+                    value={selectedEra}
+                    onChange={(val) => {
+                      setRailTradition('ALL');
+                      setSelectedEra(val);
+                    }}
+                  />
 
-                  <FormField label="Region" htmlFor="studyRegion">
-                    <Select
-                      id="studyRegion"
-                      value={selectedRegion}
-                      onChange={(e) => {
-                        setRailTradition('ALL');
-                        setSelectedRegion(e.target.value);
-                      }}
-                    >
-                      <option value="All">All Regions</option>
-                      {regions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.value} ({opt.count})
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
+                  <SearchableFilterDropdown
+                    id="studyRegion"
+                    label="Region"
+                    allLabel="All Regions"
+                    options={regions}
+                    value={selectedRegion}
+                    onChange={(val) => {
+                      setRailTradition('ALL');
+                      setSelectedRegion(val);
+                    }}
+                  />
 
-                  <FormField label="Literary Tradition" htmlFor="studyTradition">
-                    <Select
-                      id="studyTradition"
-                      value={selectedTradition}
-                      onChange={(e) => {
-                        setRailTradition('ALL');
-                        setSelectedTradition(e.target.value);
-                      }}
-                    >
-                      <option value="All">All Traditions</option>
-                      {traditions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.value} ({opt.count})
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
+                  <SearchableFilterDropdown
+                    id="studyTradition"
+                    label="Literary Tradition"
+                    allLabel="All Traditions"
+                    options={traditions}
+                    value={selectedTradition}
+                    onChange={(val) => {
+                      setRailTradition('ALL');
+                      setSelectedTradition(val);
+                    }}
+                  />
                 </div>
 
-                {/* View Mode Switch + Bilingual + Sort + Reset */}
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Right-aligned Bilingual + Sort + View Mode */}
+                <div className="ml-auto flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    aria-pressed={bilingualOnly}
                     onClick={() => setBilingualOnly((prev) => !prev)}
-                    className={`swiss-index h-11 border px-3 transition-colors ${
+                    className={`swiss-index inline-flex h-10 items-center border px-3 transition-colors ${
                       bilingualOnly
                         ? 'border-accent bg-accent/15 text-accent dark:border-accent-dark dark:text-accent-dark'
                         : 'border-stone-300/80 text-ink-muted hover:text-ink dark:border-obsidian-border dark:text-[#9A958C]'
@@ -973,58 +1049,25 @@ export const PrecisionStudyPage: React.FC = () => {
                     BILINGUAL
                   </button>
 
-                  <div className="w-36">
-                    <Select
-                      aria-label="Sort catalog"
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as any)}
-                    >
-                      <option value="default">Sort: Recent</option>
-                      <option value="callNumber">Sort: Call No.</option>
-                      <option value="chronology">Sort: Chronology</option>
-                      <option value="author">Sort: Author</option>
-                    </Select>
-                  </div>
+                  <SortControl
+                    value={sortBy as CatalogSortKey}
+                    onChange={(val) => setSortBy(val)}
+                    className="w-40"
+                  />
 
-                  {hasFilters && (
-                    <button
-                      type="button"
-                      onClick={resetAllFilters}
-                      className="swiss-index inline-flex h-11 items-center border border-stone-300/80 px-3 text-accent hover:border-ink hover:text-ink dark:border-obsidian-border dark:text-accent-dark"
-                    >
-                      Reset
-                    </button>
-                  )}
-
-                  <div className="flex h-11 border border-stone-300/80 dark:border-obsidian-border">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('LEDGER')}
-                      className={`swiss-index px-3 transition-colors ${
-                        viewMode === 'LEDGER'
-                          ? 'bg-ink text-canvas dark:bg-[#F2EFE9] dark:text-obsidian'
-                          : 'text-ink-muted hover:text-ink dark:text-[#9A958C]'
-                      }`}
-                    >
-                      LEDGER
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('ARCHIVAL_CARDS')}
-                      className={`swiss-index border-l border-stone-300/80 px-3 transition-colors dark:border-obsidian-border ${
-                        viewMode === 'ARCHIVAL_CARDS'
-                          ? 'bg-ink text-canvas dark:bg-[#F2EFE9] dark:text-obsidian'
-                          : 'text-ink-muted hover:text-ink dark:text-[#9A958C]'
-                      }`}
-                    >
-                      CARDS
-                    </button>
-                  </div>
+                  <ViewToggle value={viewMode} onChange={setViewMode} />
                 </div>
               </div>
 
+              {/* Removable Filter Chips + Clear All Filters + Live Count Announcement */}
+              <ActiveFilterChips
+                chips={filterChips}
+                onClearAll={resetAllFilters}
+                resultCount={displayedBooks.length}
+              />
+
               {/* Text-Only Era Filter Strip with 1px Active Underline */}
-              <div className="mt-3 flex flex-wrap items-center gap-5 border-t border-stone-300/80 pt-2.5 dark:border-obsidian-border">
+              <div className="mt-2.5 hidden flex-wrap items-center gap-5 border-t border-stone-300/80 pt-2.5 md:flex dark:border-obsidian-border">
                 {ERA_STRIP.map((tab) => {
                   const active = selectedEra === tab.key;
                   return (
@@ -1421,6 +1464,54 @@ export const PrecisionStudyPage: React.FC = () => {
           </aside>
         </div>
       )}
+
+      {/* Mobile (<768px) Sticky Bottom Action Bar: [Filters] [Sort] [View] */}
+      <nav
+        aria-label="Mobile catalog controls"
+        className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-between gap-2 border-t border-stone-300 bg-canvas/95 px-3 py-2 backdrop-blur-md md:hidden dark:border-obsidian-border dark:bg-obsidian/95"
+      >
+        <button
+          type="button"
+          onClick={() => setMobileFilterOpen(true)}
+          aria-expanded={mobileFilterOpen}
+          aria-label="Open catalog filters"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 border border-stone-300/80 bg-canvas px-3 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink transition-colors hover:border-ink dark:border-obsidian-border dark:bg-obsidian dark:text-[#F2EFE9]"
+        >
+          <SlidersHorizontal strokeWidth={1.5} className="h-3.5 w-3.5" />
+          <span>Filters{mobileFilterCount > 0 ? ` (${mobileFilterCount})` : ''}</span>
+        </button>
+
+        <SortControl
+          value={sortBy as CatalogSortKey}
+          onChange={(val) => setSortBy(val)}
+          align="right"
+          dropDirection="up"
+          className="flex-1"
+        />
+
+        <ViewToggle value={viewMode} onChange={setViewMode} compact />
+      </nav>
+
+      {/* Mobile (<768px) Full-Height Slide-Out Filter Drawer */}
+      <MobileFilterDrawer
+        open={mobileFilterOpen}
+        onClose={() => setMobileFilterOpen(false)}
+        eras={eras}
+        regions={regions}
+        traditions={traditions}
+        selectedEra={selectedEra}
+        selectedRegion={selectedRegion}
+        selectedTradition={selectedTradition}
+        bilingualOnly={bilingualOnly}
+        onApply={({ era, region, tradition, bilingualOnly: nextBilingual }) => {
+          setRailTradition('ALL');
+          setSelectedEra(era);
+          setSelectedRegion(region);
+          setSelectedTradition(tradition);
+          setBilingualOnly(nextBilingual);
+        }}
+        onClearAll={resetAllFilters}
+      />
     </div>
   );
 };

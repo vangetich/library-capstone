@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PrismaClient, Role, BorrowStatus, BookingStatus } from '@prisma/client';
+import { PrismaClient, Role, BorrowStatus, BookingStatus, MembershipStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -25,38 +25,78 @@ async function main() {
   const saltRounds = 10;
   const adminPassword = await bcrypt.hash('Admin123!', saltRounds);
   const userPassword = await bcrypt.hash('User123!', saltRounds);
+  const adminPinHash = await bcrypt.hash('135790', saltRounds);
+  const userPinHash = await bcrypt.hash('246810', saltRounds);
+  const samPinHash = await bcrypt.hash('749201', saltRounds);
+  const now = new Date();
+  const trialEndsAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
   // 1. Seed Users (Admin + Demo Members)
   await prisma.user.upsert({
     where: { email: 'admin@library.com' },
-    update: {},
+    update: {
+      memberId: 'ATH-2026-000001',
+      pinHash: adminPinHash,
+      pinSetAt: now,
+      membershipStatus: MembershipStatus.ACTIVE,
+      membershipPaidAt: now,
+    },
     create: {
       name: 'Library Admin',
       email: 'admin@library.com',
       password: adminPassword,
       role: Role.ADMIN,
+      memberId: 'ATH-2026-000001',
+      pinHash: adminPinHash,
+      pinSetAt: now,
+      membershipStatus: MembershipStatus.ACTIVE,
+      membershipPaidAt: now,
     },
   });
 
   const demoUser = await prisma.user.upsert({
     where: { email: 'user@library.com' },
-    update: {},
+    update: {
+      memberId: 'ATH-2026-100201',
+      pinHash: userPinHash,
+      pinSetAt: now,
+      membershipStatus: MembershipStatus.TRIAL,
+      trialStartedAt: now,
+      trialEndsAt,
+    },
     create: {
       name: 'Alex Morgan',
       email: 'user@library.com',
       password: userPassword,
       role: Role.USER,
+      memberId: 'ATH-2026-100201',
+      pinHash: userPinHash,
+      pinSetAt: now,
+      membershipStatus: MembershipStatus.TRIAL,
+      trialStartedAt: now,
+      trialEndsAt,
     },
   });
 
   const secondUser = await prisma.user.upsert({
     where: { email: 'sam@library.com' },
-    update: {},
+    update: {
+      memberId: 'ATH-2026-100202',
+      pinHash: samPinHash,
+      pinSetAt: now,
+      membershipStatus: MembershipStatus.ACTIVE,
+      membershipPaidAt: now,
+    },
     create: {
       name: 'Sam Rivera',
       email: 'sam@library.com',
       password: userPassword,
       role: Role.USER,
+      memberId: 'ATH-2026-100202',
+      pinHash: samPinHash,
+      pinSetAt: now,
+      membershipStatus: MembershipStatus.ACTIVE,
+      membershipPaidAt: now,
     },
   });
 

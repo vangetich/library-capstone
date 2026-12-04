@@ -5,9 +5,17 @@ import { AppNavbar } from './AppNavbar';
 export const Layout: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink transition-colors duration-200 dark:bg-obsidian dark:text-[#F2EFE9]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <AppNavbar />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none sm:px-6 lg:px-8"
+      >
         <Outlet />
       </main>
 

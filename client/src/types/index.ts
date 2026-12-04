@@ -1,12 +1,36 @@
 export type Role = 'USER' | 'ADMIN';
 export type BorrowStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED';
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
+export type MembershipStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
 
 export interface User {
   id: string;
   name: string;
   email: string;
   role: Role;
+  memberId?: string | null;
+  hasPermanentPin?: boolean;
+  pinSetAt?: string | null;
+  membershipStatus?: MembershipStatus;
+  trialStartedAt?: string | null;
+  trialEndsAt?: string | null;
+  trialDaysRemaining?: number;
+  membershipPaidAt?: string | null;
+  membershipFeeCents?: number;
+  canBorrowOrBook?: boolean;
+}
+
+export interface MembershipPayment {
+  id: string;
+  userId: string;
+  amountCents: number;
+  currency: string;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+  paymentMethod: string;
+  cardLast4?: string | null;
+  receiptNumber: string;
+  paidAt: string;
+  createdAt: string;
 }
 
 export interface Book {

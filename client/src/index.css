@@ -55,9 +55,71 @@
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible {
-    outline: 1px solid var(--accent-olive);
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-olive);
     outline-offset: 2px;
+  }
+
+  /* WCAG 2.2 AA Skip Navigation Link */
+  .skip-link {
+    position: fixed;
+    top: -100px;
+    left: 1rem;
+    z-index: 100;
+    padding: 0.75rem 1.25rem;
+    background: var(--ink-primary);
+    color: var(--canvas-primary);
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    border: 2px solid var(--accent-olive);
+    transition: top 120ms ease-out;
+  }
+
+  .skip-link:focus {
+    top: 0.75rem;
+  }
+
+  /* Global Reduced Motion Compliance (WCAG 2.3.3) */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* High-Contrast & Forced-Colors Support */
+  @media (prefers-contrast: more) {
+    :root,
+    [data-theme="vellum"] {
+      --hairline-rule: #7A7469;
+      --ink-secondary: #3A3732;
+    }
+
+    .dark,
+    [data-theme="nocturne"] {
+      --hairline-rule: #5A6173;
+      --ink-secondary: #C6C1B8;
+    }
+  }
+
+  @media (forced-colors: active) {
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid Highlight;
+    }
   }
 }
 
