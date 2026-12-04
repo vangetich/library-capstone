@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { trackEvent } from '../utils/telemetry';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'AthenaLib — Classical Library & Study Platform',
@@ -35,6 +36,10 @@ export const RouteA11yManager: React.FC = () => {
     if (pathname !== '/app') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
+
+    // Privacy-first anonymized funnel & device/a11y telemetry (zero PII)
+    const normalizedRoute = pathname.startsWith('/books/') ? '/books' : pathname;
+    trackEvent('PAGE_VIEW', `page:${normalizedRoute}`);
   }, [pathname]);
 
   return (

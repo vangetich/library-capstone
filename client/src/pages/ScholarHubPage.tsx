@@ -32,6 +32,7 @@ import {
   ReadingRhythmHeatmap,
 } from '../components/scholar/ReadingRhythmHeatmap';
 import { MemberHandbookCard } from '../components/scholar/MemberHandbookCard';
+import { PersonalReadingInsights } from '../components/scholar/PersonalReadingInsights';
 
 interface ScholarDashboardData {
   gamification: {
@@ -474,6 +475,18 @@ export const ScholarHubPage: React.FC = () => {
         pagesReadThisMonth={stats.pagesReadThisMonth}
         streakDays={gamification.streakDays}
         userId={user?.id}
+      />
+
+      {/* Personal Reading Analytics: Pace Forecast, Archive Balance & Trial Momentum */}
+      <PersonalReadingInsights
+        pagesReadThisMonth={stats.pagesReadThisMonth}
+        streakDays={gamification.streakDays}
+        earnedBadgesCount={earnedBadgesCount}
+        booksExplored={stats.booksReading + stats.booksCompleted + stats.readingListCount}
+        currentReading={currentReading}
+        categoryBreakdown={categoryBreakdown}
+        membershipStatus={user?.membershipStatus}
+        trialDaysRemaining={user?.trialDaysRemaining}
       />
 
       {/* 02 / CURRENT READING & PROGRESS TRACKING */}

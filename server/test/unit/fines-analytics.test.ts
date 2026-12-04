@@ -7,6 +7,7 @@ import {
   DAILY_FINE_RATE_KES,
 } from '../../src/services/fine.service';
 import { AnalyticsService } from '../../src/services/analytics.service';
+import { sanitizeTelemetryQuery } from '../../src/services/telemetry.service';
 
 describe('FineService & AnalyticsService (Unit Tests)', () => {
   let prismaMock: DeepMockProxy<PrismaClient>;
@@ -150,6 +151,108 @@ describe('FineService & AnalyticsService (Unit Tests)', () => {
       expect(analytics.roomUtilization[0]).toMatchObject({
         roomName: 'Study Room A',
         totalHours: 4,
+      });
+      expect(analytics.range).toBe('6m');
+      expect(analytics.engagementComparison.breakdown.length).toBeGreaterThan(0);
+    });
+
+    it('sanitizes PII from search queries before recording privacy-first telemetry', () => {
+      expect(sanitizeTelemetryQuery('  African Art bob@example.com 482917  ')).toBe(
+        'african art [redacted-email] [redacted-num]'
+      );
+      expect(sanitizeTelemetryQuery('Benin Bronzes 1897')).toBe('benin bronzes 1897');
+    });
+
+    it('aggregates actionable reorder alerts, zero-result searches, and membership conversion', async () => {
+      prismaMock.book.count.mockResolvedValue(4650);
+      prismaMock.user.count.mockResolvedValue(20);
+      prismaMock.review.count.mockResolvedValue(10);
+      prismaMock.borrowRequest.findMany.mockResolvedValue([] as any);
+      prismaMock.booking.findMany.mockResolvedValue([] as any);
+      prismaMock.fine.findMany.mockResolvedValue([] as any);
+      prismaMock.book.findMany.mockResolvedValue([] as any);
+      prismaMock.book.groupBy.mockResolvedValue([] as any);
+      prismaMock.user.findMany.mockResolvedValue([
+        {
+          id: 'u1',
+          name: 'Active Member',
+          email: 'a@lib.com',
+          membershipStatus: 'ACTIVE',
+          trialEndsAt: null,
+          gamification: null,
+          _count: { borrowRequests: 1, reviews: 0, bookings: 0 },
+        },
+        {
+          id: 'u2',
+          name: 'Expiring Trial',
+          email: 'b@lib.com',
+          membershipStatus: 'TRIAL',
+          trialEndsAt: new Date(Date.now() + 2 * 86_400_000),
+          gamification: null,
+          _count: { borrowRequests: 0, reviews: 0, bookings: 0 },
+        },
+      ] as any);
+      prismaMock.waitlist.findMany.mockResolvedValue([
+        {
+          id: 'w1',
+          book: {
+            id: 'b_hot',
+            title: 'Kora Traditions',
+            author: 'Griot Ensemble',
+            category: 'African Music',
+            availableCopies: 0,
+            totalCopies: 1,
+          },
+        },
+        {
+          id: 'w2',
+          book: {
+            id: 'b_hot',
+            title: 'Kora Traditions',
+            author: 'Griot Ensemble',
+            category: 'African Music',
+            availableCopies: 0,
+            totalCopies: 1,
+          },
+        },
+      ] as any);
+      prismaMock.membershipPayment.findMany.mockResolvedValue([
+        { amountCents: 1500, paidAt: new Date() },
+      ] as any);
+      prismaMock.searchTelemetry.findMany.mockResolvedValue([
+        { query: 'rare kora tabs', resultCount: 0, filterFacet: 'category:African Music', clickedBook: false },
+        { query: 'benin bronze', resultCount: 14, filterFacet: 'category:African Art', clickedBook: true },
+      ] as any);
+      prismaMock.interactionEvent.findMany.mockResolvedValue([
+        { eventType: 'PAGE_VIEW', eventName: 'page:/catalog', deviceBucket: 'mobile', themeMode: 'nocturne', reducedMotion: true },
+      ] as any);
+
+      const analytics = await analyticsService.getLibraryAnalytics('30d');
+
+      expect(analytics.range).toBe('30d');
+      expect(analytics.actionableAlerts.reorderCandidates[0]).toMatchObject({
+        title: 'Kora Traditions',
+        waitlistCount: 2,
+        holdToCopyRatio: 2,
+      });
+      expect(analytics.actionableAlerts.zeroResultSearches[0]).toEqual({
+        query: 'rare kora tabs',
+        count: 1,
+      });
+      expect(analytics.actionableAlerts.expiringTrialsCount).toBe(1);
+      expect(analytics.membershipAnalytics).toMatchObject({
+        activeCount: 1,
+        trialCount: 1,
+        trialToPaidRatePct: 50,
+        totalRevenueUsd: 15,
+      });
+      expect(analytics.discoveryTelemetry).toMatchObject({
+        totalSearches: 2,
+        zeroResultCount: 1,
+        zeroResultRatePct: 50,
+        searchClickThroughRatePct: 50,
+        deviceProfiles: { mobile: 1, tablet: 0, desktop: 0 },
+        accessibilityProfiles: { darkModePct: 100, reducedMotionPct: 100 },
       });
     });
   });

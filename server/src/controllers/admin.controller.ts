@@ -150,9 +150,11 @@ export class AdminController {
     }
   }
 
-  async getAnalytics(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  async getAnalytics(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const analytics = await analyticsService.getLibraryAnalytics();
+      const rawRange = String(req.query.range || '6m');
+      const range = rawRange === '30d' || rawRange === '12m' ? rawRange : '6m';
+      const analytics = await analyticsService.getLibraryAnalytics(range);
       res.status(200).json(analytics);
     } catch (error) {
       next(error);

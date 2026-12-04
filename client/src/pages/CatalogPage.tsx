@@ -17,6 +17,7 @@ import { FormField, Input, Select } from '../components/ui/FormControls';
 import { SearchableFilterDropdown } from '../components/study/SearchableFilterDropdown';
 import { BookCover } from '../components/ui/BookCover';
 import { ErrorState } from '../components/ui/StateViews';
+import { trackEvent, trackSearch } from '../utils/telemetry';
 
 const FEATURED_COLLECTIONS = [
   { label: 'African Art', category: 'African Art' },
@@ -189,6 +190,19 @@ export const CatalogPage: React.FC = () => {
 
         setBooks(nextBooks);
         setPagination(nextPagination);
+
+        // Log anonymized search & discovery friction (zero-result queries, active facets)
+        if (search.trim().length >= 2) {
+          const activeFacet =
+            selectedCategory !== 'All'
+              ? `category:${selectedCategory}`
+              : selectedEra !== 'All'
+              ? `era:${selectedEra}`
+              : selectedRegion !== 'All'
+              ? `region:${selectedRegion}`
+              : undefined;
+          trackSearch(search.trim(), nextPagination.total, 'CATALOG', activeFacet);
+        }
         setCategories(filtersRes.data.categories || []);
         setEras(
           filtersRes.data.facets?.eras ||
@@ -240,6 +254,9 @@ export const CatalogPage: React.FC = () => {
   const handleCategoryChange = (cat: string) => {
     setSelectedCategory(cat);
     setPage(1);
+    if (cat !== 'All') {
+      trackEvent('FILTER_USE', `category:${cat}`);
+    }
   };
 
   const handlePageChange = (nextPage: number) => {

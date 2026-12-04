@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSessionGuard } from '../context/SessionGuardContext';
 import { FormField, Input, Select, Textarea, extractFieldErrors } from '../components/ui/FormControls';
 import {
+  AnalyticsRange,
   LibraryAnalyticsPanel,
   LibraryAnalyticsPayload,
 } from '../components/admin/LibraryAnalyticsPanel';
@@ -97,6 +98,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [coverage, setCoverage] = useState<MetadataCoverage | null>(null);
   const [analytics, setAnalytics] = useState<LibraryAnalyticsPayload | null>(null);
+  const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('6m');
   const [finesData, setFinesData] = useState<AdminFinesPayload | null>(null);
   const [suggestions, setSuggestions] = useState<BookSuggestion[]>([]);
   const [suggestionFilter, setSuggestionFilter] = useState<'ALL' | SuggestionStatus>('ALL');
@@ -194,7 +196,7 @@ export const AdminDashboardPage: React.FC = () => {
         api.get('/bookings'),
         api.get('/admin/users'),
         api.get('/admin/books/coverage').catch(() => ({ data: { coverage: null } })),
-        api.get('/admin/analytics').catch(() => ({ data: null })),
+        api.get('/admin/analytics', { params: { range: analyticsRange } }).catch(() => ({ data: null })),
         api.get('/admin/fines').catch(() => ({ data: null })),
         api.get('/admin/suggestions').catch(() => ({ data: { suggestions: [] } })),
       ]);
@@ -210,6 +212,16 @@ export const AdminDashboardPage: React.FC = () => {
       toast.error('Failed to load admin data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAnalyticsRangeChange = async (nextRange: AnalyticsRange) => {
+    setAnalyticsRange(nextRange);
+    try {
+      const res = await api.get('/admin/analytics', { params: { range: nextRange } });
+      setAnalytics(res.data || null);
+    } catch {
+      toast.error('Failed to reload analytics timeframe');
     }
   };
 
@@ -1752,7 +1764,12 @@ export const AdminDashboardPage: React.FC = () => {
           )}
           {/* TAB 5: LIBRARY ANALYTICS DASHBOARD */}
           {activeTab === 'analytics' && (
-            <LibraryAnalyticsPanel analytics={analytics} onRefresh={loadAll} />
+            <LibraryAnalyticsPanel
+              analytics={analytics}
+              onRefresh={loadAll}
+              range={analyticsRange}
+              onRangeChange={handleAnalyticsRangeChange}
+            />
           )}
 
           {/* TAB 6: OVERDUE & FINE MANAGEMENT */}

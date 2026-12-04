@@ -546,3 +546,29 @@ model MembershipPayment {
 
   @@index([userId])
 }
+
+model SearchTelemetry {
+  id          String   @id @default(cuid())
+  query       String
+  resultCount Int      @default(0)
+  filterFacet String?
+  clickedBook Boolean  @default(false)
+  surface     String   @default("CATALOG")
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([resultCount])
+}
+
+model InteractionEvent {
+  id            String   @id @default(cuid())
+  eventType     String
+  eventName     String
+  deviceBucket  String   @default("desktop")
+  themeMode     String   @default("vellum")
+  reducedMotion Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([eventName])
+}

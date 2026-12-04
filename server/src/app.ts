@@ -17,6 +17,7 @@ import studyGroupRoutes from './routes/studyGroup.routes';
 import assistantRoutes from './routes/assistant.routes';
 import suggestionRoutes from './routes/suggestion.routes';
 import membershipRoutes from './routes/membership.routes';
+import telemetryRoutes from './routes/telemetry.routes';
 
 const app = express();
 
@@ -57,6 +58,7 @@ app.use('/api/groups', studyGroupRoutes);
 app.use('/api/assistant', assistantRoutes);
 app.use('/api/suggestions', suggestionRoutes);
 app.use('/api/membership', membershipRoutes);
+app.use('/api/telemetry', telemetryRoutes);
 
 // Global error handler (must be last)
 app.use(errorHandler);
