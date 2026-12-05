@@ -41,6 +41,20 @@ interface DrawerMessage {
     bookTitle: string;
     bookId: string;
   }>;
+  sideDoorEdition?: {
+    frictionType: string;
+    lensLabel: string;
+    entryTip: string;
+    book: {
+      id: string;
+      title: string;
+      author: string;
+      category: string;
+      callNumber?: string | null;
+      availableCopies: number;
+      totalCopies: number;
+    };
+  } | null;
 }
 
 interface LibrarianStudyDrawerProps {
@@ -140,6 +154,7 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
     try {
       const res = await api.post('/assistant/chat', {
         query: prompt,
+        bookId: book.id,
         ...(activeFolio?.id ? { folioId: activeFolio.id } : {}),
       });
       const data = res.data;
@@ -151,6 +166,7 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
           text: String(data.reply || '').replace(/\*\*/g, ''),
           books: (data.books || []).slice(0, 4),
           marginaliaMatches: data.marginaliaMatches || [],
+          sideDoorEdition: data.sideDoorEdition || null,
         },
       ]);
       scrollBottom();
@@ -336,6 +352,36 @@ export const LibrarianStudyDrawer: React.FC<LibrarianStudyDrawerProps> = ({
                       <span className="text-[var(--ink-primary)]">{m.note}</span>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {msg.sideDoorEdition && (
+                <div className="space-y-1.5 border border-[var(--accent-ochre)]/50 bg-[var(--accent-ochre)]/[0.06] p-3">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[var(--accent-ochre)]">
+                    <Compass strokeWidth={1.5} className="h-3 w-3" />
+                    SIDE-DOOR EDITION · {msg.sideDoorEdition.lensLabel}
+                  </p>
+                  <Link
+                    to={`/books/${msg.sideDoorEdition.book.id}`}
+                    onClick={onClose}
+                    className="flex items-center justify-between gap-2 text-xs hover:underline"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-serif text-sm text-[var(--ink-primary)]">
+                        {msg.sideDoorEdition.book.title}
+                      </p>
+                      <p className="truncate font-mono text-[10px] text-[var(--ink-secondary)]">
+                        {msg.sideDoorEdition.book.author}
+                        {msg.sideDoorEdition.book.callNumber
+                          ? ` · ${msg.sideDoorEdition.book.callNumber}`
+                          : ` · ${msg.sideDoorEdition.book.category}`}
+                      </p>
+                    </div>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ochre)]" />
+                  </Link>
+                  <p className="text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                    {msg.sideDoorEdition.entryTip}
+                  </p>
                 </div>
               )}
 

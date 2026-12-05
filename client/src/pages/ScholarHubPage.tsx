@@ -36,12 +36,15 @@ import { PersonalReadingInsights } from '../components/scholar/PersonalReadingIn
 import { PersonalStudyDossierCard } from '../components/scholar/PersonalStudyDossierCard';
 import { QuietPacingStrip, SlowPacingData } from '../components/scholar/QuietPacingStrip';
 import {
+  AfterwordLabBridge,
+  AfterwordLabCard,
   RecommendationBridgesData,
   UnstickingCompanionBridge,
   UnstickingCompanionInlineRow,
   UnwrittenSyllabusCard,
 } from '../components/scholar/RecommendationBridgesPanel';
 import { LibrarianStudyDrawer } from '../components/study/LibrarianStudyDrawer';
+import { SpaceBookingConnectorModal } from '../components/study/SpaceBookingConnectorModal';
 
 interface ScholarDashboardData {
   gamification: {
@@ -171,9 +174,26 @@ export const ScholarHubPage: React.FC = () => {
       return null;
     }
   });
-  const [warmupDrawerBridge, setWarmupDrawerBridge] = useState<UnstickingCompanionBridge | null>(
-    null
-  );
+  const [dismissedAfterwordBookId, setDismissedAfterwordBookId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(`athena_dismiss_afterword_${user?.id || 'guest'}`);
+    } catch {
+      return null;
+    }
+  });
+  const [aiDrawerContext, setAiDrawerContext] = useState<{
+    book: {
+      id: string;
+      title: string;
+      author: string;
+      category: string;
+      callNumber: string | null;
+      era: string | null;
+      region: string | null;
+    };
+    initialPrompt: string | null;
+  } | null>(null);
+  const [afterwordSpaceBridge, setAfterwordSpaceBridge] = useState<AfterwordLabBridge | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [recalculating, setRecalculating] = useState(false);
@@ -367,6 +387,11 @@ export const ScholarHubPage: React.FC = () => {
     dismissedSyllabusKey !== `${currentIsoWeekKey}:${bridges.unwrittenSyllabus.proposedFolioName}`
       ? bridges.unwrittenSyllabus
       : null;
+  const activeAfterwordBridge =
+    bridges?.afterwordLab &&
+    dismissedAfterwordBookId !== bridges.afterwordLab.completedBook.id
+      ? bridges.afterwordLab
+      : null;
 
   const handleDismissUnstick = (bookId: string) => {
     setDismissedUnstickBookId(bookId);
@@ -385,6 +410,45 @@ export const ScholarHubPage: React.FC = () => {
     } catch {
       // Ignore storage errors
     }
+  };
+
+  const handleDismissAfterword = (bookId: string) => {
+    setDismissedAfterwordBookId(bookId);
+    try {
+      localStorage.setItem(`athena_dismiss_afterword_${user?.id || 'guest'}`, bookId);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleOpenWarmupDrawer = (b: UnstickingCompanionBridge) => {
+    setAiDrawerContext({
+      book: {
+        id: b.pausedBook.id,
+        title: b.pausedBook.title,
+        author: b.pausedBook.author,
+        category: b.pausedBook.category,
+        callNumber: b.pausedBook.callNumber,
+        era: null,
+        region: null,
+      },
+      initialPrompt: b.librarianAiSeedPrompt,
+    });
+  };
+
+  const handleOpenDebateDrawer = (b: AfterwordLabBridge) => {
+    setAiDrawerContext({
+      book: {
+        id: b.completedBook.id,
+        title: b.completedBook.title,
+        author: b.completedBook.author,
+        category: b.completedBook.category,
+        callNumber: b.completedBook.callNumber,
+        era: b.completedBook.era,
+        region: b.completedBook.region,
+      },
+      initialPrompt: b.synthesisExercise.debateSeedPrompt,
+    });
   };
 
   return (
@@ -737,7 +801,7 @@ export const ScholarHubPage: React.FC = () => {
                     <UnstickingCompanionInlineRow
                       bridge={activeUnstickBridge}
                       onDismiss={() => handleDismissUnstick(activeUnstickBridge.pausedBook.id)}
-                      onOpenWarmupDrawer={(b) => setWarmupDrawerBridge(b)}
+                      onOpenWarmupDrawer={handleOpenWarmupDrawer}
                     />
                   )}
                 </div>
@@ -852,6 +916,16 @@ export const ScholarHubPage: React.FC = () => {
                   </li>
                 ))}
               </ul>
+              {activeAfterwordBridge && (
+                <AfterwordLabCard
+                  bridge={activeAfterwordBridge}
+                  onDismiss={() =>
+                    handleDismissAfterword(activeAfterwordBridge.completedBook.id)
+                  }
+                  onOpenDebateDrawer={handleOpenDebateDrawer}
+                  onOpenSpaceConnector={(b) => setAfterwordSpaceBridge(b)}
+                />
+              )}
             </div>
           )}
         </div>
@@ -1034,24 +1108,29 @@ export const ScholarHubPage: React.FC = () => {
         JOIN WAITLIST +10 · COMPLETE VOLUME (100%) +100
       </div>
 
-      {/* Bridge #1 Librarian AI Warm-Up Drawer */}
+      {/* Bridge #1 & Bridge #4 Librarian AI Drawer (Warm-Up / Counter-Argument Debate) */}
       <LibrarianStudyDrawer
-        open={Boolean(warmupDrawerBridge)}
-        onClose={() => setWarmupDrawerBridge(null)}
+        open={Boolean(aiDrawerContext)}
+        onClose={() => setAiDrawerContext(null)}
+        book={aiDrawerContext?.book || null}
+        initialPrompt={aiDrawerContext?.initialPrompt || null}
+      />
+
+      {/* Bridge #4 Study Pod / Group Connector */}
+      <SpaceBookingConnectorModal
+        open={Boolean(afterwordSpaceBridge)}
+        onClose={() => setAfterwordSpaceBridge(null)}
         book={
-          warmupDrawerBridge
+          afterwordSpaceBridge
             ? {
-                id: warmupDrawerBridge.pausedBook.id,
-                title: warmupDrawerBridge.pausedBook.title,
-                author: warmupDrawerBridge.pausedBook.author,
-                category: warmupDrawerBridge.pausedBook.category,
-                callNumber: warmupDrawerBridge.pausedBook.callNumber,
-                era: null,
-                region: null,
+                id: afterwordSpaceBridge.completedBook.id,
+                title: afterwordSpaceBridge.completedBook.title,
+                author: afterwordSpaceBridge.completedBook.author,
+                category: afterwordSpaceBridge.completedBook.category,
+                callNumber: afterwordSpaceBridge.completedBook.callNumber,
               }
             : null
         }
-        initialPrompt={warmupDrawerBridge?.librarianAiSeedPrompt || null}
       />
     </div>
   );

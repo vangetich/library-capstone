@@ -5,6 +5,7 @@ import { assistantService } from '../services/assistant.service';
 const chatSchema = z.object({
   query: z.string().trim().min(1, 'Please enter a prompt or search topic').max(400),
   folioId: z.string().trim().min(1).optional(),
+  bookId: z.string().trim().min(1).optional(),
 });
 
 const syllabusSchema = z.object({
@@ -23,8 +24,8 @@ const saveSyllabusSchema = z.object({
 export class AssistantController {
   async chat(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { query, folioId } = chatSchema.parse(req.body);
-      const response = await assistantService.ask(query, req.user?.userId, { folioId });
+      const { query, folioId, bookId } = chatSchema.parse(req.body);
+      const response = await assistantService.ask(query, req.user?.userId, { folioId, bookId });
       res.status(200).json(response);
     } catch (error) {
       next(error);

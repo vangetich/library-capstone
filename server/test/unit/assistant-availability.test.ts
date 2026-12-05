@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
 import { PrismaClient } from '@prisma/client';
 import { BookService } from '../../src/services/book.service';
-import { AssistantService } from '../../src/services/assistant.service';
+import {
+  AssistantService,
+  detectConceptFriction,
+  selectSideDoorEdition,
+} from '../../src/services/assistant.service';
 import { RecommendationService } from '../../src/services/recommendation.service';
 
 describe('BookService.predictAvailability & AssistantService (Unit Tests)', () => {
@@ -278,6 +282,61 @@ describe('BookService.predictAvailability & AssistantService (Unit Tests)', () =
       expect(res.books).toHaveLength(1);
       expect(res.books[0].callNumber).toBe('AFR-CCS-17007');
       expect(res.marginaliaMatches).toHaveLength(1);
+    });
+
+    it('Bridge #3 (Side-Door Edition): detects concept-friction prompts and selects a contrasting-format archival anchor', () => {
+      expect(detectConceptFriction('Show me books on astronomy')).toEqual({
+        triggered: false,
+        frictionType: null,
+      });
+      expect(detectConceptFriction('I am confused — explain what eudaimonia means')).toMatchObject({
+        triggered: true,
+        frictionType: 'Comprehension Friction',
+      });
+
+      const sideDoor = selectSideDoorEdition(
+        [
+          {
+            id: 'b_source',
+            title: 'Nicomachean Ethics',
+            author: 'Aristotle',
+            category: 'Philosophy',
+            callNumber: 'PHI-01',
+            format: 'Hardcover',
+            era: 'Classical',
+            region: 'Mediterranean',
+            bilingualFacingText: false,
+            availableCopies: 2,
+            totalCopies: 2,
+          },
+          {
+            id: 'b_bilingual',
+            title: 'Nicomachean Ethics (Bilingual Facing Greek-English)',
+            author: 'Aristotle',
+            category: 'Philosophy',
+            callNumber: 'PHI-BIL-02',
+            format: 'Bilingual Edition',
+            era: 'Classical',
+            region: 'Mediterranean',
+            bilingualFacingText: true,
+            availableCopies: 1,
+            totalCopies: 1,
+          },
+        ],
+        {
+          id: 'b_source',
+          title: 'Nicomachean Ethics',
+          category: 'Philosophy',
+          format: 'Hardcover',
+          bilingualFacingText: false,
+        },
+        'Concept Clarification'
+      );
+
+      expect(sideDoor).not.toBeNull();
+      expect(sideDoor!.bridgeType).toBe('SIDE_DOOR_EDITION');
+      expect(sideDoor!.book.id).toBe('b_bilingual');
+      expect(sideDoor!.lensLabel).toBe('Bilingual Facing-Text Edition');
     });
   });
 });

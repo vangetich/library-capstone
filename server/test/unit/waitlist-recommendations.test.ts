@@ -3,6 +3,7 @@ import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
 import { PrismaClient, WaitlistStatus } from '@prisma/client';
 import { WaitlistService } from '../../src/services/waitlist.service';
 import {
+  detectAfterwordCandidate,
   detectMarginaliaCluster,
   detectPausedChapterCandidate,
   RecommendationService,
@@ -400,6 +401,104 @@ describe('WaitlistService & RecommendationService (Unit Tests)', () => {
       expect(bridges.unwrittenSyllabus!.weeks[2].role).toBe('KEYSTONE_BRIDGE');
       expect(bridges.unwrittenSyllabus!.weeks[2].book.id).toBe('b_keystone');
       expect(bridges.unwrittenSyllabus!.alreadySavedAsFolio).toBe(false);
+    });
+
+    it('Bridge #4 (Afterword Lab): enforces 24-hour settling window and surfaces settled 24–72h completions with contrasting companion', async () => {
+      const now = new Date('2026-12-10T12:00:00.000Z');
+
+      // Completed only 6 hours ago -> MUST NOT interrupt yet!
+      const tooFresh = detectAfterwordCandidate(
+        [
+          {
+            bookId: 'b_fresh',
+            status: 'Completed',
+            percentComplete: 100,
+            currentPage: 200,
+            totalPages: 200,
+            readingProgress: '100%',
+            updatedAt: new Date('2026-12-10T06:00:00.000Z'),
+            completedAt: new Date('2026-12-10T06:00:00.000Z'),
+            book: {
+              id: 'b_fresh',
+              title: 'Fresh Finish',
+              author: 'Author A',
+              category: 'Philosophy',
+              callNumber: 'PHI-01',
+              era: 'Classical',
+              region: 'Mediterranean',
+            },
+          },
+        ],
+        now
+      );
+      expect(tooFresh).toBeNull();
+
+      // Completed 48 hours ago -> ideal 24–72h settling window!
+      prismaMock.scholarlyState.findMany.mockResolvedValue([
+        {
+          bookId: 'b_done',
+          status: 'Completed',
+          percentComplete: 100,
+          currentPage: 300,
+          totalPages: 300,
+          readingProgress: 'Completed',
+          updatedAt: new Date('2026-12-08T12:00:00.000Z'),
+          completedAt: new Date('2026-12-08T12:00:00.000Z'),
+          book: {
+            id: 'b_done',
+            title: 'Kora Traditions of Mali',
+            author: 'Eric Charry',
+            category: 'African Instruments',
+            callNumber: 'AFR-INS-05002',
+            era: '20th Century',
+            region: 'West Africa',
+          },
+        },
+      ] as any);
+      prismaMock.marginaliaNote.findMany.mockResolvedValue([
+        {
+          id: 'm1',
+          bookId: 'b_done',
+          citation: 'Ch. 2',
+          note: 'Oral tuning lineages.',
+          createdAt: new Date('2026-12-06T12:00:00.000Z'),
+          book: {
+            id: 'b_done',
+            title: 'Kora Traditions of Mali',
+            author: 'Eric Charry',
+            category: 'African Instruments',
+            callNumber: 'AFR-INS-05002',
+            era: '20th Century',
+            region: 'West Africa',
+            availableCopies: 2,
+            totalCopies: 2,
+          },
+        },
+      ] as any);
+      prismaMock.folio.findMany.mockResolvedValue([] as any);
+      prismaMock.book.findMany.mockResolvedValueOnce([
+        {
+          id: 'b_contrast',
+          title: 'Southern African Mbira Aesthetics',
+          author: 'P. Scholar',
+          category: 'African Music',
+          callNumber: 'AFR-MUS-04001',
+          era: 'Contemporary',
+          region: 'Southern Africa',
+          availableCopies: 3,
+          totalCopies: 3,
+        },
+      ] as any);
+
+      const bridges = await recommendationService.getRecommendationBridges('u1', now);
+      expect(bridges.afterwordLab).not.toBeNull();
+      expect(bridges.afterwordLab!.completedBook.id).toBe('b_done');
+      expect(bridges.afterwordLab!.hoursSinceCompletion).toBe(48);
+      expect(bridges.afterwordLab!.inIdealSettlingWindow).toBe(true);
+      expect(bridges.afterwordLab!.contrastingBook?.id).toBe('b_contrast');
+      expect(bridges.afterwordLab!.synthesisExercise.debateSeedPrompt).toContain(
+        'Southern African Mbira Aesthetics'
+      );
     });
   });
 });

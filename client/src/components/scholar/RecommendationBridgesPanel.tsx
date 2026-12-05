@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
   BookOpen,
+  CalendarPlus,
   Check,
   ChevronDown,
   ChevronUp,
@@ -66,11 +67,36 @@ export interface UnwrittenSyllabusBridge {
   cadenceNote: string;
 }
 
+export interface AfterwordLabBridge {
+  bridgeType: 'AFTERWORD_LAB';
+  completedBook: {
+    id: string;
+    title: string;
+    author: string;
+    category: string;
+    callNumber: string | null;
+    era: string | null;
+    region: string | null;
+    completedAt: string;
+  };
+  hoursSinceCompletion: number;
+  inIdealSettlingWindow: boolean;
+  savedNotesCount: number;
+  contrastingBook: BridgeBookRef | null;
+  synthesisExercise: {
+    durationLabel: string;
+    thesisPrompt: string;
+    debateSeedPrompt: string;
+  };
+  cadenceNote: string;
+}
+
 export interface RecommendationBridgesData {
   evaluatedAt: string;
   maxSlotsPerSurface: 1;
   unstickingCompanion: UnstickingCompanionBridge | null;
   unwrittenSyllabus: UnwrittenSyllabusBridge | null;
+  afterwordLab: AfterwordLabBridge | null;
 }
 
 interface UnstickingCompanionInlineRowProps {
@@ -309,5 +335,94 @@ export const UnwrittenSyllabusCard: React.FC<UnwrittenSyllabusCardProps> = ({
         )}
       </div>
     </article>
+  );
+};
+
+interface AfterwordLabCardProps {
+  bridge: AfterwordLabBridge;
+  onDismiss: () => void;
+  onOpenDebateDrawer: (bridge: AfterwordLabBridge) => void;
+  onOpenSpaceConnector: (bridge: AfterwordLabBridge) => void;
+}
+
+export const AfterwordLabCard: React.FC<AfterwordLabCardProps> = ({
+  bridge,
+  onDismiss,
+  onOpenDebateDrawer,
+  onOpenSpaceConnector,
+}) => {
+  const settledDays = Math.max(1, Math.floor(bridge.hoursSinceCompletion / 24));
+
+  return (
+    <div
+      className="mt-4 space-y-3 border border-[var(--accent-olive)]/45 bg-[var(--canvas-secondary)]/45 p-3.5"
+      aria-label="The Afterword Lab Recommendation Bridge"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="inline-flex items-center gap-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-[var(--accent-olive)]">
+            <Sparkles strokeWidth={1.5} className="h-3 w-3" />
+            THE AFTERWORD LAB · SETTLED {settledDays}D
+          </p>
+          <p className="mt-0.5 font-serif text-base leading-snug text-[var(--ink-primary)]">
+            {bridge.completedBook.title}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss Afterword Lab suggestion"
+          className="flex h-7 w-7 shrink-0 items-center justify-center border border-[var(--hairline-rule)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
+        >
+          <X strokeWidth={1.5} className="h-3 w-3" />
+        </button>
+      </div>
+
+      <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+        <strong className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+          {bridge.synthesisExercise.durationLabel}:{' '}
+        </strong>
+        {bridge.synthesisExercise.thesisPrompt}
+      </p>
+
+      {bridge.contrastingBook && (
+        <Link
+          to={`/books/${bridge.contrastingBook.id}`}
+          className="flex items-center justify-between gap-2 border border-[var(--hairline-rule)] bg-[var(--canvas-primary)] px-3 py-2 text-xs transition-colors hover:border-[var(--ink-primary)]"
+        >
+          <div className="min-w-0">
+            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--accent-ochre)]">
+              CONTRASTING PERSPECTIVE VOLUME
+            </p>
+            <p className="truncate font-serif text-sm text-[var(--ink-primary)]">
+              {bridge.contrastingBook.title}
+            </p>
+            <p className="truncate font-mono text-[10px] text-[var(--ink-secondary)]">
+              {bridge.contrastingBook.author} · {bridge.contrastingBook.category}
+            </p>
+          </div>
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
+        </Link>
+      )}
+
+      <div className="flex flex-wrap gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => onOpenDebateDrawer(bridge)}
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1 border border-[var(--accent-olive)] bg-[var(--accent-olive)]/10 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--accent-olive)] transition-colors hover:bg-[var(--accent-olive)] hover:text-[var(--canvas-primary)]"
+        >
+          <Sparkles strokeWidth={1.5} className="h-3 w-3" />
+          AI Debate
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenSpaceConnector(bridge)}
+          className="swiss-btn-ghost h-8 flex-1 gap-1 px-2.5 text-[10px]"
+        >
+          <CalendarPlus strokeWidth={1.5} className="h-3 w-3" />
+          Study Pod
+        </button>
+      </div>
+    </div>
   );
 };

@@ -27,6 +27,9 @@ export const BRIDGE_CONSTANTS = {
   PAUSED_MIN_DAYS: 5,
   CLUSTER_MIN_NOTES: 3,
   CLUSTER_MIN_BOOKS: 2,
+  AFTERWORD_MIN_HOURS: 24,
+  AFTERWORD_IDEAL_MAX_HOURS: 72,
+  AFTERWORD_MAX_DAYS: 14,
 } as const;
 
 export interface BridgeBookRef {
@@ -83,11 +86,36 @@ export interface UnwrittenSyllabusBridge {
   cadenceNote: string;
 }
 
+export interface AfterwordLabBridge {
+  bridgeType: 'AFTERWORD_LAB';
+  completedBook: {
+    id: string;
+    title: string;
+    author: string;
+    category: string;
+    callNumber: string | null;
+    era: string | null;
+    region: string | null;
+    completedAt: string;
+  };
+  hoursSinceCompletion: number;
+  inIdealSettlingWindow: boolean;
+  savedNotesCount: number;
+  contrastingBook: BridgeBookRef | null;
+  synthesisExercise: {
+    durationLabel: string;
+    thesisPrompt: string;
+    debateSeedPrompt: string;
+  };
+  cadenceNote: string;
+}
+
 export interface RecommendationBridgesPayload {
   evaluatedAt: string;
   maxSlotsPerSurface: 1;
   unstickingCompanion: UnstickingCompanionBridge | null;
   unwrittenSyllabus: UnwrittenSyllabusBridge | null;
+  afterwordLab: AfterwordLabBridge | null;
 }
 
 export interface PausedStateCandidate {
@@ -98,6 +126,7 @@ export interface PausedStateCandidate {
   totalPages: number;
   readingProgress: string;
   updatedAt: Date;
+  completedAt?: Date | null;
   book: {
     id: string;
     title: string;
@@ -331,6 +360,55 @@ export function detectMarginaliaCluster(notes: ClusterNoteCandidate[]): {
     distinctBooksAnnotated: bestCluster.distinctBookIds.size,
     sharedKeywords: bestCluster.sharedKeywords,
   };
+}
+
+/**
+ * Pure detector for Bridge #4 (The Completion-Echo Signal / Afterword Lab).
+ * Respects a calm 24-hour settling buffer after 100% completion — never interrupts
+ * the quiet moment of finishing a book, highlighting 24–72h ideal reflections (up to 14d).
+ */
+export function detectAfterwordCandidate(
+  states: PausedStateCandidate[],
+  now: Date = new Date()
+): {
+  state: PausedStateCandidate;
+  completedAt: Date;
+  hoursSinceCompletion: number;
+  inIdealSettlingWindow: boolean;
+} | null {
+  const candidates: Array<{
+    state: PausedStateCandidate;
+    completedAt: Date;
+    hoursSinceCompletion: number;
+    inIdealSettlingWindow: boolean;
+  }> = [];
+
+  for (const s of states) {
+    if (s.percentComplete !== 100 && s.status !== 'Completed') continue;
+    const completedAt = s.completedAt || s.updatedAt;
+    const hoursSinceCompletion = Math.floor((now.getTime() - completedAt.getTime()) / 3600000);
+
+    // Pacing guardrail: must settle >= 24h before surfacing Afterword Lab
+    if (hoursSinceCompletion < BRIDGE_CONSTANTS.AFTERWORD_MIN_HOURS) continue;
+    if (hoursSinceCompletion > BRIDGE_CONSTANTS.AFTERWORD_MAX_DAYS * 24) continue;
+
+    candidates.push({
+      state: s,
+      completedAt,
+      hoursSinceCompletion,
+      inIdealSettlingWindow: hoursSinceCompletion <= BRIDGE_CONSTANTS.AFTERWORD_IDEAL_MAX_HOURS,
+    });
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    if (a.inIdealSettlingWindow !== b.inIdealSettlingWindow) {
+      return a.inIdealSettlingWindow ? -1 : 1;
+    }
+    return a.hoursSinceCompletion - b.hoursSinceCompletion;
+  });
+
+  return candidates[0];
 }
 
 export class RecommendationService {
@@ -881,11 +959,110 @@ export class RecommendationService {
       }
     }
 
+    // --- BRIDGE #4: THE AFTERWORD LAB (24–72h+ Post-Completion Settling Window) ---
+    let afterwordLab: AfterwordLabBridge | null = null;
+    const afterwordHit = detectAfterwordCandidate(scholarlyStates, now);
+
+    if (afterwordHit) {
+      const { state, completedAt, hoursSinceCompletion, inIdealSettlingWindow } = afterwordHit;
+      const savedNotesCount = noteCountByBook.get(state.bookId) || 0;
+      const completedPillar = normalizeArchivePillar(state.book.category);
+
+      const completedOrPausedIds = Array.from(
+        new Set([
+          state.bookId,
+          ...scholarlyStates
+            .filter((s) => s.percentComplete === 100 || s.status === 'Completed')
+            .map((s) => s.bookId),
+        ])
+      );
+
+      // Select 1 contrasting / broadening companion book (different era, region, or neighboring lens)
+      const contrastCandidates = await this.prisma.book.findMany({
+        where: {
+          id: { notIn: completedOrPausedIds },
+          OR: [
+            ...(state.book.era ? [{ era: { not: state.book.era } }] : []),
+            ...(state.book.region ? [{ region: { not: state.book.region } }] : []),
+            { category: { not: state.book.category } },
+          ],
+        },
+        take: 16,
+        orderBy: [{ availableCopies: 'desc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          author: true,
+          category: true,
+          callNumber: true,
+          era: true,
+          region: true,
+          availableCopies: true,
+          totalCopies: true,
+        },
+      });
+
+      const contrastingBook =
+        contrastCandidates
+          .slice()
+          .sort((a, b) => {
+            const scoreContrast = (item: BridgeBookRef) => {
+              let sc = 0;
+              // Same broad pillar OR different category gives meaningful dialogue without being random
+              if (normalizeArchivePillar(item.category) === completedPillar && item.category !== state.book.category) {
+                sc += 14;
+              } else if (item.category !== state.book.category) {
+                sc += 8;
+              }
+              if (state.book.era && item.era && item.era !== state.book.era) sc += 6;
+              if (state.book.region && item.region && item.region !== state.book.region) sc += 6;
+              if (item.availableCopies > 0) sc += 4;
+              return sc;
+            };
+            return scoreContrast(b) - scoreContrast(a);
+          })[0] || null;
+
+      const thesisPrompt =
+        savedNotesCount > 0
+          ? `Distill your ${savedNotesCount} saved marginalia note${savedNotesCount === 1 ? '' : 's'} from "${state.book.title}" into one 2-sentence thesis for your Personal Study Dossier — and name one assumption ${state.book.author} leaves untested.`
+          : `Now that "${state.book.title}" has settled for ${Math.floor(hoursSinceCompletion / 24)} day(s), write a 2-sentence synthesis of what stayed with you and one counter-perspective worth testing next.`;
+
+      const debateSeedPrompt = contrastingBook
+        ? `Afterword Lab Debate: I finished "${state.book.title}" by ${state.book.author} (${state.book.category}). Challenge its central premise using a contrasting lens inspired by "${contrastingBook.title}" by ${contrastingBook.author}, and give me 2 seminar questions for a 15-minute Study Pod discussion.`
+        : `Afterword Lab Debate: I finished "${state.book.title}" by ${state.book.author} (${state.book.category}). Offer a respectful counter-argument to its core thesis and 2 seminar questions for a 15-minute synthesis session.`;
+
+      afterwordLab = {
+        bridgeType: 'AFTERWORD_LAB',
+        completedBook: {
+          id: state.book.id,
+          title: state.book.title,
+          author: state.book.author,
+          category: state.book.category,
+          callNumber: state.book.callNumber,
+          era: state.book.era,
+          region: state.book.region,
+          completedAt: completedAt.toISOString(),
+        },
+        hoursSinceCompletion,
+        inIdealSettlingWindow,
+        savedNotesCount,
+        contrastingBook,
+        synthesisExercise: {
+          durationLabel: '15-Minute Applied Synthesis',
+          thesisPrompt,
+          debateSeedPrompt,
+        },
+        cadenceNote:
+          'Settling-Window Delivery (24–72h+ post-completion) · Never interrupts the moment you finish.',
+      };
+    }
+
     return {
       evaluatedAt: now.toISOString(),
       maxSlotsPerSurface: 1,
       unstickingCompanion,
       unwrittenSyllabus,
+      afterwordLab,
     };
   }
 }

@@ -53,6 +53,27 @@ export interface GeneratedSyllabus {
   totalCatalogMatches: number;
 }
 
+export interface SideDoorEditionBridge {
+  bridgeType: 'SIDE_DOOR_EDITION';
+  frictionType: string;
+  lensLabel: string;
+  book: {
+    id: string;
+    title: string;
+    author: string;
+    category: string;
+    callNumber: string | null;
+    format: string | null;
+    era: string | null;
+    region: string | null;
+    bilingualFacingText: boolean;
+    availableCopies: number;
+    totalCopies: number;
+  };
+  entryTip: string;
+  cadenceNote: string;
+}
+
 export interface AssistantResponse {
   intent: AssistantIntent;
   reply: string;
@@ -68,6 +89,130 @@ export interface AssistantResponse {
     bookCount: number;
   };
   marginaliaMatches?: ScopedMarginaliaHit[];
+  sideDoorEdition?: SideDoorEditionBridge | null;
+}
+
+/**
+ * Pure detector for Bridge #3 (Concept-Friction Signal).
+ * Triggers only when a member asks a clarifying, conceptual-distinction,
+ * or "stuck/confused/simplify" question in Librarian AI.
+ */
+export function detectConceptFriction(query: string): {
+  triggered: boolean;
+  frictionType: string | null;
+} {
+  const q = query.trim().toLowerCase();
+  if (!q) return { triggered: false, frictionType: null };
+
+  if (
+    /\b(confus\w*|stuck|struggl\w*|lost|hard to follow|don't understand|dont understand|unclear|dense)\b/.test(
+      q
+    )
+  ) {
+    return { triggered: true, frictionType: 'Comprehension Friction' };
+  }
+  if (
+    /\b(explain\w*|clarif\w*|simplif\w*|break down|plain english|what does .* mean|what is|meaning of)\b/.test(
+      q
+    )
+  ) {
+    return { triggered: true, frictionType: 'Concept Clarification' };
+  }
+  if (/\b(difference between|compare|contrast|versus|vs\.?|background on|context for|why does)\b/.test(q)) {
+    return { triggered: true, frictionType: 'Contextual Distinction' };
+  }
+  return { triggered: false, frictionType: null };
+}
+
+export interface SideDoorCandidateBook {
+  id: string;
+  title: string;
+  author: string;
+  category: string;
+  callNumber: string | null;
+  format: string | null;
+  era: string | null;
+  region: string | null;
+  translator?: string | null;
+  bilingualFacingText: boolean;
+  availableCopies: number;
+  totalCopies: number;
+}
+
+/**
+ * Pure selector for Bridge #3 (The Side-Door Edition).
+ * Picks 1 contrasting-format or alternative-lens archival anchor so the reader
+ * enters the concept from a clearer side door instead of repeating the same page.
+ */
+export function selectSideDoorEdition(
+  candidates: SideDoorCandidateBook[],
+  sourceBook: Partial<SideDoorCandidateBook> | null,
+  frictionType: string
+): SideDoorEditionBridge | null {
+  const filtered = candidates.filter((c) => !sourceBook?.id || c.id !== sourceBook.id);
+  if (filtered.length === 0) return null;
+
+  const visualOrPrimerRegex =
+    /\b(visual|illustrated|atlas|handbook|companion|guide|intro|introduction|primer|oral|chronicle|essays|reader|dialogue|anthology)\b/i;
+
+  const ranked = filtered
+    .map((book) => {
+      let score = 0;
+      let lensLabel = 'Alternative Archival Lens';
+
+      if (book.bilingualFacingText && !sourceBook?.bilingualFacingText) {
+        score += 18;
+        lensLabel = 'Bilingual Facing-Text Edition';
+      } else if (visualOrPrimerRegex.test(`${book.title} ${book.format || ''}`)) {
+        score += 16;
+        lensLabel = 'Accessible Companion / Visual Anchor';
+      } else if (sourceBook?.format && book.format && book.format !== sourceBook.format) {
+        score += 12;
+        lensLabel = `Contrasting Format (${book.format})`;
+      } else if (sourceBook?.era && book.era && book.era !== sourceBook.era) {
+        score += 10;
+        lensLabel = `Contrasting Era Lens (${book.era})`;
+      } else if (sourceBook?.translator && book.translator && book.translator !== sourceBook.translator) {
+        score += 10;
+        lensLabel = `Alternative Translation (${book.translator})`;
+      }
+
+      if (sourceBook?.category && book.category === sourceBook.category) score += 8;
+      if (sourceBook?.region && book.region === sourceBook.region) score += 4;
+      if (book.availableCopies > 0) score += 4;
+
+      return { book, score, lensLabel };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const winner = ranked[0];
+  if (!winner) return null;
+
+  const entryTip = sourceBook?.title
+    ? `Approach this concept from a side door: pair "${winner.book.title}" (${winner.lensLabel}) alongside "${sourceBook.title}" for a fresher framing.`
+    : `Enter this concept through "${winner.book.title}" (${winner.lensLabel}) for a contrasting primary-source perspective.`;
+
+  return {
+    bridgeType: 'SIDE_DOOR_EDITION',
+    frictionType,
+    lensLabel: winner.lensLabel,
+    book: {
+      id: winner.book.id,
+      title: winner.book.title,
+      author: winner.book.author,
+      category: winner.book.category,
+      callNumber: winner.book.callNumber,
+      format: winner.book.format,
+      era: winner.book.era,
+      region: winner.book.region,
+      bilingualFacingText: winner.book.bilingualFacingText,
+      availableCopies: winner.book.availableCopies,
+      totalCopies: winner.book.totalCopies,
+    },
+    entryTip,
+    cadenceNote:
+      'Contextual Inline Footnote · Shown only for clarifying questions; vanishes when drawer closes.',
+  };
 }
 
 const STOP_WORDS = new Set([
@@ -352,16 +497,81 @@ export class AssistantService {
     };
   }
 
+  private async resolveSideDoorEdition(
+    query: string,
+    bookId?: string,
+    fallbackCategory?: string
+  ): Promise<SideDoorEditionBridge | null> {
+    const friction = detectConceptFriction(query);
+    if (!friction.triggered || !friction.frictionType) return null;
+
+    try {
+      const sourceBook = bookId
+        ? await this.prisma.book.findUnique({
+            where: { id: bookId },
+            select: {
+              id: true,
+              title: true,
+              author: true,
+              category: true,
+              callNumber: true,
+              format: true,
+              era: true,
+              region: true,
+              translator: true,
+              bilingualFacingText: true,
+              availableCopies: true,
+              totalCopies: true,
+            },
+          })
+        : null;
+
+      const targetCategory = sourceBook?.category || fallbackCategory;
+      const tokens = this.extractTokens(query.toLowerCase()).slice(0, 4);
+
+      const candidates = await this.prisma.book.findMany({
+        where: {
+          ...(sourceBook ? { id: { not: sourceBook.id } } : {}),
+          OR: [
+            ...(targetCategory ? [{ category: targetCategory }] : []),
+            ...(sourceBook?.region ? [{ region: sourceBook.region }] : []),
+            ...tokens.map((t) => ({ title: { contains: t, mode: 'insensitive' as const } })),
+          ],
+        },
+        take: 14,
+        orderBy: [{ availableCopies: 'desc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          author: true,
+          category: true,
+          callNumber: true,
+          format: true,
+          era: true,
+          region: true,
+          translator: true,
+          bilingualFacingText: true,
+          availableCopies: true,
+          totalCopies: true,
+        },
+      });
+
+      return selectSideDoorEdition(candidates || [], sourceBook, friction.frictionType);
+    } catch {
+      return null;
+    }
+  }
+
   async ask(
     query: string,
     userId?: string,
-    options?: { folioId?: string }
+    options?: { folioId?: string; bookId?: string }
   ): Promise<AssistantResponse> {
     if (options?.folioId) {
       if (!userId) {
         throw new AppError('Please sign in to use Folio Study Companion mode', 401);
       }
-      return this.askScopedToFolio(query, userId, options.folioId);
+      return this.askScopedToFolio(query, userId, options.folioId, options.bookId);
     }
 
     const cleanQuery = query.trim();
@@ -546,6 +756,12 @@ export class AssistantService {
       reply = `I couldn't find an exact keyword match for "${cleanQuery}", so here are ${topHits.length} well-regarded editions across the archive to get you started.`;
     }
 
+    const sideDoorEdition = await this.resolveSideDoorEdition(
+      cleanQuery,
+      options?.bookId,
+      topHits[0]?.category
+    );
+
     return {
       intent,
       reply,
@@ -554,6 +770,7 @@ export class AssistantService {
       availableOnly,
       books: topHits,
       studyPlan: intent === 'STUDY_PATH' && matchedTrack ? matchedTrack.steps : [],
+      ...(sideDoorEdition ? { sideDoorEdition } : {}),
       suggestedFollowUps:
         intent === 'STUDY_PATH'
           ? [
@@ -593,7 +810,8 @@ export class AssistantService {
   async askScopedToFolio(
     query: string,
     userId: string,
-    folioId: string
+    folioId: string,
+    bookId?: string
   ): Promise<AssistantResponse> {
     const cleanQuery = query.trim();
     if (!cleanQuery) {
@@ -715,6 +933,12 @@ export class AssistantService {
       }.`;
     }
 
+    const sideDoorEdition = await this.resolveSideDoorEdition(
+      cleanQuery,
+      bookId || topBooks[0]?.id,
+      topBooks[0]?.category
+    );
+
     return {
       intent: 'FOLIO_COMPANION',
       reply,
@@ -734,6 +958,7 @@ export class AssistantService {
         bookCount: folioBooks.length,
       },
       marginaliaMatches,
+      ...(sideDoorEdition ? { sideDoorEdition } : {}),
       suggestedFollowUps: [
         'Which volume in this folio should I read first?',
         'Review my marginalia notes in this folio',
