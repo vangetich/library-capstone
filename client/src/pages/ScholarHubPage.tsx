@@ -35,6 +35,7 @@ import { MemberHandbookCard } from '../components/scholar/MemberHandbookCard';
 import { PersonalReadingInsights } from '../components/scholar/PersonalReadingInsights';
 import { PersonalStudyDossierCard } from '../components/scholar/PersonalStudyDossierCard';
 import { QuietPacingStrip, SlowPacingData } from '../components/scholar/QuietPacingStrip';
+import { FirstTenMinutesStrip } from '../components/scholar/FirstTenMinutesStrip';
 import {
   AfterwordLabBridge,
   AfterwordLabCard,
@@ -584,6 +585,9 @@ export const ScholarHubPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* First 10 Minutes Calm Archival Onboarding Strip (auto-retires or dismissible) */}
+      <FirstTenMinutesStrip userId={user?.id} stats={stats} />
 
       {/* Library Credential, 14-Day Trial & One-Time Membership Settlement */}
       <MembershipPanel />
