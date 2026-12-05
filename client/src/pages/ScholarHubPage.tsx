@@ -156,6 +156,24 @@ export const ScholarHubPage: React.FC = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [bridges, setBridges] = useState<RecommendationBridgesData | null>(null);
+  const [dismissedUnstickBookId, setDismissedUnstickBookId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(`athena_dismiss_unstick_${user?.id || 'guest'}`);
+    } catch {
+      return null;
+    }
+  });
+  const [dismissedSyllabusKey, setDismissedSyllabusKey] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(`athena_dismiss_syllabus_${user?.id || 'guest'}`);
+    } catch {
+      return null;
+    }
+  });
+  const [warmupDrawerBridge, setWarmupDrawerBridge] = useState<UnstickingCompanionBridge | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [recalculating, setRecalculating] = useState(false);
@@ -199,16 +217,18 @@ export const ScholarHubPage: React.FC = () => {
     setLoading(true);
     setLoadError('');
     try {
-      const [dashRes, lbRes, wlRes, recRes] = await Promise.all([
+      const [dashRes, lbRes, wlRes, recRes, bridgeRes] = await Promise.all([
         api.get('/scholar/dashboard'),
         api.get('/scholar/leaderboard').catch(() => ({ data: { leaderboard: [] } })),
         api.get('/waitlist/me').catch(() => ({ data: { items: [] } })),
         api.get('/recommendations?limit=6').catch(() => ({ data: { recommendations: [] } })),
+        api.get('/recommendations/bridges').catch(() => ({ data: { bridges: null } })),
       ]);
       setDashboard(dashRes.data);
       setLeaderboard(lbRes.data.leaderboard || []);
       setWaitlist(wlRes.data.items || []);
       setRecommendations(recRes.data.recommendations || []);
+      setBridges(bridgeRes.data.bridges || null);
 
       const nextDrafts: Record<string, { currentPage: string; totalPages: string }> = {};
       for (const item of dashRes.data.currentReading || []) {
@@ -335,6 +355,37 @@ export const ScholarHubPage: React.FC = () => {
 
   const earnedBadgesCount = badges.filter((b) => b.earned).length;
   const maxCategoryCount = Math.max(1, ...categoryBreakdown.map((c) => c.count));
+
+  const currentIsoWeekKey = new Date().toISOString().slice(0, 10).slice(0, 7);
+  const activeUnstickBridge =
+    bridges?.unstickingCompanion &&
+    dismissedUnstickBookId !== bridges.unstickingCompanion.pausedBook.id
+      ? bridges.unstickingCompanion
+      : null;
+  const activeSyllabusBridge =
+    bridges?.unwrittenSyllabus &&
+    dismissedSyllabusKey !== `${currentIsoWeekKey}:${bridges.unwrittenSyllabus.proposedFolioName}`
+      ? bridges.unwrittenSyllabus
+      : null;
+
+  const handleDismissUnstick = (bookId: string) => {
+    setDismissedUnstickBookId(bookId);
+    try {
+      localStorage.setItem(`athena_dismiss_unstick_${user?.id || 'guest'}`, bookId);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleDismissSyllabus = (folioName: string) => {
+    const key = `${currentIsoWeekKey}:${folioName}`;
+    setDismissedSyllabusKey(key);
+    try {
+      localStorage.setItem(`athena_dismiss_syllabus_${user?.id || 'guest'}`, key);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   return (
     <div className="space-y-10">
@@ -548,11 +599,12 @@ export const ScholarHubPage: React.FC = () => {
               };
               const isBusy = updatingBookId === item.bookId;
 
+              const showUnstickRow =
+                activeUnstickBridge && activeUnstickBridge.pausedBook.id === item.bookId;
+
               return (
-                <div
-                  key={item.bookId}
-                  className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:items-center"
-                >
+                <div key={item.bookId}>
+                  <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:items-center">
                   <div className="flex items-start gap-4 lg:col-span-5">
                     <div className="h-16 w-12 shrink-0 overflow-hidden border border-[var(--hairline-rule)] bg-surface/40">
                       {item.imageUrl ? (
@@ -680,6 +732,14 @@ export const ScholarHubPage: React.FC = () => {
                       100% (+100 XP)
                     </button>
                   </div>
+                  </div>
+                  {showUnstickRow && activeUnstickBridge && (
+                    <UnstickingCompanionInlineRow
+                      bridge={activeUnstickBridge}
+                      onDismiss={() => handleDismissUnstick(activeUnstickBridge.pausedBook.id)}
+                      onOpenWarmupDrawer={(b) => setWarmupDrawerBridge(b)}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -859,6 +919,15 @@ export const ScholarHubPage: React.FC = () => {
             <Sparkles strokeWidth={1.25} className="h-4 w-4 text-[var(--accent-olive)]" />
           </div>
 
+          {/* Recommendation Bridge #2: Your Unwritten Syllabus (Hard 1-Slot Rule) */}
+          {activeSyllabusBridge && (
+            <UnwrittenSyllabusCard
+              bridge={activeSyllabusBridge}
+              onDismiss={() => handleDismissSyllabus(activeSyllabusBridge.proposedFolioName)}
+              onFolioSaved={loadData}
+            />
+          )}
+
           {recommendations.length === 0 ? (
             <div className="athena-card p-6 text-xs text-[var(--ink-secondary)]">
               Save books to your reading list or review volumes to unlock personalized discovery.
@@ -964,6 +1033,26 @@ export const ScholarHubPage: React.FC = () => {
         XP SCHEDULE · BORROW +20 · RETURN ON TIME +50 · WRITE REVIEW +30 · BOOK STUDY SPACE +15 ·
         JOIN WAITLIST +10 · COMPLETE VOLUME (100%) +100
       </div>
+
+      {/* Bridge #1 Librarian AI Warm-Up Drawer */}
+      <LibrarianStudyDrawer
+        open={Boolean(warmupDrawerBridge)}
+        onClose={() => setWarmupDrawerBridge(null)}
+        book={
+          warmupDrawerBridge
+            ? {
+                id: warmupDrawerBridge.pausedBook.id,
+                title: warmupDrawerBridge.pausedBook.title,
+                author: warmupDrawerBridge.pausedBook.author,
+                category: warmupDrawerBridge.pausedBook.category,
+                callNumber: warmupDrawerBridge.pausedBook.callNumber,
+                era: null,
+                region: null,
+              }
+            : null
+        }
+        initialPrompt={warmupDrawerBridge?.librarianAiSeedPrompt || null}
+      />
     </div>
   );
 };
