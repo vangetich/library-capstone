@@ -182,12 +182,9 @@ export const CommonplaceReflectionCard: React.FC<CommonplaceReflectionCardProps>
           />
         </div>
         <p className="mt-2 text-xs leading-relaxed text-ink-muted dark:text-[#9A958C]">
-          Record {remaining} more marginalia footnote{remaining === 1 ? '' : 's'} on this work to
-          unlock a calm 3-passage reflection check and the{' '}
-          <strong className="font-medium text-ink dark:text-[#F2EFE9]">
-            Curator&apos;s Deep-Dive
-          </strong>{' '}
-          module.
+          {noteCount > 0
+            ? 'A passage worth keeping. When you are ready, a short interactive lab explores this exact idea.'
+            : `Record ${remaining} marginalia footnotes on this work to unlock your 3-passage reflection lab.`}
         </p>
         {quietPacingCue.maturedCount > 0 && (
           <p className="mt-2 border-t border-stone-300/70 pt-2 font-mono text-[10px] text-accent dark:border-obsidian-border dark:text-accent-dark">
@@ -277,6 +274,10 @@ export const CommonplaceReflectionCard: React.FC<CommonplaceReflectionCardProps>
       {/* Unlocked Curator's Deep-Dive Bonus Module */}
       {unlocked && (
         <div className="space-y-3">
+          <p className="border-l-2 border-accent pl-2.5 text-xs italic leading-relaxed text-ink dark:border-accent-dark dark:text-[#F2EFE9]">
+            Reading met practice. Your completed chapter and lab synthesis are now sealed quietly
+            inside your Study Dossier.
+          </p>
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent dark:text-accent-dark">
               {deepDive.badgeTitle}

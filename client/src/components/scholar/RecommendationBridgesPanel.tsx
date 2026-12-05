@@ -378,6 +378,11 @@ export const AfterwordLabCard: React.FC<AfterwordLabCardProps> = ({
         </button>
       </div>
 
+      <p className="text-xs italic leading-relaxed text-[var(--ink-primary)]">
+        Reading met practice. Your completed chapter and lab synthesis are now sealed quietly inside
+        your Study Dossier.
+      </p>
+
       <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
         <strong className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-primary)]">
           {bridge.synthesisExercise.durationLabel}:{' '}

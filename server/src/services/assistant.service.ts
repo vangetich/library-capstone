@@ -189,8 +189,8 @@ export function selectSideDoorEdition(
   if (!winner) return null;
 
   const entryTip = sourceBook?.title
-    ? `Approach this concept from a side door: pair "${winner.book.title}" (${winner.lensLabel}) alongside "${sourceBook.title}" for a fresher framing.`
-    : `Enter this concept through "${winner.book.title}" (${winner.lensLabel}) for a contrasting primary-source perspective.`;
+    ? `This concept rewards a slower angle. "${winner.book.title}" clarifies it cleanly alongside "${sourceBook.title}"—no rush.`
+    : `This concept rewards a slower angle. "${winner.book.title}" clarifies it cleanly—no rush.`;
 
   return {
     bridgeType: 'SIDE_DOOR_EDITION',

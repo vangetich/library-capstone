@@ -132,8 +132,9 @@ export const QuietPacingStrip: React.FC<QuietPacingStripProps> = ({ pacing }) =>
             Slow-Pacing Archival Mechanics
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Evaluated passively from your reading, marginalia, folios, and study bookings — zero
-            popups, zero streak anxiety, rewarding consistency and depth over speed.
+            {quietLantern.distinctActiveWeeks > 0
+              ? `Another calm week on the ledger: ${brassAstrolabe.seededSessions || quietLantern.distinctActiveWeeks} steady session${(brassAstrolabe.seededSessions || quietLantern.distinctActiveWeeks) === 1 ? '' : 's'}, unhurried pages, and quiet reflections maturing—your rhythm holds.`
+              : 'Evaluated passively from your reading, marginalia, folios, and study bookings — zero popups, zero streak anxiety, rewarding consistency over speed.'}
           </p>
         </div>
         <span className="inline-flex w-fit items-center gap-1.5 border border-[var(--hairline-rule)] bg-[var(--canvas-secondary)]/55 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
